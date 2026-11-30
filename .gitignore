@@ -4,3 +4,5 @@ node_modules/
 e2e/api.ts
 e2e/openapi.json
 web/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

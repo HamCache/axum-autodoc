@@ -10,6 +10,8 @@ requirements and a typed TypeScript client are all inferred from their signature
 
 > Status: `0.1`. The API may still change before `1.0`.
 
+**[Documentation](https://hamcache.github.io/axum-autodoc/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
+
 Every Rust snippet below is taken from
 [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs),
 which CI compiles.
