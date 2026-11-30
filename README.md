@@ -10,7 +10,7 @@ requirements and a typed TypeScript client are all inferred from their signature
 
 > Status: `0.2`. The API may still change before `1.0`.
 
-**[Documentation](https://hamcache.github.io/axum-autodoc/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
+**[Documentation](https://axum-autodoc.hamcache.work/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
 
 Every Rust snippet below is taken from the examples in
 [`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
@@ -93,7 +93,7 @@ the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | Rust                 | 1.88 or later (MSRV)                                              |
 | OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead |
 
-The [coverage table](https://hamcache.github.io/axum-autodoc/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
+The [coverage table](https://axum-autodoc.hamcache.work/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
 
 ## What gets inferred
 
