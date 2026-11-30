@@ -1,3 +1,8 @@
+---
+title: "Compatibility: axum, Rust and OpenAPI versions"
+description: "Supported versions of axum (0.8), axum-extra (0.12), Rust (1.88 or later) and OpenAPI (3.2 by default, 3.1 and 3.0 on request) for axum-autodoc."
+---
+
 # Compatibility
 
 What the crate is built and tested against, so you can tell whether it fits before you add it.

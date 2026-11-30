@@ -1,3 +1,8 @@
+---
+title: "Architecture: domain, application and adapters"
+description: "How the axum-autodoc crate is organised as a hexagon: a typed OpenAPI domain model, application services and axum, schemars and TypeScript adapters."
+---
+
 # Architecture
 
 axum-autodoc is a single crate built as a hexagon. Dependencies point inward:

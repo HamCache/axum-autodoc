@@ -1,3 +1,8 @@
+---
+title: "Test axum routes in memory without a server"
+description: "ApiRouter::test_client calls axum routes in memory, with no port, server or HTTP library, using the test-client feature."
+---
+
 # Testing
 
 With the `test-client` feature, `ApiRouter::test_client(state)` returns a client that calls your routes in memory. No port, no server, no HTTP library.

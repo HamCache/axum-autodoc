@@ -1,3 +1,8 @@
+---
+title: "Bearer JWT and API key auth documented in OpenAPI"
+description: "Auth<C> verifies a bearer JWT in axum, decodes its claims into your type and adds the security requirement and 401 responses to the OpenAPI document."
+---
+
 # Authentication
 
 With the `jwt` feature, `Auth<C>` verifies a bearer JWT, decodes its claims into `C` and documents everything that goes with it.

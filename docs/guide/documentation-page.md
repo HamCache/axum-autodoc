@@ -1,3 +1,8 @@
+---
+title: "Configure the OpenAPI document and docs page"
+description: "Set the title, version, servers, paths, Scalar or Swagger UI reference page and OpenAPI version served by an axum-autodoc router."
+---
+
 # Documentation page
 
 Everything about the served document and the reference page is set on `OpenApi`, which you pass to `ApiRouter::openapi(..)`. The defaults follow `@elysiajs/openapi`.

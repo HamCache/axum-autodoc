@@ -1,3 +1,8 @@
+---
+title: "What gets inferred from axum handler signatures"
+description: "How each axum extractor and return type, such as Path, Query, Json and Result, becomes parameters, request bodies and responses in the OpenAPI document."
+---
+
 # What gets inferred
 
 Every extractor and return type in a handler signature describes itself. This page lists what each one adds to the document.

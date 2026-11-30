@@ -1,7 +1,8 @@
 ---
 layout: home
-title: axum-autodoc
-titleTemplate: OpenAPI inferred from your axum handlers
+title: "axum-autodoc: OpenAPI docs and a typed TypeScript client for axum"
+titleTemplate: false
+description: "axum-autodoc is a Rust crate that turns plain axum handlers into an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client, with no per-handler annotations."
 
 hero:
   name: axum-autodoc

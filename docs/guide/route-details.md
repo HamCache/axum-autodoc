@@ -1,3 +1,8 @@
+---
+title: "Route details: summaries, tags and #[api]"
+description: "Add summaries, descriptions, tags and deprecation to inferred axum routes with the #[api] attribute or with Elysia-style Detail."
+---
+
 # Route details
 
 Inference covers the shape of a route. Summaries, tags and the like are yours to add, either with the `#[api]` attribute or with Elysia-style `Detail`.

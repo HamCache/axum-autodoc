@@ -1,3 +1,8 @@
+---
+title: "Generate a typed TypeScript client from an axum API"
+description: "axum-autodoc serves a typed TypeScript client at /client.ts in the style of Elysia Eden Treaty, with no code generator or build step."
+---
+
 # TypeScript client
 
 With the `ts` feature (on by default), axum-autodoc renders a TypeScript client from the same document, in the style of Elysia's Eden Treaty: paths are properties, path parameters are calls and every response is typed. No code generator to install, no build step: it is served by your API.

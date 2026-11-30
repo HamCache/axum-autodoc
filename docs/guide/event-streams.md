@@ -1,3 +1,8 @@
+---
+title: "Server-sent events in axum documented in OpenAPI"
+description: "EventStream<T> sends a stream of typed values as server-sent events from axum and documents the event payload in the OpenAPI document."
+---
+
 # Event streams
 
 With the `sse` feature, `EventStream<T>` sends a stream of `T` as server-sent events and documents what each event holds.
