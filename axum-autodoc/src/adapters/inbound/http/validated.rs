@@ -1,0 +1,153 @@
+use super::rejection::RequestRejection;
+use super::{DocContext, DocInput};
+use crate::adapters::outbound::validate;
+use crate::domain::{MalformedRequest, PayloadTooLarge, UnsupportedMediaType, ValidationError};
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{FromRequest, FromRequestParts, Request};
+use axum::http::request::Parts;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use garde::Validate;
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
+use std::future::{ready, Future};
+use thiserror::Error;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Body<T>(pub T);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Query<T>(pub T);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Params<T>(pub T);
+
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum BodyRejection {
+    #[error(transparent)]
+    Malformed(#[from] MalformedRequest),
+    #[error(transparent)]
+    UnsupportedMediaType(#[from] UnsupportedMediaType),
+    #[error(transparent)]
+    PayloadTooLarge(#[from] PayloadTooLarge),
+    #[error(transparent)]
+    Validation(#[from] ValidationError),
+}
+
+impl IntoResponse for BodyRejection {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Malformed(e) => e.into_response(),
+            Self::UnsupportedMediaType(e) => e.into_response(),
+            Self::PayloadTooLarge(e) => e.into_response(),
+            Self::Validation(e) => e.into_response(),
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum InputRejection {
+    #[error(transparent)]
+    Malformed(#[from] MalformedRequest),
+    #[error(transparent)]
+    Validation(#[from] ValidationError),
+}
+
+impl IntoResponse for InputRejection {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Malformed(e) => e.into_response(),
+            Self::Validation(e) => e.into_response(),
+        }
+    }
+}
+
+fn from_json_rejection(rejection: JsonRejection) -> BodyRejection {
+    match rejection {
+        JsonRejection::MissingJsonContentType(_) => {
+            UnsupportedMediaType("application/json".to_string()).into()
+        }
+        other if other.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            PayloadTooLarge(other.body_text()).into()
+        }
+        other => MalformedRequest(other.body_text()).into(),
+    }
+}
+
+impl<S, T> FromRequest<S> for Body<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate,
+    T::Context: Default,
+{
+    type Rejection = BodyRejection;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let axum::Json(value) = axum::Json::<T>::from_request(req, state)
+            .await
+            .map_err(from_json_rejection)?;
+        Ok(Self(validate(value)?))
+    }
+}
+
+impl<S, T> FromRequestParts<S> for Query<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate + Send,
+    T::Context: Default,
+{
+    type Rejection = InputRejection;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        let parsed = serde_html_form::from_str::<T>(parts.uri.query().unwrap_or_default())
+            .map_err(|e| {
+                MalformedRequest(format!("Failed to deserialize query string: {e}")).into()
+            })
+            .and_then(|value| validate(value).map(Self).map_err(InputRejection::from));
+        ready(parsed)
+    }
+}
+
+impl<S, T> FromRequestParts<S> for Params<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate + Send,
+    T::Context: Default,
+{
+    type Rejection = InputRejection;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let axum::extract::Path(value) = axum::extract::Path::<T>::from_request_parts(parts, state)
+            .await
+            .map_err(|e| MalformedRequest(e.body_text()))?;
+        Ok(Self(validate(value)?))
+    }
+}
+
+impl<T: JsonSchema> DocInput for Body<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.body::<T>("application/json");
+        RequestRejection::document(cx, 400);
+        RequestRejection::document(cx, 413);
+        RequestRejection::document(cx, 415);
+    }
+}
+
+impl<T: JsonSchema> DocInput for Query<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.query_params_from::<T>();
+        RequestRejection::document(cx, 400);
+    }
+}
+
+impl<T: JsonSchema> DocInput for Params<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.path_params_from::<T>();
+        RequestRejection::document(cx, 400);
+    }
+}

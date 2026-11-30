@@ -1,0 +1,374 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HamCache/axum-autodoc/main/assets/banner.svg" alt="axum-autodoc" width="640">
+</p>
+
+# axum-autodoc
+
+Elysia-style automatic OpenAPI for [axum](https://github.com/tokio-rs/axum).
+Handlers stay plain functions. The docs, the validation errors, the security
+requirements and a typed TypeScript client are all inferred from their signatures.
+
+> Status: `0.1`. The API may still change before `1.0`.
+
+Every Rust snippet below is taken from
+[`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs),
+which CI compiles.
+
+```rust
+#[api(summary = "Find a user")]
+async fn find_user(Path(id): Path<u32>) -> Result<Json<User>, FindUserError> {
+    match id {
+        0 => Err(FindUserError::NotFound(id)),
+        id => Ok(Json(User { id, name: "Ann".to_string(), nickname: None })),
+    }
+}
+
+#[api(summary = "Create a user")]
+async fn create_user(Auth(_claims): Auth<Claims>, Body(body): Body<NewUser>) -> Created<User> {
+    Created(User { id: 1, name: body.name, nickname: Some(body.email) })
+}
+
+let app = ApiRouter::new()
+    .openapi(openapi())
+    .group("/users", |users| {
+        users
+            .tag("Users")
+            .get("/", list_users)
+            .post("/", create_user)
+            .get("/{id}", find_user)
+    })
+    .try_finish(state)?;
+```
+
+| Route           | Serves                                 |
+| --------------- | -------------------------------------- |
+| `/openapi`      | Scalar API reference (or Swagger UI)   |
+| `/openapi/json` | OpenAPI 3.1 document                   |
+| `/client.ts`    | Typed TypeScript client (feature `ts`) |
+
+## Why
+
+|                                  | axum-autodoc | utoipa | aide |
+| -------------------------------- | :----------: | :----: | :--: |
+| No per-handler annotation        |      ✅      |   ❌   |  ✅  |
+| Validation from the same schema  |      ✅      |   ❌   |  ❌  |
+| Every status that can happen     |      ✅      |   ❌   |  ❌  |
+| Typed TypeScript client          |      ✅      |   ❌   |  ❌  |
+
+If a handler uses an extractor or return type that cannot be documented, it does
+not compile, so the docs never drift from the code.
+
+## Install
+
+```toml
+[dependencies]
+axum-autodoc = { version = "0.1", features = ["garde", "jwt"] }
+schemars = "1"
+garde = { version = "0.23", features = ["derive", "email"] }
+```
+
+`schemars` derives the schemas and `garde` the validation rules in your own crate; enable
+the `garde` features your rules use (`email`, `url`, `pattern`, …).
+
+| Feature  | Default | Adds                                                |
+| -------- | :-----: | --------------------------------------------------- |
+| `macros` |   ✅    | `#[api]` for summaries, descriptions, tags and more |
+| `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
+| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
+| `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
+
+## What gets inferred
+
+| In the signature                        | In the document                                                     |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| `Json<T>`, `Form<T>`, `String`, `Bytes` | request body, plus axum's own rejections (`400`, `413`, `415`, `422` as plain text) |
+| `Path<T>` / `Params<T>`                 | path parameters: scalars, structs by field name, tuples by position, `#[serde(flatten)]` |
+| `Query<T>` (axum or validated)          | query parameters with `required` taken from the schema, plus `400`  |
+| `Body<T>`, `Query<T>`, `Params<T>`      | `400` (and `413`, `415` for bodies) with `RequestRejection`         |
+| `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` (with `{}` when optional) and `401` |
+| `Json<T>` / `Created<T>` / `NoContent`  | `200` / `201` / `204`                                               |
+| `Result<T, E: DocError>`                | the success response plus every status `E` lists                    |
+| handler function name                   | `operationId` (deduplicated across modules) and a default summary   |
+
+Schemas live once under `#/components/schemas` and are referenced with `$ref`.
+Request types are described the way serde deserializes them and response types the way
+serde serializes them, so an `Option<T>` field is optional in a request body but required
+and nullable in a response. When one type is used in both directions and the two shapes
+differ, the request side is named `…Input` (for example `Note` and `NoteInput`).
+
+## Documentation page
+
+The defaults follow `@elysiajs/openapi`:
+
+```rust
+fn openapi() -> OpenApi {
+    OpenApi::new()
+        .title("User API")
+        .version("1.2.0")
+        .description("Everything about users")
+        .license("MIT")
+        .server("https://api.example.com")
+        .tag("Users", "User management")
+        .path("/openapi")
+        .spec_path("/openapi/json")
+        .provider(Provider::Scalar(ScalarRenderer::default().version("1.79.0")))
+        .exclude_paths(["/internal/*"])
+        .exclude_methods(["OPTIONS"])
+        .exclude_tags(["Internal"])
+        .terms_of_service("https://example.com/terms")
+        .contact("API team", Some("https://example.com"), Some("api@example.com"))
+        .external_docs("https://docs.example.com", Some("Guides"))
+        .extension("logo", serde_json::json!({ "url": "/logo.svg" }))
+        .export_ts("web/api.ts")
+}
+```
+
+Scalar defaults to `@scalar/api-reference` 1.79.0 and Swagger UI to `swagger-ui-dist` 5.35.0,
+both pinned so a new CDN release cannot break the page; `.version(..)` and `.cdn(..)` change
+them. `.openapi_version("3.1.0")`, `.license_url(..)` and `.embed_spec(true)` (the document
+inside the page instead of fetched from `spec_path`) are there too. Use
+`Provider::swagger_ui()` for Swagger UI (with `SwaggerRenderer::default().theme(..)` and
+`.dark_theme(..)` for custom stylesheets) or `Provider::None` to serve only the JSON, and
+`.enabled(false)` to switch every documentation route off at runtime.
+
+## Turning documentation off at compile time
+
+To keep the documentation engine out of the binary entirely, set `AXUM_AUTODOC_ENABLED`
+when building:
+
+```toml
+# .cargo/config.toml
+[env]
+AXUM_AUTODOC_ENABLED = "false"
+```
+
+```sh
+AXUM_AUTODOC_ENABLED=false cargo build --release
+```
+
+With `false`, the spec builder, schema generator, Scalar and Swagger pages, TypeScript client
+and `#[api]` registration are not compiled. `ApiRouter` becomes a thin wrapper over
+`axum::Router`, and `#[api]` leaves the function untouched. Your code compiles unchanged:
+the builders, `DocError`, `DocContext` and `Detail` are still there and do nothing, and
+`Body`, `Query`, `Params` and `Auth` still validate and authenticate. Only the APIs that
+read the generated document (`ApiRouter::document`, `typescript_client`,
+`DocContext::operation` and the `openapi` module's document types) are unavailable.
+`axum_autodoc::ENABLED` tells you which mode was compiled. Accepted values are
+`true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`; the default is `true`.
+
+## Route details
+
+`#[api]` attaches metadata without changing the handler. It also reads `///` doc comments
+(the first line becomes the summary, the rest the description) and `#[deprecated]`.
+Without either, the summary comes from the function name (`list_users` → "List users").
+
+```rust
+#[api(tag = "Users", summary = "List users", description = "Newest first")]
+async fn list_users() -> Json<Vec<User>> {
+    Json(Vec::new())
+}
+
+#[api(response(429, "Too many requests"))]
+async fn search<E: SearchEngine>(Query(query): Query<Search>) -> Json<Vec<String>> {
+    Json(E::hits(&query.tag))
+}
+
+#[api(tags(Users, Admin), operation_id = "purgeUsers", deprecated)]
+async fn purge() -> NoContent {
+    NoContent
+}
+
+#[api(hide)]
+async fn health() -> &'static str {
+    "ok"
+}
+```
+
+Generic handlers work too, wherever they are declared. `#[api]` cannot be placed on methods
+inside an `impl` block; use `.detail(..)` for those. Without the macro, Elysia `detail` style:
+
+```rust
+let app = ApiRouter::new()
+    .get("/tenant", tenant)
+    .detail(&Detail::new().summary("Echo the tenant").tag("Tenants"))
+    .group("/admin", |admin| {
+        admin
+            .guard(Detail::new().tag("Admin"))
+            .delete("/users", purge)
+    });
+```
+
+`Detail` also takes `.description(..)`, `.operation_id(..)`, `.deprecated()`, `.hide()`,
+`.security(..)` and `.response(status, description)`. Inside `group`, a route at `"/"` maps
+to the group prefix itself.
+
+## Validation (`garde`)
+
+One struct gives you deserialization, validation and the schema, like `t.Object` in Elysia.
+`schemars` reads `#[garde(...)]` directly, so `length`, `range`, `email`, `url`,
+`pattern` and friends show up as `minLength`, `maximum`, `format`, and so on.
+
+```rust
+#[derive(Deserialize, Validate, JsonSchema)]
+struct NewUser {
+    #[garde(length(min = 1, max = 50))]
+    name: String,
+    #[garde(email)]
+    email: String,
+}
+```
+
+Failures respond with `400`:
+
+```json
+{ "error": "validation", "issues": [{ "path": "email", "message": "not a valid email: value is missing `@`" }] }
+```
+
+`error` is one of `validation`, `malformed`, `unsupported_media_type`, `payload_too_large`
+or `unauthorized`. The validated `Query<T>` reads repeated keys as arrays (`?tag=a&tag=b`
+into `Vec<String>`), which is what the TypeScript client sends. axum's own `Query<T>` cannot
+read arrays; use the validated one, or `axum_extra::extract::Query`, for those.
+
+## Auth (`jwt`)
+
+```rust
+#[derive(Clone)]
+struct AppState {
+    jwt: JwtKeys,
+}
+
+impl FromRef<AppState> for JwtKeys {
+    fn from_ref(state: &AppState) -> Self {
+        state.jwt.clone()
+    }
+}
+
+#[api(summary = "Who am I", description = "Works with or without a token")]
+async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
+    Json(auth.map(|Auth(claims)| claims.sub))
+}
+```
+
+`JwtKeys::hs256(secret)` builds the keys and `jwt.sign(&claims)` issues a token. Missing or
+invalid tokens get `401` with `WWW-Authenticate: Bearer` and the same body whatever the
+reason, so the response never says why a token was refused. With `Option<Auth<C>>`, no
+`Authorization` header or a scheme other than `Bearer` is `None`, and an invalid bearer token
+is still `401`. When any route needs auth, every public route is marked with an explicit
+`security: []`.
+
+`Validation` checks the signature and `exp` by default but not who the token is for. Set the
+audience and issuer you expect, as `examples/readme.rs` does:
+
+```rust
+JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
+    validation.set_audience(&["user-api"]);
+    validation.set_issuer(&["https://auth.example.com"]);
+})
+```
+
+## TypeScript client (`ts`)
+
+`OpenApi::export_ts("web/api.ts")` writes the client in debug builds only. The same source
+is always served at `/client.ts` (move it with `.client_path(Some("/sdk.ts"))`, disable it
+with `.client_path(None)`).
+
+```ts
+import { createClient } from "./api";
+
+const api = createClient("http://localhost:3000", {
+  headers: () => ({ authorization: `Bearer ${token}` }),
+});
+
+const users = await api.users.get();
+const created = await api.users.post({ name: "Ann", email: "ann@example.com" });
+const user = await api.users({ id: 1 }).get();
+
+if (user.status === 200) user.data.name;
+else if (user.status === 404) user.error.value.message;
+```
+
+Each call returns a discriminated union of `{ data, error, status }` built from the
+statuses that route can really return. Bodies are sent in the route's media type: JSON,
+`application/x-www-form-urlencoded` for `Form<T>`, plain text for `String`, and a
+`Blob`, `ArrayBuffer` or string for `Bytes`. Summaries, descriptions and `deprecated` become
+JSDoc, documented header parameters are typed in `options.headers`, and a path segment that
+is also an HTTP method name gets a `$` prefix (`/items/get` becomes `api.items.$get.get()`).
+The output passes `tsc --strict` with `exactOptionalPropertyTypes` and
+`noUncheckedIndexedAccess`.
+
+## Finishing the router
+
+`finish(state)` returns the `axum::Router`. If exporting the TypeScript file fails, it keeps
+serving and prints the error to stderr. `try_finish(state)` returns
+`Result<Router, axum_autodoc::error::FinishError>` instead, for a build that should stop on
+that error. `document()` returns the assembled `openapi::Document` without serving anything,
+and `typescript_client(&document)` renders the client from it.
+
+## Your own extractors and responses
+
+```rust
+impl DocInput for TenantId {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.response(403, "tenant is missing or suspended");
+    }
+}
+
+impl DocError for FindUserError {
+    fn responses() -> Vec<(u16, &'static str)> {
+        vec![(404, "user not found")]
+    }
+
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.error_responses::<ErrorResponse>(&Self::responses());
+    }
+}
+```
+
+`DocContext` also offers `body`, `json_response`, `content_response`, `path_params_from`,
+`query_params_from`, `security_scheme`, `input_schema`, `output_schema` and direct access to
+the `openapi::Operation`. Error types live in `axum_autodoc::error`.
+
+## Architecture
+
+The crate is hexagonal. Dependencies point inward:
+
+```text
+adapters (axum, schemars, serde_json, garde, jsonwebtoken, Scalar, Swagger UI, TypeScript, fs)
+   ↓
+application (document assembly, publishing, authentication)
+   ↓
+domain (typed OpenAPI model, value objects, errors, ports)
+```
+
+The domain depends only on `serde` and `thiserror`. Renderers, serializers, token
+verifiers and file writers are ports, so each can be swapped or tested with a mock.
+Only the root items, `openapi` and `error` are public.
+
+## Examples
+
+[`examples/users`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples/users)
+is a complete service built the same way: domain, use cases with typed errors, an in-memory
+repository, validated DTOs, JWT auth and an exported client.
+
+```sh
+cargo run -p axum-autodoc --example users --all-features
+open http://localhost:3000/openapi
+```
+
+[`e2e`](https://github.com/HamCache/axum-autodoc/tree/main/e2e) lints its spec with Redocly,
+type-checks the generated client with `tsc --strict`, and calls the running server from
+[Bun](https://bun.sh):
+
+```sh
+cd e2e && bun install && bun run test
+```
+
+## Minimum supported Rust version
+
+Rust 1.88. The repository pins the toolchain used for development and CI in
+`rust-toolchain.toml`; CI also checks the library on 1.88.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](https://github.com/HamCache/axum-autodoc/blob/main/LICENSE-APACHE)
+or [MIT license](https://github.com/HamCache/axum-autodoc/blob/main/LICENSE-MIT) at your option.

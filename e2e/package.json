@@ -1,0 +1,17 @@
+{
+  "name": "axum-autodoc-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "bun fetch.ts",
+    "lint:spec": "redocly lint openapi.json",
+    "typecheck": "tsc --strict --noEmit -p .",
+    "smoke": "bun smoke.ts",
+    "test": "bun run fetch && bun run lint:spec && bun run typecheck && bun run smoke"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.84.0",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,75 @@
+#![cfg(all(feature = "ts", not(autodoc_disabled)))]
+
+mod common;
+
+use axum::extract::Path;
+use axum::Json;
+use axum_autodoc::{typescript_client, ApiRouter, OpenApi};
+use common::get;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+#[derive(Serialize, JsonSchema)]
+struct Pet {
+    id: u32,
+    tag: Option<String>,
+}
+
+async fn find_pet(Path(id): Path<u32>) -> Json<Pet> {
+    Json(Pet { id, tag: None })
+}
+
+#[tokio::test]
+async fn serves_client_source() {
+    let app = ApiRouter::new().get("/pets/{id}", find_pet).finish(());
+    let reply = get(&app, "/client.ts").await;
+    assert!(reply.body.contains("export type Pet = {"));
+    assert!(reply.body.contains("pets: (p0: { id: number }) =>"));
+    assert!(reply.body.contains("export const createClient"));
+}
+
+#[tokio::test]
+async fn client_endpoint_can_be_moved_or_disabled() {
+    let moved = ApiRouter::new()
+        .openapi(OpenApi::new().client_path(Some("/sdk.ts")))
+        .get("/pets/{id}", find_pet)
+        .finish(());
+    assert_eq!(get(&moved, "/sdk.ts").await.status, 200);
+    let disabled = ApiRouter::new()
+        .openapi(OpenApi::new().client_path(None))
+        .get("/pets/{id}", find_pet)
+        .finish(());
+    assert_eq!(get(&disabled, "/client.ts").await.status, 404);
+}
+
+#[tokio::test]
+async fn exports_client_in_debug_builds() {
+    let dir = std::env::temp_dir().join(format!("axum-autodoc-ts-{}", std::process::id()));
+    let target = dir.join("web/api.ts");
+    let router = ApiRouter::new()
+        .openapi(OpenApi::new().export_ts(&target.to_string_lossy()))
+        .get("/pets/{id}", find_pet);
+    let source = typescript_client(&router.document());
+    let _app = router.try_finish(()).unwrap();
+    if cfg!(debug_assertions) {
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), source);
+        std::fs::remove_dir_all(dir).unwrap();
+    } else {
+        assert!(!target.exists());
+    }
+}
+
+#[tokio::test]
+async fn reports_export_failures() {
+    let file = std::env::temp_dir().join(format!("axum-autodoc-file-{}", std::process::id()));
+    std::fs::write(&file, "not a dir").unwrap();
+    let target = file.join("api.ts");
+    let result = ApiRouter::new()
+        .openapi(OpenApi::new().export_ts(&target.to_string_lossy()))
+        .get("/pets/{id}", find_pet)
+        .try_finish(());
+    std::fs::remove_file(&file).unwrap();
+    if cfg!(debug_assertions) {
+        assert!(result.is_err());
+    }
+}

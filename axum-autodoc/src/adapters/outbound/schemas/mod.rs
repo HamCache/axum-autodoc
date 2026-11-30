@@ -1,0 +1,236 @@
+mod merge;
+
+use crate::domain::Json;
+use merge::{encode_ref_name, merge};
+use schemars::generate::{SchemaGenerator, SchemaSettings};
+use schemars::JsonSchema;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+const INPUT_PATH: &str = "/x-autodoc-input";
+const OUTPUT_PATH: &str = "/x-autodoc-output";
+const COMPONENTS_PREFIX: &str = "#/components/schemas/";
+
+pub struct Schemas {
+    input: SchemaGenerator,
+    output: SchemaGenerator,
+}
+
+impl std::fmt::Debug for Schemas {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Schemas")
+            .field("input", &self.input.definitions().len())
+            .field("output", &self.output.definitions().len())
+            .finish()
+    }
+}
+
+impl Default for Schemas {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn generator(settings: SchemaSettings, path: &str) -> SchemaGenerator {
+    settings
+        .with(|s| {
+            s.definitions_path = path.to_string().into();
+            s.meta_schema = None;
+        })
+        .into_generator()
+}
+
+impl Schemas {
+    pub fn new() -> Self {
+        Self {
+            input: generator(SchemaSettings::draft2020_12().for_deserialize(), INPUT_PATH),
+            output: generator(SchemaSettings::draft2020_12().for_serialize(), OUTPUT_PATH),
+        }
+    }
+
+    pub fn input<T: JsonSchema + ?Sized>(&mut self) -> Json {
+        to_domain_json(self.input.subschema_for::<T>().to_value())
+    }
+
+    pub fn output<T: JsonSchema + ?Sized>(&mut self) -> Json {
+        to_domain_json(self.output.subschema_for::<T>().to_value())
+    }
+
+    pub fn inline_input<T: JsonSchema + ?Sized>(&mut self) -> Json {
+        to_domain_json(T::json_schema(&mut self.input).to_value())
+    }
+
+    pub fn registry(&self) -> SchemaRegistry {
+        let collect = |generator: &SchemaGenerator| -> BTreeMap<String, Json> {
+            generator
+                .definitions()
+                .iter()
+                .map(|(name, schema)| (name.clone(), to_domain_json(schema.clone())))
+                .collect()
+        };
+        merge(collect(&self.input), collect(&self.output))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SchemaRegistry {
+    components: BTreeMap<String, Json>,
+    input_names: BTreeMap<String, String>,
+    output_names: BTreeMap<String, String>,
+}
+
+impl SchemaRegistry {
+    #[cfg(test)]
+    pub fn components(&self) -> &BTreeMap<String, Json> {
+        &self.components
+    }
+
+    pub fn into_components(self) -> BTreeMap<String, Json> {
+        self.components
+    }
+
+    pub fn rewrite(&self, schema: &mut Json) {
+        schema.rewrite_refs(&|reference| self.resolve(reference));
+    }
+
+    fn resolve(&self, reference: &str) -> Option<String> {
+        let lookup = |prefix: &str, names: &BTreeMap<String, String>| {
+            let encoded = reference
+                .strip_prefix('#')?
+                .strip_prefix(prefix)?
+                .strip_prefix('/')?;
+            names
+                .iter()
+                .find(|(raw, _)| encode_ref_name(raw) == encoded)
+                .map(|(_, target)| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(target)))
+        };
+        lookup(INPUT_PATH, &self.input_names).or_else(|| lookup(OUTPUT_PATH, &self.output_names))
+    }
+}
+
+pub fn to_domain_json(value: Value) -> Json {
+    match value {
+        Value::Null => Json::Null,
+        Value::Bool(b) => Json::Bool(b),
+        Value::Number(n) => n
+            .as_i64()
+            .map(Json::Int)
+            .or_else(|| n.as_u64().map(Json::UInt))
+            .or_else(|| n.as_f64().map(Json::Float))
+            .unwrap_or(Json::Null),
+        Value::String(s) => Json::String(s),
+        Value::Array(items) => Json::Array(items.into_iter().map(to_domain_json).collect()),
+        Value::Object(map) => Json::Object(
+            map.into_iter()
+                .map(|(k, v)| (k, to_domain_json(v)))
+                .collect(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde::{Deserialize, Serialize};
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Pet {
+        name: String,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Profile {
+        nickname: Option<String>,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Account {
+        profile: Profile,
+    }
+
+    fn resolved(registry: &SchemaRegistry, mut schema: Json) -> Json {
+        registry.rewrite(&mut schema);
+        schema
+    }
+
+    #[test]
+    fn identical_schemas_share_one_component() {
+        let mut schemas = Schemas::new();
+        let input = schemas.input::<Vec<Pet>>();
+        let output = schemas.output::<Pet>();
+        let registry = schemas.registry();
+        assert_eq!(
+            registry.components().keys().collect::<Vec<_>>(),
+            vec!["Pet"]
+        );
+        assert_eq!(
+            resolved(&registry, input)
+                .get("items")
+                .and_then(|i| i.get("$ref")),
+            Some(&Json::string("#/components/schemas/Pet"))
+        );
+        assert_eq!(
+            resolved(&registry, output).get("$ref"),
+            Some(&Json::string("#/components/schemas/Pet"))
+        );
+    }
+
+    #[test]
+    fn output_options_are_required_and_nullable() {
+        let mut schemas = Schemas::new();
+        schemas.input::<Profile>();
+        schemas.output::<Profile>();
+        let registry = schemas.registry();
+        let output = &registry.components()["Profile"];
+        let input = &registry.components()["ProfileInput"];
+        assert_eq!(output.required_names(), vec!["nickname"]);
+        assert_eq!(input.required_names(), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn parents_of_differing_schemas_are_split_too() {
+        let mut schemas = Schemas::new();
+        let input = schemas.input::<Account>();
+        let output = schemas.output::<Account>();
+        let registry = schemas.registry();
+        let names: Vec<_> = registry.components().keys().cloned().collect();
+        assert_eq!(
+            names,
+            vec!["Account", "AccountInput", "Profile", "ProfileInput"]
+        );
+        assert_eq!(
+            resolved(&registry, input).get("$ref"),
+            Some(&Json::string("#/components/schemas/AccountInput"))
+        );
+        assert_eq!(
+            resolved(&registry, output).get("$ref"),
+            Some(&Json::string("#/components/schemas/Account"))
+        );
+        let account_input = &registry.components()["AccountInput"];
+        assert_eq!(
+            account_input.refs(),
+            vec!["#/components/schemas/ProfileInput"]
+        );
+    }
+
+    #[test]
+    fn inline_returns_object_schema() {
+        let mut schemas = Schemas::new();
+        assert!(schemas.inline_input::<Pet>().get("properties").is_some());
+    }
+
+    #[test]
+    fn converts_numbers() {
+        let value = serde_json::json!([1, -1, 1.5, u64::MAX]);
+        assert_eq!(
+            to_domain_json(value),
+            Json::Array(vec![
+                Json::Int(1),
+                Json::Int(-1),
+                Json::Float(1.5),
+                Json::UInt(u64::MAX)
+            ])
+        );
+    }
+}

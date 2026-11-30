@@ -1,0 +1,135 @@
+#![cfg_attr(docsrs, doc = include_str!("../README.md"))]
+
+#[cfg(all(feature = "macros", autodoc_disabled))]
+use inventory as _;
+
+mod adapters;
+mod application;
+mod domain;
+
+pub use adapters::inbound::http::{
+    ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, NoContent,
+    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer,
+    SwaggerRenderer,
+};
+pub use domain::{Method, SecurityScheme};
+
+pub mod openapi {
+    #[cfg(not(autodoc_disabled))]
+    pub use crate::domain::{
+        Components, Contact, Document, ExternalDocs, Info, Json, License, MediaType, Operation,
+        Parameter, PathItem, RequestBody, Response, SecurityRequirement, Server, Tag,
+    };
+    pub use crate::domain::{Method, ParameterLocation, SecurityScheme};
+}
+
+pub mod error {
+    pub use crate::adapters::inbound::http::FinishError;
+    #[cfg(feature = "garde")]
+    pub use crate::adapters::inbound::http::{BodyRejection, InputRejection};
+    #[cfg(feature = "jwt")]
+    pub use crate::adapters::outbound::{InvalidJwtSecret, SignTokenError};
+    pub use crate::application::AuthenticateError;
+    #[cfg(not(autodoc_disabled))]
+    pub use crate::application::{ClientDisabled, ExportClientError};
+    #[cfg(not(autodoc_disabled))]
+    pub use crate::domain::{ArtifactWriteError, SerializeError};
+    pub use crate::domain::{
+        InvalidToken, Issue, MalformedRequest, MissingCredentials, PayloadTooLarge,
+        UnsupportedMediaType, ValidationError,
+    };
+}
+
+pub const ENABLED: bool = cfg!(not(autodoc_disabled));
+
+#[cfg(feature = "garde")]
+pub use adapters::inbound::http::{Body, Params, Query};
+
+#[cfg(feature = "jwt")]
+pub use adapters::inbound::http::Auth;
+#[cfg(feature = "jwt")]
+pub use adapters::outbound::JwtKeys;
+#[cfg(feature = "jwt")]
+pub use jsonwebtoken;
+
+#[cfg(feature = "macros")]
+pub use axum_autodoc_macros::api;
+
+#[cfg(all(feature = "ts", not(autodoc_disabled)))]
+pub fn typescript_client(document: &openapi::Document) -> String {
+    use domain::ClientRenderer;
+    adapters::outbound::TypeScriptRenderer.render(document)
+}
+
+#[cfg(all(feature = "macros", not(autodoc_disabled)))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __route_meta {
+    (handler: $handler:ident, $($rest:tt)*) => {
+        $crate::__route_meta!(@emit {
+            #[allow(deprecated)]
+            fn __axum_autodoc_handler() -> &'static str {
+                ::core::any::type_name_of_val(&$handler)
+            }
+        } $($rest)*);
+    };
+    (generic: $handler:ident, $($rest:tt)*) => {
+        $crate::__route_meta!(@emit {
+            fn __axum_autodoc_handler() -> &'static str {
+                static KEY: ::std::sync::OnceLock<::std::string::String> =
+                    ::std::sync::OnceLock::new();
+                KEY.get_or_init(|| {
+                    $crate::__private::scope_key(
+                        ::core::any::type_name_of_val(&__axum_autodoc_handler),
+                        ::core::stringify!($handler),
+                    )
+                })
+                .as_str()
+            }
+        } $($rest)*);
+    };
+    (
+        @emit { $($handler_fn:tt)* }
+        responses: [$(($status:expr, $response:expr)),* $(,)?],
+        summary: $summary:expr,
+        description: $description:expr,
+        tags: [$($tag:expr),* $(,)?],
+        operation_id: $operation_id:expr,
+        deprecated: $deprecated:expr,
+        hidden: $hidden:expr $(,)?
+    ) => {
+        const _: () = {
+            $($handler_fn)*
+
+            $crate::__private::inventory::submit! {
+                $crate::__private::RouteMeta {
+                    handler: __axum_autodoc_handler,
+                    summary: $summary,
+                    description: $description,
+                    tags: &[$($tag),*],
+                    operation_id: $operation_id,
+                    deprecated: $deprecated,
+                    hidden: $hidden,
+                    responses: &[$(($status, $response)),*],
+                }
+            }
+        };
+    };
+}
+
+#[cfg(all(feature = "macros", autodoc_disabled))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __route_meta {
+    ($($tokens:tt)*) => {};
+}
+
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "macros")]
+    pub use crate::__route_meta as route_meta;
+    #[cfg(all(feature = "macros", not(autodoc_disabled)))]
+    pub use crate::adapters::inbound::http::{scope_key, RouteMeta};
+    #[cfg(all(feature = "macros", not(autodoc_disabled)))]
+    pub use inventory;
+}

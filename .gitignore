@@ -1,0 +1,6 @@
+target/
+Cargo.lock
+node_modules/
+e2e/api.ts
+e2e/openapi.json
+web/
