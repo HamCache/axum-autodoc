@@ -46,7 +46,7 @@ fn openapi() -> OpenApi {
 | `.security_scheme(name, scheme)`        | an entry in `components.securitySchemes`                 |
 | `.external_docs(url, description)`      | `externalDocs`                                           |
 | `.extension(name, value)`               | a top-level `x-` field (the prefix is added if missing)  |
-| `.openapi_version("3.1.0")`             | the `openapi` field                                      |
+| `.openapi_version("3.1.0")`             | the `openapi` field (default `3.2.0`; `3.1.0` or `3.0.3` write event-stream and sequential JSON items as an extension) |
 
 ## Routes
 

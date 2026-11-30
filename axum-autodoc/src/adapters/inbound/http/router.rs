@@ -188,6 +188,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         outcome.map(|()| router)
     }
 
+    #[cfg(feature = "test-client")]
+    pub fn test_client(self, state: S) -> super::test_client::TestClient {
+        let routes = self
+            .document()
+            .operations()
+            .map(|(path, method, operation)| {
+                super::test_client::TestRoute::new(
+                    method.as_str(),
+                    path,
+                    operation.responses.keys().copied(),
+                )
+            })
+            .collect();
+        super::test_client::TestClient::new(self.finish(state), routes)
+    }
+
     fn build(self, state: S) -> (Router, Result<(), FinishError>) {
         if !self.openapi.enabled {
             return (self.router.with_state(state), Ok(()));

@@ -15,10 +15,10 @@ async fn main() {
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
     let export = std::env::var("EXPORT_TS").unwrap_or_else(|_| "web/api.ts".to_string());
 
-    let state = AppState {
-        users: UserService::new(Arc::new(InMemoryUserRepo::default())),
-        jwt: JwtKeys::hs256(secret.as_bytes()).expect("JWT_SECRET must not be empty"),
-    };
+    let state = AppState::new(
+        UserService::new(Arc::new(InMemoryUserRepo::default())),
+        JwtKeys::hs256(secret.as_bytes()).expect("JWT_SECRET must not be empty"),
+    );
     let app = router(state, Some(&export));
 
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))

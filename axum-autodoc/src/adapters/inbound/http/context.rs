@@ -1,5 +1,7 @@
 use crate::adapters::outbound::Schemas;
-use crate::domain::{Json, Method, Operation, Parameter, Response, RoutePath, SecurityScheme};
+use crate::domain::{
+    Json, Method, Operation, Parameter, Response, RoutePath, SecurityRequirement, SecurityScheme,
+};
 use axum::http::StatusCode;
 use schemars::JsonSchema;
 use std::collections::BTreeMap;
@@ -11,6 +13,11 @@ pub struct DocContext<'a> {
     schemas: &'a mut Schemas,
     operation: Operation,
     security_schemes: BTreeMap<String, SecurityScheme>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct SecurityPart {
+    alternatives: Vec<SecurityRequirement>,
 }
 
 impl<'a> DocContext<'a> {
@@ -26,6 +33,32 @@ impl<'a> DocContext<'a> {
 
     pub(crate) fn finish(self) -> (Operation, BTreeMap<String, SecurityScheme>) {
         (self.operation, self.security_schemes)
+    }
+
+    pub(crate) fn isolate_security(&mut self, describe: impl FnOnce(&mut Self)) -> SecurityPart {
+        let saved = self.operation.security.take();
+        describe(self);
+        let alternatives = std::mem::replace(&mut self.operation.security, saved)
+            .filter(|security| !security.is_empty())
+            .unwrap_or_else(|| vec![SecurityRequirement::new()]);
+        SecurityPart { alternatives }
+    }
+
+    pub(crate) fn add_alternative_security(
+        &mut self,
+        alternatives: impl IntoIterator<Item = SecurityPart>,
+    ) {
+        let alternatives: Vec<SecurityRequirement> = alternatives
+            .into_iter()
+            .flat_map(|part| {
+                if part.alternatives.is_empty() {
+                    vec![SecurityRequirement::new()]
+                } else {
+                    part.alternatives
+                }
+            })
+            .collect();
+        self.operation.require_one_of(&alternatives);
     }
 
     pub fn method(&self) -> Method {
@@ -146,6 +179,10 @@ impl<'a> DocContext<'a> {
         self.security_schemes
             .entry(name.to_string())
             .or_insert(scheme);
+        self.operation.require_security(name);
+    }
+
+    pub fn require_security(&mut self, name: &str) {
         self.operation.require_security(name);
     }
 }

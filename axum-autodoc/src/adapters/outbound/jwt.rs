@@ -8,15 +8,19 @@ use std::sync::Arc;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-#[error("invalid JWT secret: {0}")]
+#[error("invalid JWT key: {0}")]
 pub struct InvalidJwtSecret(#[source] jsonwebtoken::errors::Error);
 
 #[derive(Debug, Error)]
-#[error("cannot sign token: {0}")]
-pub struct SignTokenError(#[source] jsonwebtoken::errors::Error);
+pub enum SignTokenError {
+    #[error("cannot sign token: this key set is verify-only and has no private key")]
+    VerifyOnly,
+    #[error("cannot sign token: {0}")]
+    Encode(#[source] jsonwebtoken::errors::Error),
+}
 
 struct Keys {
-    encoding: EncodingKey,
+    encoding: Option<EncodingKey>,
     decoding: DecodingKey,
     header: Header,
     validation: Validation,
@@ -41,17 +45,111 @@ impl JwtKeys {
     }
 
     pub fn hmac(secret: &[u8], algorithm: Algorithm) -> Result<Self, InvalidJwtSecret> {
-        if algorithm.family() != AlgorithmFamily::Hmac {
-            return Err(InvalidJwtSecret(ErrorKind::InvalidAlgorithm.into()));
-        }
+        require_family(algorithm, AlgorithmFamily::Hmac)?;
         Ok(Self {
             keys: Arc::new(Keys {
-                encoding: EncodingKey::from_secret(secret).map_err(InvalidJwtSecret)?,
+                encoding: Some(EncodingKey::from_secret(secret).map_err(InvalidJwtSecret)?),
                 decoding: DecodingKey::from_secret(secret).map_err(InvalidJwtSecret)?,
                 header: Header::new(algorithm),
                 validation: Validation::new(algorithm),
             }),
         })
+    }
+
+    pub fn rsa_pem(
+        private_pem: &[u8],
+        public_pem: &[u8],
+        algorithm: Algorithm,
+    ) -> Result<Self, InvalidJwtSecret> {
+        require_family(algorithm, AlgorithmFamily::Rsa)?;
+        let encoding = EncodingKey::from_rsa_pem(private_pem).map_err(InvalidJwtSecret)?;
+        let decoding = DecodingKey::from_rsa_pem(public_pem).map_err(InvalidJwtSecret)?;
+        Self::assemble_pair(encoding, decoding, algorithm)
+    }
+
+    pub fn ec_pem(
+        private_pem: &[u8],
+        public_pem: &[u8],
+        algorithm: Algorithm,
+    ) -> Result<Self, InvalidJwtSecret> {
+        require_family(algorithm, AlgorithmFamily::Ec)?;
+        let encoding = EncodingKey::from_ec_pem(private_pem).map_err(InvalidJwtSecret)?;
+        let decoding = DecodingKey::from_ec_pem(public_pem).map_err(InvalidJwtSecret)?;
+        require_curve(&decoding, algorithm)?;
+        Self::assemble_pair(encoding, decoding, algorithm)
+    }
+
+    pub fn ed_pem(private_pem: &[u8], public_pem: &[u8]) -> Result<Self, InvalidJwtSecret> {
+        let encoding = EncodingKey::from_ed_pem(private_pem).map_err(InvalidJwtSecret)?;
+        let decoding = DecodingKey::from_ed_pem(public_pem).map_err(InvalidJwtSecret)?;
+        Self::assemble_pair(encoding, decoding, Algorithm::EdDSA)
+    }
+
+    pub fn rsa_verifier_pem(
+        public_pem: &[u8],
+        algorithm: Algorithm,
+    ) -> Result<Self, InvalidJwtSecret> {
+        require_family(algorithm, AlgorithmFamily::Rsa)?;
+        let decoding = DecodingKey::from_rsa_pem(public_pem).map_err(InvalidJwtSecret)?;
+        Ok(Self::assemble(None, decoding, algorithm))
+    }
+
+    pub fn ec_verifier_pem(
+        public_pem: &[u8],
+        algorithm: Algorithm,
+    ) -> Result<Self, InvalidJwtSecret> {
+        require_family(algorithm, AlgorithmFamily::Ec)?;
+        let decoding = DecodingKey::from_ec_pem(public_pem).map_err(InvalidJwtSecret)?;
+        require_curve(&decoding, algorithm)?;
+        Ok(Self::assemble(None, decoding, algorithm))
+    }
+
+    pub fn ed_verifier_pem(public_pem: &[u8]) -> Result<Self, InvalidJwtSecret> {
+        let decoding = DecodingKey::from_ed_pem(public_pem).map_err(InvalidJwtSecret)?;
+        Ok(Self::assemble(None, decoding, Algorithm::EdDSA))
+    }
+
+    fn assemble_pair(
+        encoding: EncodingKey,
+        decoding: DecodingKey,
+        algorithm: Algorithm,
+    ) -> Result<Self, InvalidJwtSecret> {
+        let keys = Self::assemble(Some(encoding), decoding, algorithm);
+        keys.probe()?;
+        Ok(keys)
+    }
+
+    fn probe(&self) -> Result<(), InvalidJwtSecret> {
+        let encoding = self
+            .keys
+            .encoding
+            .as_ref()
+            .ok_or_else(|| InvalidJwtSecret(ErrorKind::InvalidKeyFormat.into()))?;
+        let claims = serde_json::json!({ "exp": 4_102_444_800_u64 });
+        let token =
+            jsonwebtoken::encode(&self.keys.header, &claims, encoding).map_err(InvalidJwtSecret)?;
+        jsonwebtoken::decode::<serde_json::Value>(
+            &token,
+            &self.keys.decoding,
+            &self.keys.validation,
+        )
+        .map_err(InvalidJwtSecret)?;
+        Ok(())
+    }
+
+    fn assemble(
+        encoding: Option<EncodingKey>,
+        decoding: DecodingKey,
+        algorithm: Algorithm,
+    ) -> Self {
+        Self {
+            keys: Arc::new(Keys {
+                encoding,
+                decoding,
+                header: Header::new(algorithm),
+                validation: Validation::new(algorithm),
+            }),
+        }
     }
 
     #[must_use]
@@ -69,7 +167,12 @@ impl JwtKeys {
     }
 
     pub fn sign<C: Serialize>(&self, claims: &C) -> Result<String, SignTokenError> {
-        jsonwebtoken::encode(&self.keys.header, claims, &self.keys.encoding).map_err(SignTokenError)
+        let encoding = self
+            .keys
+            .encoding
+            .as_ref()
+            .ok_or(SignTokenError::VerifyOnly)?;
+        jsonwebtoken::encode(&self.keys.header, claims, encoding).map_err(SignTokenError::Encode)
     }
 
     pub fn verifier<C>(&self) -> JwtVerifier<C> {
@@ -77,6 +180,28 @@ impl JwtKeys {
             keys: self.clone(),
             claims: PhantomData,
         }
+    }
+}
+
+fn require_family(algorithm: Algorithm, family: AlgorithmFamily) -> Result<(), InvalidJwtSecret> {
+    if algorithm.family() == family {
+        Ok(())
+    } else {
+        Err(InvalidJwtSecret(ErrorKind::InvalidAlgorithm.into()))
+    }
+}
+
+fn require_curve(decoding: &DecodingKey, algorithm: Algorithm) -> Result<(), InvalidJwtSecret> {
+    let point_length = match algorithm {
+        Algorithm::ES256 => 65,
+        Algorithm::ES384 => 97,
+        _ => return Err(InvalidJwtSecret(ErrorKind::InvalidAlgorithm.into())),
+    };
+    let point = decoding.try_get_as_bytes().map_err(InvalidJwtSecret)?;
+    if point.len() == point_length {
+        Ok(())
+    } else {
+        Err(InvalidJwtSecret(ErrorKind::InvalidEcdsaKey.into()))
     }
 }
 

@@ -7,6 +7,24 @@ const expect = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(message);
 };
 
+const within = <T>(work: Promise<T>, what: string, ms = 10_000): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+};
+
+const feed = await api.users.events.get();
+if (feed.status !== 200) throw new Error(`events returned ${feed.status}`);
+const seen: string[] = [];
+const reading = (async () => {
+  for await (const event of feed.data) {
+    seen.push(event.type);
+    if (seen.length === 2) break;
+  }
+})();
+
 const created = await api.users.post({ name: "Ann", email: "ann@example.com" });
 if (created.status !== 201) throw new Error(`create returned ${created.status}`);
 expect(created.data.name === "Ann", "created user has a name");
@@ -20,6 +38,29 @@ const invalid = await api.users.post({ name: "", email: "not-an-email" });
 if (invalid.status !== 400) throw new Error(`invalid returned ${invalid.status}`);
 expect(invalid.error.value.error === "validation", "invalid body reports validation");
 expect(invalid.error.value.issues.length === 2, "invalid body reports two issues");
+
+const avatar = await api.users({ id }).avatar.post({
+  image: new Blob(["png bytes"], { type: "image/png" }),
+  caption: "me",
+});
+if (avatar.status !== 201) throw new Error(`avatar returned ${avatar.status}`);
+expect(avatar.data.bytes === 9 && avatar.data.caption === "me", "avatar reports what was uploaded");
+expect(avatar.data.content_type === "image/png", `avatar content type was ${avatar.data.content_type}`);
+
+const noAvatar = await api.users({ id: "00000000-0000-4000-8000-000000000000" }).avatar.post({
+  image: new Blob(["x"]),
+});
+expect(noAvatar.status === 404, "avatar for a missing user is 404");
+
+const session = await api.session.get({
+  headers: { "x-request-id": "req-12345", cookie: "sid=abcdef123; theme=2" },
+});
+if (session.status !== 200) throw new Error(`session returned ${session.status}`);
+expect(session.data.sid === "abcdef123" && session.data.theme === 2, "session reads the cookies");
+expect(session.data.request_id === "req-12345", "session reads the headers");
+
+const noSession = await api.session.get({ headers: { "x-request-id": "req-12345" } });
+expect(noSession.status === 400, "session without cookies is rejected");
 
 const badQuery = await api.users.get({ query: { size: 1000 } });
 expect(badQuery.status === 400, "size above 100 is rejected");
@@ -44,6 +85,32 @@ const authed = createClient(baseUrl, {
 });
 const deleted = await authed.users({ id }).delete();
 expect(deleted.status === 204 && deleted.data === null, "authorized delete succeeds");
+
+await within(reading, "the event feed");
+expect(seen.join() === "created,deleted", `events were ${seen.join()}`);
+
+const chat = api.chat.subscribe();
+const replies: { number: number; text: string }[] = [];
+await within(
+  new Promise<void>((resolve, reject) => {
+    chat
+      .on("open", () => {
+        chat.send({ text: "hello" });
+        chat.send({ text: "again" });
+      })
+      .on("message", (reply) => {
+        replies.push(reply);
+        if (replies.length === 2) resolve();
+      })
+      .on("close", () => {
+        if (replies.length < 2) reject(new Error(`socket closed after ${replies.length} replies`));
+      })
+      .on("error", () => reject(new Error("socket failed")));
+  }),
+  "the chat",
+);
+chat.close();
+expect(replies[0]?.number === 1 && replies[1]?.text === "again", "chat answers every message in order");
 
 const missing = await api.users({ id }).get();
 if (missing.status !== 404) throw new Error(`missing returned ${missing.status}`);

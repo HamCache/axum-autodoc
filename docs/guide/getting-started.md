@@ -8,7 +8,7 @@ From an empty crate to a documented API in a few minutes.
 
 ```toml [Cargo.toml]
 [dependencies]
-axum-autodoc = { version = "0.1", features = ["garde", "jwt"] }
+axum-autodoc = { version = "0.2", features = ["garde", "jwt"] }
 schemars = "1"
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
@@ -29,6 +29,13 @@ cargo add garde@0.23 --features derive,email
 | `ts`     |   yes   | TypeScript client at `/client.ts` and `export_ts`   |
 | `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
+| `multipart` |      | `Upload<T>` and `File` (adds `garde`)               |
+| `sse`    |         | `EventStream<T>` for server-sent events             |
+| `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
+| `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `extra`  |         | documents axum-extra 0.12 types                     |
+
+Supported: axum 0.8, axum-extra 0.12 behind `extra`, Rust 1.88 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.openapi_version(..)`). See [Compatibility](./compatibility).
 
 ## Describe your types
 

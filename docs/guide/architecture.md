@@ -12,7 +12,7 @@ domain (typed OpenAPI model, value objects, errors, ports)
 
 ## Domain
 
-A typed OpenAPI 3.1 model, the value objects around it (methods, route paths, operation ids, bearer tokens) and the ports. It depends only on `serde` and `thiserror`.
+A typed OpenAPI 3.2 model, the value objects around it (methods, route paths, operation ids, bearer tokens) and the ports. It depends only on `serde` and `thiserror`.
 
 ## Application
 

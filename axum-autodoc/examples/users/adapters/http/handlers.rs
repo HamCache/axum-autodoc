@@ -1,5 +1,7 @@
 use super::dto::{
-    Claims, CreateUserRequest, ListUsersQuery, TokenRequest, TokenResponse, UserPath, UserResponse,
+    AvatarResponse, ChatIn, ChatOut, Claims, ClientInfo, CreateUserRequest, ListUsersQuery,
+    NewAvatar, Session, SessionResponse, TokenRequest, TokenResponse, UserEvent, UserPath,
+    UserResponse,
 };
 use super::errors::IssueTokenError;
 use super::state::AppState;
@@ -8,9 +10,16 @@ use crate::application::{
 };
 use crate::domain::{Page, UserId};
 use axum::extract::State;
+use axum::response::sse::KeepAlive;
 use axum::Json;
-use axum_autodoc::{api, Auth, Body, Created, NoContent, Params, Query};
+use axum_autodoc::error::SocketError;
+use axum_autodoc::{
+    api, Auth, Body, Cookies, Created, EventStream, Headers, NoContent, Params, Query, Socket,
+    SocketConnection, SocketUpgrade, Status, Upload,
+};
+use futures_util::stream;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::broadcast::error::RecvError;
 
 #[api(hide)]
 pub async fn health() -> &'static str {
@@ -74,7 +83,9 @@ pub async fn create_user(
             email: body.email,
         })
         .await?;
-    Ok(Created(user.into()))
+    let user = UserResponse::from(user);
+    let _ = state.events.send(UserEvent::Created { user: user.clone() });
+    Ok(Created(user))
 }
 
 #[api(summary = "Delete a user")]
@@ -84,5 +95,81 @@ pub async fn delete_user(
     Params(path): Params<UserPath>,
 ) -> Result<NoContent, DeleteUserError> {
     state.users.delete_user(UserId(path.id)).await?;
+    let _ = state.events.send(UserEvent::Deleted { id: path.id });
     Ok(NoContent)
+}
+
+#[api(
+    summary = "Upload an avatar",
+    description = "A multipart form with the image and an optional caption."
+)]
+pub async fn upload_avatar(
+    State(state): State<AppState>,
+    Params(path): Params<UserPath>,
+    Upload(form): Upload<NewAvatar>,
+) -> Result<Status<201, Json<AvatarResponse>>, FindUserError> {
+    state.users.find_user(UserId(path.id)).await?;
+    Ok(Status(Json(AvatarResponse {
+        bytes: form.image.bytes.len(),
+        content_type: form.image.content_type,
+        caption: form.caption,
+    })))
+}
+
+#[api(
+    summary = "Follow user changes",
+    description = "One event for every user created or deleted while the stream is open."
+)]
+pub async fn user_events(State(state): State<AppState>) -> EventStream<UserEvent> {
+    let receiver = state.events.subscribe();
+    let events = stream::unfold(receiver, |mut receiver| async move {
+        match receiver.recv().await {
+            Ok(event) => Some((event, receiver)),
+            Err(RecvError::Lagged(_) | RecvError::Closed) => None,
+        }
+    });
+    EventStream::new(events).keep_alive(KeepAlive::default())
+}
+
+#[api(
+    summary = "Chat",
+    description = "Every message sent is answered with its number and the same text."
+)]
+pub async fn chat(socket: Socket<ChatIn, ChatOut>) -> SocketUpgrade {
+    socket.on_upgrade(converse)
+}
+
+async fn converse(mut connection: SocketConnection<ChatIn, ChatOut>) {
+    let mut number = 0;
+    loop {
+        let message = match connection.recv().await {
+            Some(Ok(message)) => message,
+            Some(Err(SocketError::Decode(_))) => continue,
+            Some(Err(_)) | None => break,
+        };
+        number += 1;
+        let reply = ChatOut {
+            number,
+            text: message.text,
+        };
+        if connection.send(&reply).await.is_err() {
+            break;
+        }
+    }
+}
+
+#[api(
+    summary = "Read the session",
+    description = "The session comes from the `sid` and `theme` cookies, the caller from two headers."
+)]
+pub async fn session(
+    Headers(client): Headers<ClientInfo>,
+    Cookies(session): Cookies<Session>,
+) -> Json<SessionResponse> {
+    Json(SessionResponse {
+        sid: session.sid,
+        theme: session.theme.unwrap_or(0),
+        request_id: client.request_id,
+        retries: client.retries.unwrap_or(0),
+    })
 }

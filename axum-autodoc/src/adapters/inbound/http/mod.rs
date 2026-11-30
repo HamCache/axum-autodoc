@@ -1,10 +1,23 @@
 #[cfg(feature = "jwt")]
 mod auth;
+#[cfg(feature = "extra")]
+mod extra;
+#[cfg(feature = "garde")]
+mod headers;
+#[cfg(feature = "multipart")]
+mod multipart;
 mod rejection;
 mod responses;
 mod routing;
+#[cfg(feature = "sse")]
+mod sse;
+mod status;
+#[cfg(feature = "test-client")]
+mod test_client;
 #[cfg(feature = "garde")]
 mod validated;
+#[cfg(feature = "ws")]
+mod ws;
 
 #[cfg(not(autodoc_disabled))]
 mod config;
@@ -26,10 +39,21 @@ mod disabled;
 
 #[cfg(feature = "jwt")]
 pub use auth::Auth;
+#[cfg(feature = "garde")]
+pub use headers::{Cookies, Headers};
+#[cfg(feature = "multipart")]
+pub use multipart::{File, Upload};
 pub use rejection::{RejectionKind, RequestIssue, RequestRejection};
 pub use responses::{Created, NoContent};
+#[cfg(feature = "sse")]
+pub use sse::EventStream;
+pub use status::Status;
+#[cfg(feature = "test-client")]
+pub use test_client::{TestClient, TestRequest, TestResponse};
 #[cfg(feature = "garde")]
 pub use validated::{Body, BodyRejection, InputRejection, Params, Query};
+#[cfg(feature = "ws")]
+pub use ws::{Socket, SocketConnection, SocketError, SocketUpgrade};
 
 #[cfg(not(autodoc_disabled))]
 pub use crate::adapters::outbound::{ScalarRenderer, SwaggerRenderer};

@@ -154,14 +154,14 @@ mod tests {
     #[test]
     fn embeds_spec_when_given() {
         let page = DocsPage {
-            embedded_spec: Some(r#"{"openapi":"3.1.1"}"#.into()),
+            embedded_spec: Some(r#"{"openapi":"3.2.0"}"#.into()),
             ..page()
         };
         let scalar = ScalarRenderer::default().render(&page);
-        assert!(scalar.contains(r#""content":{"openapi":"3.1.1"}"#));
+        assert!(scalar.contains(r#""content":{"openapi":"3.2.0"}"#));
         assert!(!scalar.contains(r#""url""#));
         let swagger = SwaggerRenderer::default().render(&page);
-        assert!(swagger.contains(r#""spec":{"openapi":"3.1.1"}"#));
+        assert!(swagger.contains(r#""spec":{"openapi":"3.2.0"}"#));
     }
 
     #[test]

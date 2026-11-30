@@ -6,7 +6,7 @@ titleTemplate: OpenAPI inferred from your axum handlers
 hero:
   name: axum-autodoc
   text: OpenAPI, inferred.
-  tagline: Write plain axum handlers. Get an OpenAPI 3.1 document, validation, auth and a typed TypeScript client, straight from their signatures.
+  tagline: Write plain axum handlers. Get an OpenAPI 3.2 document, validation, auth and a typed TypeScript client, straight from their signatures.
   image:
     src: /logo.svg
     alt: axum-autodoc logo

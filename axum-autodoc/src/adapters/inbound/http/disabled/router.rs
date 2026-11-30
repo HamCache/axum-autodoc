@@ -108,6 +108,11 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self.router.with_state(state)
     }
 
+    #[cfg(feature = "test-client")]
+    pub fn test_client(self, state: S) -> crate::adapters::inbound::http::test_client::TestClient {
+        crate::adapters::inbound::http::test_client::TestClient::new(self.finish(state), Vec::new())
+    }
+
     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
         Ok(self.finish(state))
     }

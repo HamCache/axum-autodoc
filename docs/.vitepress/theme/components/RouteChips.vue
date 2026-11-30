@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const routes = [
   { path: "/openapi", serves: "Scalar API reference, or Swagger UI" },
-  { path: "/openapi/json", serves: "OpenAPI 3.1 document" },
+  { path: "/openapi/json", serves: "OpenAPI 3.2 document" },
   { path: "/client.ts", serves: "Typed TypeScript client" },
 ];
 </script>

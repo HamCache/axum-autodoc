@@ -1,9 +1,18 @@
 use super::json::Json;
 use super::primitives::{Method, ParameterLocation, SecurityScheme};
 use serde::Serialize;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
-pub const OPENAPI_VERSION: &str = "3.1.1";
+pub const OPENAPI_VERSION: &str = "3.2.0";
+
+const EVENT_STREAM: &str = "text/event-stream";
+
+const SEQUENTIAL_JSON: [&str; 3] = [
+    "application/jsonl",
+    "application/x-ndjson",
+    "application/json-seq",
+];
 
 const COMPONENTS_PREFIX: &str = "#/components/schemas/";
 
@@ -36,6 +45,7 @@ pub fn component_name(reference: &str) -> Option<String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(remote = "Self")]
 #[non_exhaustive]
 pub struct Document {
     pub openapi: String,
@@ -72,6 +82,35 @@ impl Document {
             item.iter()
                 .map(move |(method, op)| (path.as_str(), *method, op))
         })
+    }
+}
+
+impl Serialize for Document {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let _version = ItemSchemaVersion::enter(has_item_schema_field(&self.openapi));
+        Document::serialize(self, serializer)
+    }
+}
+
+thread_local! {
+    static ITEM_SCHEMA_FIELD: Cell<bool> = const { Cell::new(false) };
+}
+
+struct ItemSchemaVersion {
+    outer: bool,
+}
+
+impl ItemSchemaVersion {
+    fn enter(standard: bool) -> Self {
+        Self {
+            outer: ITEM_SCHEMA_FIELD.replace(standard),
+        }
+    }
+}
+
+impl Drop for ItemSchemaVersion {
+    fn drop(&mut self) {
+        ITEM_SCHEMA_FIELD.set(self.outer);
     }
 }
 
@@ -183,14 +222,57 @@ pub struct Operation {
     pub parameters: Vec<Parameter>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_body: Option<RequestBody>,
+    #[serde(serialize_with = "serialize_responses")]
     pub responses: BTreeMap<u16, Response>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub deprecated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub security: Option<Vec<SecurityRequirement>>,
+    #[serde(flatten)]
+    pub extensions: BTreeMap<String, Json>,
+}
+
+fn merge_requirements(
+    base: &SecurityRequirement,
+    other: &SecurityRequirement,
+) -> SecurityRequirement {
+    let mut merged = base.clone();
+    for (scheme, scopes) in other {
+        merged
+            .entry(scheme.clone())
+            .or_default()
+            .extend(scopes.iter().cloned());
+    }
+    for scopes in merged.values_mut() {
+        scopes.sort();
+        scopes.dedup();
+    }
+    merged
+}
+
+fn serialize_responses<S: serde::Serializer>(
+    responses: &BTreeMap<u16, Response>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let mut map = serializer.serialize_map(Some(responses.len()))?;
+    for (status, response) in responses {
+        if *status == Operation::DEFAULT_STATUS {
+            map.serialize_entry("default", response)?;
+        } else {
+            map.serialize_entry(&status.to_string(), response)?;
+        }
+    }
+    map.end()
 }
 
 impl Operation {
+    pub const DEFAULT_STATUS: u16 = 0;
+
+    pub fn set_extension(&mut self, name: &str, value: Json) {
+        self.extensions.insert(name.to_string(), value);
+    }
+
     pub fn add_parameter(&mut self, parameter: Parameter) {
         let exists = self
             .parameters
@@ -204,7 +286,7 @@ impl Operation {
     pub fn set_request_body(&mut self, content_type: &str, schema: Json, required: bool) {
         self.request_body = Some(RequestBody {
             required,
-            content: BTreeMap::from([(content_type.to_string(), MediaType { schema })]),
+            content: BTreeMap::from([(content_type.to_string(), MediaType::new(schema))]),
         });
     }
 
@@ -213,19 +295,30 @@ impl Operation {
     }
 
     pub fn require_security(&mut self, scheme: &str) {
-        let requirement = SecurityRequirement::from([(scheme.to_string(), Vec::new())]);
-        let security = self.security.get_or_insert_with(Vec::new);
-        if !security.contains(&requirement) {
-            security.push(requirement);
-        }
+        let required = SecurityRequirement::from([(scheme.to_string(), Vec::new())]);
+        self.require_one_of(&[required]);
     }
 
-    pub fn allow_anonymous(&mut self) {
-        let anonymous = SecurityRequirement::new();
-        let security = self.security.get_or_insert_with(Vec::new);
-        if !security.contains(&anonymous) {
-            security.insert(0, anonymous);
+    pub fn require_one_of(&mut self, alternatives: &[SecurityRequirement]) {
+        if alternatives.iter().all(SecurityRequirement::is_empty) {
+            return;
         }
+        let current = self
+            .security
+            .take()
+            .filter(|security| !security.is_empty())
+            .unwrap_or_else(|| vec![SecurityRequirement::new()]);
+        let mut combined: Vec<SecurityRequirement> = current
+            .iter()
+            .flat_map(|base| {
+                alternatives
+                    .iter()
+                    .map(move |alternative| merge_requirements(base, alternative))
+            })
+            .collect();
+        combined.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+        combined.dedup();
+        self.security = Some(combined);
     }
 
     pub fn mark_public(&mut self) {
@@ -242,9 +335,18 @@ impl Operation {
             .flat_map(|body| body.content.values())
         {
             visit(&media.schema);
+            if let Some(item) = &media.item_schema {
+                visit(item);
+            }
         }
         for media in self.responses.values().flat_map(|r| r.content.values()) {
             visit(&media.schema);
+            if let Some(item) = &media.item_schema {
+                visit(item);
+            }
+        }
+        for value in self.extensions.values() {
+            visit(value);
         }
     }
 
@@ -255,12 +357,21 @@ impl Operation {
         if let Some(body) = self.request_body.as_mut() {
             for media in body.content.values_mut() {
                 visit(&mut media.schema);
+                if let Some(item) = media.item_schema.as_mut() {
+                    visit(item);
+                }
             }
         }
         for response in self.responses.values_mut() {
             for media in response.content.values_mut() {
                 visit(&mut media.schema);
+                if let Some(item) = media.item_schema.as_mut() {
+                    visit(item);
+                }
             }
+        }
+        for value in self.extensions.values_mut() {
+            visit(value);
         }
     }
 
@@ -323,26 +434,165 @@ impl Parameter {
             schema,
         }
     }
+
+    pub fn cookie(name: &str, schema: Json, required: bool) -> Self {
+        Self {
+            name: name.to_string(),
+            location: ParameterLocation::Cookie,
+            required,
+            description: None,
+            schema,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct RequestBody {
     pub required: bool,
+    #[serde(serialize_with = "serialize_content")]
     pub content: BTreeMap<String, MediaType>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+fn has_item_schema_field(version: &str) -> bool {
+    let mut parts = version.split('.').map(str::parse::<u32>);
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Ok(3)), Some(Ok(minor))) if minor >= 2
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ItemSchemaForm {
+    Extension,
+    Standard,
+    Sequence,
+    EventStream,
+}
+
+impl ItemSchemaForm {
+    fn of(content_type: &str) -> Self {
+        match (ITEM_SCHEMA_FIELD.get(), content_type) {
+            (false, _) => Self::Extension,
+            (true, EVENT_STREAM) => Self::EventStream,
+            (true, sequential) if SEQUENTIAL_JSON.contains(&sequential) => Self::Sequence,
+            (true, _) => Self::Standard,
+        }
+    }
+}
+
+fn serialize_content<S: serde::Serializer>(
+    content: &BTreeMap<String, MediaType>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let mut map = serializer.serialize_map(Some(content.len()))?;
+    for (content_type, media) in content {
+        let form = ItemSchemaForm::of(content_type);
+        map.serialize_entry(content_type, &FormedMedia { media, form })?;
+    }
+    map.end()
+}
+
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct MediaType {
     pub schema: Json,
+    pub item_schema: Option<Json>,
+}
+
+impl Serialize for MediaType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let form = ItemSchemaForm::Extension;
+        FormedMedia { media: self, form }.serialize(serializer)
+    }
+}
+
+struct FormedMedia<'a> {
+    media: &'a MediaType,
+    form: ItemSchemaForm,
+}
+
+impl Serialize for FormedMedia<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let MediaType {
+            schema,
+            item_schema,
+        } = self.media;
+        let mut map = serializer.serialize_map(None)?;
+        match (self.form, item_schema) {
+            (ItemSchemaForm::EventStream, item) => {
+                map.serialize_entry("itemSchema", &event_schema(item.as_ref()))?;
+            }
+            (ItemSchemaForm::Sequence, Some(item)) => {
+                map.serialize_entry("itemSchema", item)?;
+            }
+            (ItemSchemaForm::Standard, Some(item)) => {
+                map.serialize_entry("schema", schema)?;
+                map.serialize_entry("itemSchema", item)?;
+            }
+            (ItemSchemaForm::Extension, Some(item)) => {
+                map.serialize_entry("schema", schema)?;
+                map.serialize_entry("x-autodoc-item-schema", item)?;
+            }
+            (_, None) => map.serialize_entry("schema", schema)?,
+        }
+        map.end()
+    }
+}
+
+fn event_schema(item: Option<&Json>) -> Json {
+    let string = || Json::object([("type", Json::string("string"))]);
+    let data = match item {
+        Some(item) => Json::object([
+            ("type", Json::string("string")),
+            ("contentMediaType", Json::string("application/json")),
+            ("contentSchema", item.clone()),
+        ]),
+        None => string(),
+    };
+    Json::object([
+        ("type", Json::string("object")),
+        ("required", Json::Array(vec![Json::string("data")])),
+        (
+            "properties",
+            Json::object([
+                ("data", data),
+                ("event", string()),
+                ("id", string()),
+                (
+                    "retry",
+                    Json::object([("type", Json::string("integer")), ("minimum", Json::Int(0))]),
+                ),
+            ]),
+        ),
+    ])
+}
+
+impl MediaType {
+    pub fn new(schema: Json) -> Self {
+        Self {
+            schema,
+            item_schema: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_item_schema(mut self, item_schema: Json) -> Self {
+        self.item_schema = Some(item_schema);
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Response {
     pub description: String,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "serialize_content"
+    )]
     pub content: BTreeMap<String, MediaType>,
 }
 
@@ -357,7 +607,7 @@ impl Response {
     pub fn with_content(description: &str, content_type: &str, schema: Json) -> Self {
         Self {
             description: description.to_string(),
-            content: BTreeMap::from([(content_type.to_string(), MediaType { schema })]),
+            content: BTreeMap::from([(content_type.to_string(), MediaType::new(schema))]),
         }
     }
 
@@ -384,6 +634,23 @@ mod tests {
     }
 
     #[test]
+    fn sorts_and_deduplicates_scopes() {
+        let alternative = |scopes: &[&str]| {
+            SecurityRequirement::from([(
+                "oauth".to_string(),
+                scopes.iter().map(ToString::to_string).collect(),
+            )])
+        };
+        let mut op = Operation::default();
+        op.require_one_of(&[alternative(&["write", "read", "write"])]);
+        op.require_one_of(&[alternative(&["read", "read"])]);
+        assert_eq!(op.security, Some(vec![alternative(&["read", "write"])]));
+        let mut other = Operation::default();
+        other.require_one_of(&[alternative(&["b", "a"]), alternative(&["a", "b"])]);
+        assert_eq!(other.security, Some(vec![alternative(&["a", "b"])]));
+    }
+
+    #[test]
     fn keeps_first_response_for_a_status() {
         let mut op = Operation::default();
         op.add_response(200, Response::empty("first"));
@@ -403,5 +670,177 @@ mod tests {
         assert_eq!(op.parameters.len(), 1);
         assert_eq!(op.security.map(|s| s.len()), Some(1));
         assert_eq!(op.tags, vec!["Users"]);
+    }
+
+    #[test]
+    fn serializes_default_response_item_schema_and_extensions() {
+        let mut op = Operation::default();
+        op.add_response(200, Response::empty("ok"));
+        op.add_response(
+            Operation::DEFAULT_STATUS,
+            Response {
+                description: "any".to_string(),
+                content: BTreeMap::from([(
+                    "text/event-stream".to_string(),
+                    MediaType::new(Json::Null).with_item_schema(Json::Bool(true)),
+                )]),
+            },
+        );
+        op.set_extension("x-autodoc-websocket", Json::Bool(true));
+        let json = serde_json::to_value(&op).unwrap_or_default();
+        assert_eq!(json["responses"]["200"]["description"], "ok");
+        assert_eq!(
+            json["responses"]["default"]["content"]["text/event-stream"]["x-autodoc-item-schema"],
+            true
+        );
+        assert_eq!(json["x-autodoc-websocket"], true);
+        let mut seen = 0;
+        op.for_each_schema(|_| seen += 1);
+        assert_eq!(seen, 3);
+    }
+
+    fn streaming_document(version: &str) -> Document {
+        let media = |item: bool| MediaType::new(Json::Null).with_item_schema(Json::Bool(item));
+        let mut op = Operation::default();
+        op.add_response(
+            200,
+            Response {
+                description: "ok".to_string(),
+                content: BTreeMap::from([
+                    (EVENT_STREAM.to_string(), media(true)),
+                    ("application/jsonl".to_string(), media(false)),
+                    ("application/x-ndjson".to_string(), media(false)),
+                    ("application/json-seq".to_string(), media(false)),
+                    ("multipart/mixed".to_string(), media(false)),
+                ]),
+            },
+        );
+        let mut document = Document::new(Info::default());
+        document.openapi = version.to_string();
+        document
+            .paths
+            .insert("/s".to_string(), BTreeMap::from([(Method::Get, op)]));
+        document
+    }
+
+    fn content(document: &Document) -> serde_json::Value {
+        let json = serde_json::to_value(document).unwrap_or_default();
+        json["paths"]["/s"]["get"]["responses"]["200"]["content"].clone()
+    }
+
+    #[test]
+    fn defaults_to_openapi_3_2_0() {
+        assert_eq!(Document::new(Info::default()).openapi, "3.2.0");
+    }
+
+    #[test]
+    fn uses_the_item_schema_field_from_3_2_on() {
+        for version in ["3.2.0", "3.2.1", "3.10.0"] {
+            let content = content(&streaming_document(version));
+            assert_eq!(
+                content["application/jsonl"],
+                serde_json::json!({"itemSchema": false}),
+                "{version}"
+            );
+            assert!(content[EVENT_STREAM].get("schema").is_none(), "{version}");
+            assert!(
+                content[EVENT_STREAM].get("itemSchema").is_some(),
+                "{version}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_the_extension_before_3_2_and_for_unknown_versions() {
+        for version in [
+            "3.1.0", "3.1.1", "3.0.3", "2.0", "2.2", "4.2.0", "three", "",
+        ] {
+            let content = content(&streaming_document(version));
+            assert_eq!(
+                content[EVENT_STREAM],
+                serde_json::json!({"schema": null, "x-autodoc-item-schema": true}),
+                "{version}"
+            );
+            assert_eq!(
+                content["application/jsonl"],
+                serde_json::json!({"schema": null, "x-autodoc-item-schema": false}),
+                "{version}"
+            );
+        }
+    }
+
+    #[test]
+    fn describes_sequential_json_by_its_item_schema_alone_under_3_2() {
+        let content = content(&streaming_document("3.2.0"));
+        for sequential in [
+            "application/jsonl",
+            "application/x-ndjson",
+            "application/json-seq",
+        ] {
+            assert_eq!(
+                content[sequential],
+                serde_json::json!({"itemSchema": false}),
+                "{sequential}"
+            );
+        }
+        assert_eq!(
+            content["multipart/mixed"],
+            serde_json::json!({"schema": null, "itemSchema": false})
+        );
+    }
+
+    #[test]
+    fn serializes_the_form_of_the_version_set_last() {
+        let mut document = streaming_document("3.1.0");
+        document.openapi = "3.2.0".to_string();
+        assert_eq!(
+            content(&document)["application/jsonl"],
+            serde_json::json!({"itemSchema": false})
+        );
+        document.openapi = "3.1.0".to_string();
+        assert_eq!(
+            content(&document)["application/jsonl"],
+            serde_json::json!({"schema": null, "x-autodoc-item-schema": false})
+        );
+    }
+
+    #[test]
+    fn serializes_each_item_schema_form() {
+        let content = content(&streaming_document("3.2.0"));
+        let event = &content[EVENT_STREAM];
+        assert!(event.get("schema").is_none());
+        assert_eq!(
+            event["itemSchema"]["properties"]["data"],
+            serde_json::json!({
+                "type": "string",
+                "contentMediaType": "application/json",
+                "contentSchema": true
+            })
+        );
+        assert_eq!(event["itemSchema"]["required"], serde_json::json!(["data"]));
+    }
+
+    #[test]
+    fn visits_the_item_schema_of_a_request_body() {
+        let mut op = Operation {
+            request_body: Some(RequestBody {
+                required: true,
+                content: BTreeMap::from([(
+                    "application/jsonl".to_string(),
+                    MediaType::new(Json::Null).with_item_schema(Json::Bool(true)),
+                )]),
+            }),
+            ..Operation::default()
+        };
+        let mut seen = Vec::new();
+        op.for_each_schema(|schema| seen.push(schema.clone()));
+        assert_eq!(seen, vec![Json::Null, Json::Bool(true)]);
+        op.for_each_schema_mut(|schema| *schema = Json::Bool(false));
+        let item = op
+            .request_body
+            .as_ref()
+            .and_then(|body| body.content.get("application/jsonl"))
+            .and_then(|media| media.item_schema.clone());
+        assert_eq!(item, Some(Json::Bool(false)));
     }
 }

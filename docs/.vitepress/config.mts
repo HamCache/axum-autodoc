@@ -33,7 +33,7 @@ export default defineConfig({
       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
       {
-        text: "0.1",
+        text: "0.2",
         items: [
           { text: "Changelog", link: `${repo}/blob/main/CHANGELOG.md` },
           { text: "crates.io", link: "https://crates.io/crates/axum-autodoc" },
@@ -47,6 +47,7 @@ export default defineConfig({
           items: [
             { text: "Why axum-autodoc", link: "/guide/why" },
             { text: "Quick start", link: "/guide/getting-started" },
+            { text: "Compatibility", link: "/guide/compatibility" },
           ],
         },
         {
@@ -59,10 +60,19 @@ export default defineConfig({
           ],
         },
         {
+          text: "Beyond JSON",
+          items: [
+            { text: "Uploads", link: "/guide/uploads" },
+            { text: "Event streams", link: "/guide/event-streams" },
+            { text: "WebSockets", link: "/guide/websockets" },
+          ],
+        },
+        {
           text: "Output",
           items: [
             { text: "Documentation page", link: "/guide/documentation-page" },
             { text: "TypeScript client", link: "/guide/typescript-client" },
+            { text: "Testing", link: "/guide/testing" },
           ],
         },
         {

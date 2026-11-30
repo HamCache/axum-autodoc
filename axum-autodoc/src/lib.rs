@@ -9,7 +9,7 @@ mod domain;
 
 pub use adapters::inbound::http::{
     ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, NoContent,
-    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer,
+    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,
     SwaggerRenderer,
 };
 pub use domain::{Method, SecurityScheme};
@@ -25,6 +25,8 @@ pub mod openapi {
 
 pub mod error {
     pub use crate::adapters::inbound::http::FinishError;
+    #[cfg(feature = "ws")]
+    pub use crate::adapters::inbound::http::SocketError;
     #[cfg(feature = "garde")]
     pub use crate::adapters::inbound::http::{BodyRejection, InputRejection};
     #[cfg(feature = "jwt")]
@@ -42,8 +44,16 @@ pub mod error {
 
 pub const ENABLED: bool = cfg!(not(autodoc_disabled));
 
+#[cfg(feature = "sse")]
+pub use adapters::inbound::http::EventStream;
 #[cfg(feature = "garde")]
-pub use adapters::inbound::http::{Body, Params, Query};
+pub use adapters::inbound::http::{Body, Cookies, Headers, Params, Query};
+#[cfg(feature = "multipart")]
+pub use adapters::inbound::http::{File, Upload};
+#[cfg(feature = "ws")]
+pub use adapters::inbound::http::{Socket, SocketConnection, SocketUpgrade};
+#[cfg(feature = "test-client")]
+pub use adapters::inbound::http::{TestClient, TestRequest, TestResponse};
 
 #[cfg(feature = "jwt")]
 pub use adapters::inbound::http::Auth;

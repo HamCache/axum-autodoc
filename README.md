@@ -8,12 +8,12 @@ Elysia-style automatic OpenAPI for [axum](https://github.com/tokio-rs/axum).
 Handlers stay plain functions. The docs, the validation errors, the security
 requirements and a typed TypeScript client are all inferred from their signatures.
 
-> Status: `0.1`. The API may still change before `1.0`.
+> Status: `0.2`. The API may still change before `1.0`.
 
 **[Documentation](https://hamcache.github.io/axum-autodoc/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
 
-Every Rust snippet below is taken from
-[`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs),
+Every Rust snippet below is taken from the examples in
+[`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
 which CI compiles.
 
 ```rust
@@ -45,7 +45,7 @@ let app = ApiRouter::new()
 | Route           | Serves                                 |
 | --------------- | -------------------------------------- |
 | `/openapi`      | Scalar API reference (or Swagger UI)   |
-| `/openapi/json` | OpenAPI 3.1 document                   |
+| `/openapi/json` | OpenAPI 3.2 document                   |
 | `/client.ts`    | Typed TypeScript client (feature `ts`) |
 
 ## Why
@@ -64,7 +64,7 @@ not compile, so the docs never drift from the code.
 
 ```toml
 [dependencies]
-axum-autodoc = { version = "0.1", features = ["garde", "jwt"] }
+axum-autodoc = { version = "0.2", features = ["garde", "jwt"] }
 schemars = "1"
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
@@ -78,6 +78,22 @@ the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
 | `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
+| `multipart` |      | `Upload<T>` and `File` for multipart forms (adds `garde`) |
+| `sse`    |         | `EventStream<T>` for server-sent events             |
+| `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
+| `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `extra`  |         | documents the [axum-extra](https://docs.rs/axum-extra/0.12) 0.12 extractors and responses |
+
+## Compatibility
+
+| Needs                | Supported                                                         |
+| -------------------- | ----------------------------------------------------------------- |
+| axum                 | 0.8 (`axum = "0.8"`, so any 0.8.x)                                |
+| axum-extra           | 0.12, behind the `extra` feature                                  |
+| Rust                 | 1.88 or later (MSRV)                                              |
+| OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead |
+
+The [coverage table](https://hamcache.github.io/axum-autodoc/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
 
 ## What gets inferred
 
@@ -87,8 +103,15 @@ the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | `Path<T>` / `Params<T>`                 | path parameters: scalars, structs by field name, tuples by position, `#[serde(flatten)]` |
 | `Query<T>` (axum or validated)          | query parameters with `required` taken from the schema, plus `400`  |
 | `Body<T>`, `Query<T>`, `Params<T>`      | `400` (and `413`, `415` for bodies) with `RequestRejection`         |
-| `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` (with `{}` when optional) and `401` |
+| `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` (required schemes in one object, `Either` sides and `Option` as alternatives, `{}` only when nothing is required) and `401` |
+| `Headers<T>`, `Cookies<T>`              | one `header` or `cookie` parameter per field, plus `400`            |
+| `Upload<T>`                             | `multipart/form-data` body, `File` fields as binary strings, plus `400`, `413`, `415` |
+| `Socket<In, Out>`                       | `101` and `x-autodoc-websocket` with the schema of each direction   |
 | `Json<T>` / `Created<T>` / `NoContent`  | `200` / `201` / `204`                                               |
+| `Status<C, T>`                          | the responses of `T` with its success status moved to `C`           |
+| `StatusCode`, `(StatusCode, T)`         | a `default` response (the status is only known at run time)         |
+| `EventStream<T>`                        | `200` as `text/event-stream` with each event's `itemSchema` (3.2; `x-autodoc-item-schema` under 3.1 and 3.0) |
+| `Redirect` / `Response`                 | `303`, `307`, `308` / nothing                                       |
 | `Result<T, E: DocError>`                | the success response plus every status `E` lists                    |
 | handler function name                   | `operationId` (deduplicated across modules) and a default summary   |
 
@@ -127,7 +150,7 @@ fn openapi() -> OpenApi {
 
 Scalar defaults to `@scalar/api-reference` 1.79.0 and Swagger UI to `swagger-ui-dist` 5.35.0,
 both pinned so a new CDN release cannot break the page; `.version(..)` and `.cdn(..)` change
-them. `.openapi_version("3.1.0")`, `.license_url(..)` and `.embed_spec(true)` (the document
+them. `.openapi_version("3.1.0")` (the default document is OpenAPI 3.2.0), `.license_url(..)` and `.embed_spec(true)` (the document
 inside the page instead of fetched from `spec_path`) are there too. Use
 `Provider::swagger_ui()` for Swagger UI (with `SwaggerRenderer::default().theme(..)` and
 `.dark_theme(..)` for custom stylesheets) or `Provider::None` to serve only the JSON, and
@@ -231,6 +254,72 @@ or `unauthorized`. The validated `Query<T>` reads repeated keys as arrays (`?tag
 into `Vec<String>`), which is what the TypeScript client sends. axum's own `Query<T>` cannot
 read arrays; use the validated one, or `axum_extra::extract::Query`, for those.
 
+A handler cannot return `impl IntoResponse`, since nothing says what it holds. Return `Response`
+when you build the response by hand, which documents nothing, and add its statuses with
+`#[api(response(..))]`:
+
+```rust
+#[api(response(200, "The service banner"))]
+async fn banner() -> Response {
+    (StatusCode::OK, "user-api").into_response()
+}
+```
+
+## Headers and cookies
+
+`Headers<T>` and `Cookies<T>` read a struct from the request and validate it like `Query<T>`.
+Header names match case-insensitively, so name each field with `#[serde(rename = "x-request-id")]`. A `#[serde(flatten)]` field only matches lowercase names:
+
+```rust
+pub async fn session(
+    Headers(client): Headers<ClientInfo>,
+    Cookies(session): Cookies<Session>,
+) -> Json<SessionResponse> {
+    Json(SessionResponse {
+        sid: session.sid,
+        theme: session.theme.unwrap_or(0),
+        request_id: client.request_id,
+        retries: client.retries.unwrap_or(0),
+    })
+}
+```
+
+## Uploads (`multipart`)
+
+`Upload<T>` reads a multipart form into one validated struct; a `File` field keeps the file
+name, content type and bytes. It documents the body as `multipart/form-data` plus `400`,
+`413` and `415`, and the TypeScript client sends a `FormData`.
+
+```rust
+#[derive(Debug, Deserialize, Validate, JsonSchema)]
+pub struct NewAvatar {
+    #[garde(skip)]
+    pub image: File,
+    #[garde(length(max = 100))]
+    pub caption: Option<String>,
+}
+```
+
+## Event streams (`sse`)
+
+`EventStream<T>` sends each item of a stream as one JSON event and documents the item
+schema, which the TypeScript client reads as an `AsyncIterable<T>` (`for await`).
+
+```rust
+EventStream::new(events).keep_alive(KeepAlive::default())
+```
+
+## WebSockets (`ws`)
+
+`Socket<In, Out>` upgrades the request and types the JSON messages in both directions, and
+the TypeScript client gets a typed `subscribe()`.
+
+```rust
+pub async fn chat(socket: Socket<ChatIn, ChatOut>) -> SocketUpgrade {
+    socket.on_upgrade(converse)
+}
+```
+
 ## Auth (`jwt`)
 
 ```rust
@@ -268,6 +357,33 @@ JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
 })
 ```
 
+Other keys are built with `JwtKeys::rsa_pem`, `ec_pem` and `ed_pem` (RS, ES and EdDSA), and a
+service that only checks tokens uses `rsa_verifier_pem`, `ec_verifier_pem` or `ed_verifier_pem`
+with the public key alone (`examples/jwt_keys.rs`):
+
+```rust
+fn verifier_keys(public_pem: &[u8]) -> Result<JwtKeys, InvalidJwtSecret> {
+    JwtKeys::rsa_verifier_pem(public_pem, Algorithm::RS256)
+}
+```
+
+For an API key in a header, write an extractor whose `DocInput` calls
+`cx.security_scheme("apiKeyAuth", SecurityScheme::ApiKey { .. })`; the guide has the whole recipe.
+
+## Testing (`test-client`)
+
+`ApiRouter::test_client(state)` calls the routes in memory and fails a test when a route
+answers with a status its operation does not document.
+
+```rust
+let created = client
+    .post("/users")
+    .json(&json!({ "name": "Ann", "email": "ann@example.com" }))
+    .send()
+    .await;
+assert_eq!(created.status(), StatusCode::CREATED);
+```
+
 ## TypeScript client (`ts`)
 
 `OpenApi::export_ts("web/api.ts")` writes the client in debug builds only. The same source
@@ -292,9 +408,10 @@ else if (user.status === 404) user.error.value.message;
 Each call returns a discriminated union of `{ data, error, status }` built from the
 statuses that route can really return. Bodies are sent in the route's media type: JSON,
 `application/x-www-form-urlencoded` for `Form<T>`, plain text for `String`, and a
-`Blob`, `ArrayBuffer` or string for `Bytes`. Summaries, descriptions and `deprecated` become
+`Blob`, `ArrayBuffer` or string for `Bytes`, and `FormData` for `Upload<T>`. An event stream is an
+`AsyncIterable` to read with `for await`, and a WebSocket route has a typed `subscribe()`. Summaries, descriptions and `deprecated` become
 JSDoc, documented header parameters are typed in `options.headers`, and a path segment that
-is also an HTTP method name gets a `$` prefix (`/items/get` becomes `api.items.$get.get()`).
+is also an HTTP method name, or is named `subscribe`, gets a `$` prefix (`/items/get` becomes `api.items.$get.get()`).
 The output passes `tsc --strict` with `exactOptionalPropertyTypes` and
 `noUncheckedIndexedAccess`.
 
@@ -327,8 +444,8 @@ impl DocError for FindUserError {
 ```
 
 `DocContext` also offers `body`, `json_response`, `content_response`, `path_params_from`,
-`query_params_from`, `security_scheme`, `input_schema`, `output_schema` and direct access to
-the `openapi::Operation`. Error types live in `axum_autodoc::error`.
+`query_params_from`, `security_scheme`, `require_security`, `input_schema`, `output_schema` and
+direct access to the `openapi::Operation`. Error types live in `axum_autodoc::error`.
 
 ## Architecture
 

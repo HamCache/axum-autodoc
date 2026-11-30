@@ -18,7 +18,7 @@ mod tests {
     fn writes_openapi_json() {
         let json = JsonSpecSerializer.serialize(&Document::new(Info::default()));
         let value: ::serde_json::Value = ::serde_json::from_str(&json.unwrap()).unwrap();
-        assert_eq!(value["openapi"], "3.1.1");
+        assert_eq!(value["openapi"], "3.2.0");
         assert_eq!(value["info"]["title"], "API");
     }
 }

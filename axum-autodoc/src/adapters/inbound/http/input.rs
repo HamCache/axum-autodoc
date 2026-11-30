@@ -1,10 +1,12 @@
-use super::context::DocContext;
-use crate::domain::{Json, ParameterLocation};
-use axum::body::Bytes;
+use super::context::{DocContext, SecurityPart};
+use crate::domain::{Json, Parameter, ParameterLocation};
+use axum::body::{Body, Bytes};
 use axum::extract::{
-    ConnectInfo, Extension, Form, MatchedPath, OriginalUri, Path, Query, RawQuery, Request, State,
+    ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
+    RawPathParams, RawQuery, Request, State,
 };
-use axum::http::{HeaderMap, Method, Uri};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, Method, Uri, Version};
 use axum::Json as JsonBody;
 use schemars::JsonSchema;
 
@@ -62,25 +64,68 @@ impl DocInput for String {
     }
 }
 
+pub(crate) fn binary_schema() -> Json {
+    Json::object([
+        ("type", Json::string("string")),
+        ("format", Json::string("binary")),
+        ("contentMediaType", Json::string("application/octet-stream")),
+    ])
+}
+
 impl DocInput for Bytes {
     fn describe(cx: &mut DocContext<'_>) {
-        cx.raw_body(
-            "application/octet-stream",
-            Json::object([
-                ("type", Json::string("string")),
-                ("contentMediaType", Json::string("application/octet-stream")),
-            ]),
-        );
+        cx.raw_body("application/octet-stream", binary_schema());
         plain_rejections(cx, &[413]);
+    }
+}
+
+impl DocInput for Body {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.raw_body("application/octet-stream", binary_schema());
+    }
+}
+
+impl DocInput for RawForm {
+    fn describe(cx: &mut DocContext<'_>) {
+        if cx.method() != crate::domain::Method::Get {
+            cx.raw_body(
+                "application/x-www-form-urlencoded",
+                Json::object([("type", Json::string("object"))]),
+            );
+            plain_rejections(cx, &[400, 413, 415]);
+        }
+    }
+}
+
+impl DocInput for RawPathParams {
+    fn describe(cx: &mut DocContext<'_>) {
+        for name in cx.path_params().to_vec() {
+            cx.operation()
+                .add_parameter(Parameter::path(&name, string_schema()));
+        }
+        plain_rejections(cx, &[400]);
+    }
+}
+
+impl<T: DocInput, E> DocInput for Result<T, E> {
+    fn describe(cx: &mut DocContext<'_>) {
+        let saved = std::mem::take(&mut cx.operation().responses);
+        T::describe(cx);
+        let added = std::mem::replace(&mut cx.operation().responses, saved);
+        for (status, response) in added {
+            if !(400..500).contains(&status) {
+                cx.operation().add_response(status, response);
+            }
+        }
     }
 }
 
 impl<T: DocInput> DocInput for Option<T> {
     fn describe(cx: &mut DocContext<'_>) {
         let had_body = cx.operation().request_body.is_some();
-        let had_security = cx.operation().security.is_some();
         let before = cx.operation().parameters.len();
-        T::describe(cx);
+        let security = cx.isolate_security(T::describe);
+        cx.add_alternative_security([security, SecurityPart::default()]);
         let operation = cx.operation();
         if !had_body {
             if let Some(body) = operation.request_body.as_mut() {
@@ -91,9 +136,6 @@ impl<T: DocInput> DocInput for Option<T> {
             if parameter.location != ParameterLocation::Path {
                 parameter.required = false;
             }
-        }
-        if !had_security && operation.security.is_some() {
-            operation.allow_anonymous();
         }
     }
 }
@@ -108,3 +150,6 @@ impl DocInput for OriginalUri {}
 impl DocInput for MatchedPath {}
 impl DocInput for RawQuery {}
 impl DocInput for Request {}
+impl DocInput for Version {}
+impl DocInput for Parts {}
+impl DocInput for NestedPath {}

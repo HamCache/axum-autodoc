@@ -3,9 +3,10 @@ use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use axum_autodoc::openapi::ParameterLocation;
 use axum_autodoc::{
     api, ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput, JwtKeys,
-    NoContent, OpenApi, Provider, Query, ScalarRenderer,
+    NoContent, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme,
 };
 use garde::Validate;
 use schemars::JsonSchema;
@@ -47,11 +48,18 @@ struct ErrorResponse {
 #[derive(Clone)]
 struct AppState {
     jwt: JwtKeys,
+    api_key: ExpectedApiKey,
 }
 
 impl FromRef<AppState> for JwtKeys {
     fn from_ref(state: &AppState) -> Self {
         state.jwt.clone()
+    }
+}
+
+impl FromRef<AppState> for ExpectedApiKey {
+    fn from_ref(state: &AppState) -> Self {
+        state.api_key.clone()
     }
 }
 
@@ -104,6 +112,56 @@ impl<S: Send + Sync> FromRequestParts<S> for TenantId {
 impl DocInput for TenantId {
     fn describe(cx: &mut DocContext<'_>) {
         cx.response(403, "tenant is missing or suspended");
+    }
+}
+
+struct ApiKey;
+
+#[derive(Clone)]
+struct ExpectedApiKey(String);
+
+fn same_bytes(left: &[u8], right: &[u8]) -> bool {
+    let mut difference = left.len() ^ right.len();
+    for index in 0..left.len().max(right.len()) {
+        let a = left.get(index).copied().unwrap_or(0);
+        let b = right.get(index).copied().unwrap_or(0);
+        difference |= usize::from(a ^ b);
+    }
+    difference == 0
+}
+
+impl<S> FromRequestParts<S> for ApiKey
+where
+    S: Send + Sync,
+    ExpectedApiKey: FromRef<S>,
+{
+    type Rejection = StatusCode;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        let expected = ExpectedApiKey::from_ref(state);
+        let key = parts
+            .headers
+            .get("x-api-key")
+            .filter(|value| same_bytes(value.as_bytes(), expected.0.as_bytes()))
+            .map(|_| Self)
+            .ok_or(StatusCode::UNAUTHORIZED);
+        ready(key)
+    }
+}
+
+impl DocInput for ApiKey {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.security_scheme(
+            "apiKeyAuth",
+            SecurityScheme::ApiKey {
+                name: "x-api-key".to_string(),
+                location: ParameterLocation::Header,
+            },
+        );
+        cx.response(401, "missing or wrong API key");
     }
 }
 
@@ -160,6 +218,15 @@ async fn purge() -> NoContent {
     NoContent
 }
 
+#[api(response(200, "The service banner"))]
+async fn banner() -> Response {
+    (StatusCode::OK, "user-api").into_response()
+}
+
+async fn keyed(_key: ApiKey) -> &'static str {
+    "ok"
+}
+
 async fn tenant(TenantId(id): TenantId) -> String {
     id
 }
@@ -203,6 +270,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             validation.set_audience(&["user-api"]);
             validation.set_issuer(&["https://auth.example.com"]);
         }),
+        api_key: ExpectedApiKey(
+            std::env::var("API_KEY").map_err(|_| "set API_KEY to the key clients must send")?,
+        ),
     };
 
     let app = ApiRouter::new()
@@ -210,6 +280,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get("/health", health)
         .get("/me", me)
         .get("/search", search::<InMemory>)
+        .get("/banner", banner)
+        .get("/keyed", keyed)
         .get("/tenant", tenant)
         .detail(&Detail::new().summary("Echo the tenant").tag("Tenants"))
         .group("/users", |users| {

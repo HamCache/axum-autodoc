@@ -357,6 +357,39 @@ mod tests {
     }
 
     #[test]
+    fn fits_the_media_to_the_version() {
+        let stream = || {
+            let mut e = endpoint(Method::Get, "/events", "app::events");
+            e.operation.responses.insert(
+                200,
+                Response {
+                    description: "OK".into(),
+                    content: BTreeMap::from([(
+                        "text/event-stream".to_string(),
+                        crate::domain::MediaType::new(Json::Null).with_item_schema(Json::Null),
+                    )]),
+                },
+            );
+            e
+        };
+        let media = |doc: &Document| {
+            let json = serde_json::to_value(doc).unwrap_or_default();
+            json["paths"]["/events"]["get"]["responses"]["200"]["content"]["text/event-stream"]
+                .clone()
+        };
+        let current = DocumentService::default().assemble(vec![stream()], BTreeMap::new());
+        assert_eq!(current.openapi, "3.2.0");
+        assert!(media(&current).get("itemSchema").is_some());
+        let older = DocumentService::new(DocumentConfig {
+            openapi_version: Some("3.1.0".into()),
+            ..DocumentConfig::default()
+        })
+        .assemble(vec![stream()], BTreeMap::new());
+        assert!(media(&older).get("itemSchema").is_none());
+        assert!(media(&older).get("x-autodoc-item-schema").is_some());
+    }
+
+    #[test]
     fn skips_excluded_and_hidden_endpoints() {
         let service = DocumentService::new(DocumentConfig {
             exclusion: Exclusion {

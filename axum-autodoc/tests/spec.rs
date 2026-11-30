@@ -121,7 +121,7 @@ fn app() -> axum::Router {
 #[tokio::test]
 async fn serves_info_and_version() {
     let s = spec(&app()).await;
-    assert_eq!(s["openapi"], "3.1.1");
+    assert_eq!(s["openapi"], "3.2.0");
     assert_eq!(s["info"]["title"], "Test");
     assert_eq!(s["info"]["version"], "2.0.0");
 }

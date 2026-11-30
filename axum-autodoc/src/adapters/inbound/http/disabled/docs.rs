@@ -34,6 +34,8 @@ impl DocContext<'_> {
 
     pub fn security_scheme(&mut self, _name: &str, _scheme: SecurityScheme) {}
 
+    pub fn require_security(&mut self, _name: &str) {}
+
     pub fn input_schema<T: ?Sized>(&mut self) {}
 
     pub fn output_schema<T: ?Sized>(&mut self) {}

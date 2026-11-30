@@ -4,6 +4,7 @@ mod common;
 
 use axum::extract::Path;
 use axum::Json;
+use axum_autodoc::openapi::{Document, Info, Json as Schema, Method, Operation, Response};
 use axum_autodoc::{typescript_client, ApiRouter, OpenApi};
 use common::get;
 use schemars::JsonSchema;
@@ -72,4 +73,41 @@ async fn reports_export_failures() {
     if cfg!(debug_assertions) {
         assert!(result.is_err());
     }
+}
+
+#[test]
+fn default_response_and_websocket_operations_render() {
+    let mut doc = Document::new(Info::default());
+    let mut fallback = Operation::default();
+    fallback.add_response(
+        Operation::DEFAULT_STATUS,
+        Response::with_content(
+            "any",
+            "application/json",
+            Schema::object([("type", Schema::string("string"))]),
+        ),
+    );
+    doc.paths
+        .entry("/fallback".into())
+        .or_default()
+        .insert(Method::Get, fallback);
+    let mut socket = Operation::default();
+    socket.set_extension(
+        "x-autodoc-websocket",
+        Schema::object([
+            ("send", Schema::object([("type", Schema::string("string"))])),
+            (
+                "receive",
+                Schema::object([("type", Schema::string("integer"))]),
+            ),
+        ]),
+    );
+    doc.paths
+        .entry("/live".into())
+        .or_default()
+        .insert(Method::Get, socket);
+    let ts = typescript_client(&doc);
+    assert!(ts.contains("send<Ok<number, string> | Err<number, string>>"));
+    assert!(ts.contains("openSocket<string, number>(baseUrl, `/live`, options)"));
+    assert!(ts.contains("export const createClient"));
 }

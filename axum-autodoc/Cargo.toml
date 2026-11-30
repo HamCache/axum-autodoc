@@ -17,22 +17,31 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 default = ["macros", "ts"]
+extra = ["dep:axum-extra"]
 macros = ["dep:axum-autodoc-macros", "dep:inventory"]
 garde = ["dep:garde", "dep:serde_html_form"]
 jwt = ["dep:jsonwebtoken"]
+multipart = ["garde", "axum/multipart"]
+sse = ["dep:futures-util"]
+test-client = ["dep:tower", "dep:http-body-util"]
 ts = []
+ws = ["axum/ws", "dep:futures-util"]
 
 [dependencies]
 axum = "0.8"
-axum-autodoc-macros = { version = "=0.1.0", path = "../axum-autodoc-macros", optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
+axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment"], optional = true }
+axum-autodoc-macros = { version = "=0.2.0", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
+http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
-jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"], optional = true }
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"], optional = true }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_html_form = { version = "0.4", optional = true }
 serde_json = "1"
 thiserror = "2"
+tower = { version = "0.5", features = ["util"], optional = true }
 
 [dev-dependencies]
 async-trait = "0.1"
@@ -49,10 +58,15 @@ path = "examples/readme.rs"
 required-features = ["macros", "garde", "jwt", "ts"]
 
 [[example]]
+name = "jwt_keys"
+path = "examples/jwt_keys.rs"
+required-features = ["jwt", "test-client"]
+
+[[example]]
 name = "users"
 path = "examples/users/main.rs"
 test = true
-required-features = ["macros", "garde", "jwt", "ts"]
+required-features = ["macros", "garde", "jwt", "ts", "multipart", "sse", "ws", "test-client"]
 
 [lints]
 workspace = true

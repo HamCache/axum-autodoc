@@ -38,6 +38,24 @@ async fn maybe(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
     Json(auth.map(|Auth(claims)| claims.sub))
 }
 
+#[cfg(not(autodoc_disabled))]
+async fn maybe_then_me(_maybe: Option<Auth<Claims>>, Auth(claims): Auth<Claims>) -> Json<String> {
+    Json(claims.sub)
+}
+
+#[cfg(not(autodoc_disabled))]
+async fn me_then_maybe(Auth(claims): Auth<Claims>, _maybe: Option<Auth<Claims>>) -> Json<String> {
+    Json(claims.sub)
+}
+
+#[cfg(not(autodoc_disabled))]
+fn mixed_app() -> axum::Router {
+    ApiRouter::new()
+        .get("/maybe-then-me", maybe_then_me)
+        .get("/me-then-maybe", me_then_maybe)
+        .finish(AppState { jwt: keys() })
+}
+
 async fn public() -> &'static str {
     "hi"
 }
@@ -126,6 +144,26 @@ async fn documents_optional_security() {
     assert_eq!(
         s["paths"]["/maybe"]["get"]["security"],
         serde_json::json!([{}, {"bearerAuth": []}])
+    );
+}
+
+#[cfg(not(autodoc_disabled))]
+#[tokio::test]
+async fn documents_a_required_auth_after_an_optional_one_as_required() {
+    let s = spec(&mixed_app()).await;
+    assert_eq!(
+        s["paths"]["/maybe-then-me"]["get"]["security"],
+        serde_json::json!([{"bearerAuth": []}])
+    );
+}
+
+#[cfg(not(autodoc_disabled))]
+#[tokio::test]
+async fn documents_a_required_auth_before_an_optional_one_as_required() {
+    let s = spec(&mixed_app()).await;
+    assert_eq!(
+        s["paths"]["/me-then-maybe"]["get"]["security"],
+        serde_json::json!([{"bearerAuth": []}])
     );
 }
 

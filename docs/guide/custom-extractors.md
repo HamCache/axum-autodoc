@@ -50,7 +50,10 @@ impl DocError for FindUserError {
 | `path_params_from::<T>()`                | path parameters from a struct or tuple                |
 | `query_params_from::<T>()`               | query parameters from a struct                        |
 | `security_scheme(name, scheme)`          | a security requirement and its scheme                 |
+| `require_security(name)`                 | a requirement of a scheme declared elsewhere          |
 | `input_schema::<T>()`, `output_schema::<T>()` | a `$ref` to `T` as a request or response schema  |
 | `operation()`                            | direct access to the `openapi::Operation`             |
+
+A scheme a custom input requires is required for the whole operation: it is added to every alternative of the operation's `security`, as [Auth](/guide/auth#how-security-requirements-combine) describes. `cx.require_security(name)` and `cx.operation().require_security(name)` do the same; the first also compiles with `AXUM_AUTODOC_ENABLED=false`, where `operation()` does not exist.
 
 Error types for the public API live in `axum_autodoc::error`.

@@ -16,6 +16,19 @@ const RESERVED: &[&str] = &[
     "Record",
     "Promise",
     "Blob",
+    "FormData",
+    "AsyncIterable",
+    "AsyncGenerator",
+    "ReadableStream",
+    "Uint8Array",
+    "TextDecoder",
+    "WebSocket",
+    "CloseEvent",
+    "Event",
+    "Socket",
+    "SocketOptions",
+    "SocketEvents",
+    "EventMode",
     "ArrayBuffer",
     "ArrayBufferView",
     "BodyInit",
@@ -217,6 +230,9 @@ fn render_object_schema(schema: &Json, indent: usize) -> String {
 
 fn render_primitive(type_name: &str, schema: &Json, indent: usize) -> String {
     match type_name {
+        "string" if schema.get("format").and_then(Json::as_str) == Some("binary") => {
+            "Blob".to_string()
+        }
         "string" => "string".to_string(),
         "integer" | "number" => "number".to_string(),
         "boolean" => "boolean".to_string(),
@@ -338,6 +354,27 @@ mod tests {
             ts(json!({"oneOf": [{"type": "string"}, {"type": "null"}]})),
             "string | null"
         );
+    }
+
+    #[test]
+    fn renders_binary_strings_as_blobs() {
+        assert_eq!(
+            ts(
+                json!({"type": "string", "format": "binary", "contentMediaType": "application/octet-stream"})
+            ),
+            "Blob"
+        );
+        assert_eq!(
+            ts(json!({"type": "array", "items": {"type": "string", "format": "binary"}})),
+            "Blob[]"
+        );
+        assert_eq!(ts(json!({"type": "string", "format": "uuid"})), "string");
+    }
+
+    #[test]
+    fn reserves_runtime_type_names() {
+        assert_eq!(type_name("Socket"), "Socket_");
+        assert_eq!(type_name("FormData"), "FormData_");
     }
 
     #[test]

@@ -1,10 +1,11 @@
 use crate::domain::User;
+use axum_autodoc::File;
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct UserResponse {
     pub id: Uuid,
     pub name: String,
@@ -64,4 +65,63 @@ pub struct Claims {
 pub struct ErrorResponse {
     pub error: String,
     pub message: String,
+}
+
+#[derive(Debug, Deserialize, Validate, JsonSchema)]
+pub struct NewAvatar {
+    #[garde(skip)]
+    pub image: File,
+    #[garde(length(max = 100))]
+    pub caption: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AvatarResponse {
+    pub bytes: usize,
+    pub content_type: Option<String>,
+    pub caption: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum UserEvent {
+    Created { user: UserResponse },
+    Deleted { id: Uuid },
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ChatIn {
+    pub text: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ChatOut {
+    pub number: u32,
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize, Validate, JsonSchema)]
+pub struct ClientInfo {
+    #[serde(rename = "x-request-id")]
+    #[garde(length(min = 8))]
+    pub request_id: String,
+    #[serde(rename = "x-retries")]
+    #[garde(range(max = 5))]
+    pub retries: Option<u8>,
+}
+
+#[derive(Debug, Deserialize, Validate, JsonSchema)]
+pub struct Session {
+    #[garde(length(min = 8))]
+    pub sid: String,
+    #[garde(range(min = 1))]
+    pub theme: Option<u32>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SessionResponse {
+    pub sid: String,
+    pub theme: u32,
+    pub request_id: String,
+    pub retries: u8,
 }

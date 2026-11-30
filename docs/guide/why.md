@@ -31,13 +31,13 @@ If a handler uses an extractor or return type that cannot be documented, the rou
 | Route           | Serves                                 |
 | --------------- | -------------------------------------- |
 | `/openapi`      | Scalar API reference (or Swagger UI)   |
-| `/openapi/json` | OpenAPI 3.1 document                   |
+| `/openapi/json` | OpenAPI 3.2 document                   |
 | `/client.ts`    | Typed TypeScript client (feature `ts`) |
 
 The paths, the Scalar default and the builder options follow `@elysiajs/openapi`, so if you have used Elysia the configuration will feel familiar.
 
 ## Status
 
-axum-autodoc is at `0.1`. The API may still change before `1.0`. The minimum supported Rust version is **1.88**.
+axum-autodoc is at `0.2`. The API may still change before `1.0`. The minimum supported Rust version is **1.88**.
 
 Ready? Head to the [quick start](./getting-started).
