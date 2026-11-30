@@ -1,6 +1,6 @@
 [package]
 name = "axum-autodoc"
-description = "Elysia-style automatic OpenAPI for axum, inferred from handler signatures"
+description = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client from plain axum handlers, with no per-handler annotations"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,8 +8,8 @@ repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
 readme = "README.md"
-keywords = ["axum", "openapi", "swagger", "scalar", "typescript"]
-categories = ["web-programming::http-server"]
+keywords = ["axum", "openapi", "swagger", "typescript", "codegen"]
+categories = ["web-programming::http-server", "development-tools"]
 
 [package.metadata.docs.rs]
 all-features = true

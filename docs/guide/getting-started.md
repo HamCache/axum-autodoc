@@ -1,6 +1,11 @@
+---
+title: "Quick start: add OpenAPI docs to an axum app"
+description: "Add axum-autodoc to an axum project, write plain handlers and get a Scalar docs page, an OpenAPI document and a TypeScript client in a few minutes."
+---
+
 # Quick start
 
-From an empty crate to a documented API in a few minutes.
+To document an axum API with axum-autodoc, add the crate, write plain handlers and build an `ApiRouter`; the docs page, the OpenAPI document and the TypeScript client are served on the first run.
 
 ## Install
 

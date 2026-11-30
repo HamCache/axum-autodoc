@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://axum-autodoc.hamcache.work/sitemap.xml

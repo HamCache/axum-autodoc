@@ -1,3 +1,8 @@
+---
+title: "Multipart file uploads in axum with OpenAPI docs"
+description: "Upload<T> reads a multipart/form-data body into one validated struct in axum and documents the form fields and files in OpenAPI."
+---
+
 # Uploads
 
 With the `multipart` feature, `Upload<T>` reads a `multipart/form-data` body into one struct, validates it and documents it. It turns on `garde`.

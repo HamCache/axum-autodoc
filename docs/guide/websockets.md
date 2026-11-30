@@ -1,3 +1,8 @@
+---
+title: "Typed WebSockets in axum with OpenAPI docs"
+description: "Socket<In, Out> upgrades an axum request to a WebSocket with typed JSON messages in both directions and documents them in OpenAPI."
+---
+
 # WebSockets
 
 With the `ws` feature, `Socket<In, Out>` upgrades a request to a WebSocket and types the messages in both directions. `In` is what the client sends and `Out` what the server sends. Messages are JSON text frames.

@@ -1,3 +1,8 @@
+---
+title: "Document custom axum extractors and responses"
+description: "Implement DocInput, DocOutput and DocError so your own axum extractors, responses and errors appear in the OpenAPI document."
+---
+
 # Custom extractors
 
 Your own extractors, responses and error types join the document by implementing one trait. That is also what makes an undocumented type a compile error: a handler only becomes a route when every argument and its return type can describe itself.

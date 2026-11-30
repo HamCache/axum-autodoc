@@ -1,3 +1,8 @@
+---
+title: "Compile out OpenAPI from axum release builds"
+description: "Turn the axum-autodoc documentation routes off at runtime, or keep the engine out of the binary with AXUM_AUTODOC_ENABLED=false at build time."
+---
+
 # Compile-time switch
 
 `OpenApi::enabled(false)` turns the documentation routes off at runtime. To keep the documentation engine out of the binary entirely, switch it off when building.

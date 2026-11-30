@@ -8,6 +8,7 @@ import Compare from "./components/Compare.vue";
 import RouteChips from "./components/RouteChips.vue";
 import AlsoInTheBox from "./components/AlsoInTheBox.vue";
 import CallToAction from "./components/CallToAction.vue";
+import Faq from "./components/Faq.vue";
 import "./style.css";
 
 const markMain = () => {
@@ -26,6 +27,7 @@ export default {
     app.component("RouteChips", RouteChips);
     app.component("AlsoInTheBox", AlsoInTheBox);
     app.component("CallToAction", CallToAction);
+    app.component("Faq", Faq);
   },
   setup() {
     const route = useRoute();

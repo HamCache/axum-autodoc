@@ -1,3 +1,8 @@
+---
+title: "Validation in axum with garde and OpenAPI schemas"
+description: "One axum request struct that deserializes, validates with garde and documents its rules in the OpenAPI schema, with structured 400 validation errors."
+---
+
 # Validation
 
 With the `garde` feature, one struct gives you deserialization, validation and the schema, like `t.Object` in Elysia.

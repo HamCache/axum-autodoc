@@ -4,9 +4,16 @@
 
 # axum-autodoc
 
-Elysia-style automatic OpenAPI for [axum](https://github.com/tokio-rs/axum).
-Handlers stay plain functions. The docs, the validation errors, the security
-requirements and a typed TypeScript client are all inferred from their signatures.
+[![crates.io](https://img.shields.io/crates/v/axum-autodoc.svg)](https://crates.io/crates/axum-autodoc)
+[![docs.rs](https://img.shields.io/docsrs/axum-autodoc)](https://docs.rs/axum-autodoc)
+[![license](https://img.shields.io/crates/l/axum-autodoc.svg)](https://github.com/HamCache/axum-autodoc#license)
+
+axum-autodoc is a Rust crate that generates an OpenAPI 3.2 document, a Scalar or
+Swagger UI docs page and a typed TypeScript client from plain
+[axum](https://github.com/tokio-rs/axum) handlers, with no per-handler annotations. It is the
+axum counterpart of Elysia's OpenAPI plugin and Eden Treaty. Handlers stay plain
+functions. The docs, the validation errors, the security requirements and the client
+are all inferred from their signatures.
 
 > Status: `0.2`. The API may still change before `1.0`.
 
