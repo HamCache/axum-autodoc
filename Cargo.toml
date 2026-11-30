@@ -7,7 +7,7 @@ version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/HamCache/axum-autodoc"
-homepage = "https://hamcache.github.io/axum-autodoc/"
+homepage = "https://axum-autodoc.hamcache.work/"
 rust-version = "1.88"
 
 [workspace.lints.rust]

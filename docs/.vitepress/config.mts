@@ -1,7 +1,7 @@
 import { defineConfig } from "vitepress";
 
 const repo = "https://github.com/HamCache/axum-autodoc";
-const base = "/axum-autodoc/";
+const base = "/";
 const description =
   "Elysia-style automatic OpenAPI for axum. Docs, validation errors, security and a typed TypeScript client, inferred from your handler signatures.";
 
@@ -20,7 +20,7 @@ export default defineConfig({
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:title", content: "axum-autodoc" }],
     ["meta", { property: "og:description", content: description }],
-    ["meta", { property: "og:image", content: `https://hamcache.github.io${base}social-preview.png` }],
+    ["meta", { property: "og:image", content: `https://axum-autodoc.hamcache.work${base}social-preview.png` }],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
   ],
   markdown: {
