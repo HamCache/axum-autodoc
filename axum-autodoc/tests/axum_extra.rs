@@ -1128,3 +1128,64 @@ mod form_method_and_either_headers {
         assert_ne!(header["required"], true, "documented as {response}");
     }
 }
+
+#[cfg(not(autodoc_disabled))]
+mod merged_status_and_empty_sides {
+    use super::*;
+    use axum_autodoc::Status;
+    use axum_extra::headers::{ETag, RetryAfter};
+
+    #[derive(Serialize, JsonSchema)]
+    struct ApiError {
+        message: String,
+    }
+
+    async fn throttled(
+        Json(_login): Json<Login>,
+    ) -> Either<Json<User>, Status<422, (TypedHeader<RetryAfter>, Json<ApiError>)>> {
+        Either::E1(Json(User {
+            name: "ann".to_string(),
+        }))
+    }
+
+    async fn tagged_then_empty() -> Either<(TypedHeader<ETag>, Json<User>), ()> {
+        Either::E2(())
+    }
+
+    async fn empty_then_tagged() -> Either<(), (TypedHeader<ETag>, Json<User>)> {
+        Either::E1(())
+    }
+
+    #[tokio::test]
+    async fn merged_422_keeps_its_reason_phrase() {
+        let app = ApiRouter::new().post("/throttled", throttled).finish(());
+        let response = &spec(&app).await["paths"]["/throttled"]["post"]["responses"]["422"];
+        assert_eq!(
+            response["description"], "Unprocessable Entity",
+            "documented as {response}"
+        );
+        assert!(
+            response["content"]["application/json"].is_object(),
+            "documented as {response}"
+        );
+        assert!(
+            response["headers"]["retry-after"].is_object(),
+            "documented as {response}"
+        );
+    }
+
+    #[tokio::test]
+    async fn either_with_an_empty_side_keeps_headers_optional() {
+        let app = ApiRouter::new()
+            .get("/tagged-first", tagged_then_empty)
+            .get("/empty-first", empty_then_tagged)
+            .finish(());
+        let document = spec(&app).await;
+        for path in ["/tagged-first", "/empty-first"] {
+            let response = &document["paths"][path]["get"]["responses"]["200"];
+            let header = &response["headers"]["etag"];
+            assert!(header.is_object(), "{path} documented as {response}");
+            assert_ne!(header["required"], true, "{path} documented as {response}");
+        }
+    }
+}

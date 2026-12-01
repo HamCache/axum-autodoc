@@ -64,7 +64,7 @@ The default document is OpenAPI 3.2.0, which has a place for the shape of one ev
 ```
 
 ::: info Older document versions
-Under `.openapi_version("3.1.0")` or a 3.0 version, `itemSchema` does not exist, so the media type keeps `schema: { "type": "string" }` (what travels on the wire) and the schema of one event goes under the extension `x-autodoc-item-schema`. The document stays valid for linters such as Redocly, and the types it points at stay published.
+Under `.openapi_version("3.1.0")` or a 3.0 version, `itemSchema` does not exist, so the media type keeps `schema: { "type": "string" }` (what travels on the wire) and the schema of one event goes under the extension `x-autodoc-item-schema`. The document stays valid, and the types it points at stay published. Below 3.2 a linter flags the item schema as unused, because only `x-autodoc-item-schema` refers to it, and `redocly bundle --remove-unused-components` drops it and leaves the `$ref` in `x-autodoc-item-schema` dangling. Publish 3.2 or skip pruning.
 :::
 
 axum's own `Sse<S>` is documented too, as `text/event-stream`; under 3.2 each event's `data` is a plain string, under 3.1 and 3.0 the schema is a string with no item schema.

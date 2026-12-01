@@ -136,7 +136,7 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `JsonLines<S>` as a response           | `200` as `application/jsonl` with the stream's `Ok` item schema, written like the input above (`application/x-ndjson` and `application/json-seq` too, with any media type parameters) |
 | `ErasedJson`                           | `200` as `application/json` with an open schema, plus a `500` as plain text |
 | `Attachment<T>`                        | as `T`                                                       |
-| `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it) |
+| `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it), and the description of a shared status is the last side's non-empty one |
 
 ### What the document does not see
 

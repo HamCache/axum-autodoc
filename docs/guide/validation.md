@@ -126,7 +126,7 @@ pub async fn session(
 
 Each field becomes one `in: header` or `in: cookie` parameter, `required` when the schema says so, and the route gets the `400` response.
 
-- Header names are matched case-insensitively against the field names, so name the field the way you want the header documented, with `#[serde(rename = "x-request-id")]`. A `#[serde(flatten)]` field matches case-insensitively too.
+- Header names are matched case-insensitively against the field names, so name the field the way you want the header documented, with `#[serde(rename = "x-request-id")]`. A `#[serde(flatten)]` field matches case-insensitively too, with two limits. Under `#[serde(flatten)]` a `#[serde(alias)]` name is matched only when it is written in lowercase (without `flatten`, an alias matches in any case), so write the alias in lowercase. A non-string field under `#[serde(flatten)]`, such as a plain `u32`, answers `400` because serde buffers flattened content as strings; give that field `#[serde(deserialize_with = "..")]`.
 - Cookie names are case-sensitive. Every `Cookie` header is read, split on `;`, and each pair on its first `=`. Values are not percent-decoded.
 - Values are coerced like a query string, so `x-retries: 3` fills a `u8`, a repeated header fills a `Vec` and `true` fills a `bool`.
 - A missing required value or one that cannot be coerced answers `400` with `error: "malformed"`, and a failed rule answers `400` with `error: "validation"`, both as `RequestRejection`.

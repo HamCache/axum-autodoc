@@ -61,6 +61,6 @@ The route gets a `101 Switching Protocols` response and the extension `x-autodoc
 }
 ```
 
-`send` is what the client sends, `receive` what it gets back. Both types are published under `components.schemas`. A plain `WebSocketUpgrade` is documented as `101` with empty schemas on both sides.
+`send` is what the client sends, `receive` what it gets back. Both types are published under `components.schemas`. A linter flags these message schemas as unused in every version, because only `x-autodoc-websocket` refers to them. A plain `WebSocketUpgrade` is documented as `101` with empty schemas on both sides.
 
 The [TypeScript client](/guide/typescript-client#websockets) opens the socket with a typed `subscribe()`.

@@ -350,15 +350,15 @@ impl<'a> Dates<'a> {
             .iter()
             .filter_map(|(status, response)| {
                 let schema = match event_stream(response) {
-                    Some(media) if (200..300).contains(status) => media.item_schema.as_ref(),
-                    _ => response.schema(),
+                    Some(media) if (200..300).contains(status) => media.item_schema.clone(),
+                    _ => media_schema(response),
                 }?;
                 let key = if *status == Operation::DEFAULT_STATUS {
                     "default".to_string()
                 } else {
                     status.to_string()
                 };
-                self.reviver(schema)
+                self.reviver(&schema)
                     .map(|revive| format!("{key}: {revive}"))
             })
             .collect();
@@ -367,6 +367,23 @@ impl<'a> Dates<'a> {
         } else {
             Some(format!("{{ {} }}", entries.join(", ")))
         }
+    }
+}
+
+fn media_schema(response: &Response) -> Option<Json> {
+    let mut schemas: Vec<&Json> = Vec::new();
+    for media in response.content.values() {
+        if !schemas.contains(&&media.schema) {
+            schemas.push(&media.schema);
+        }
+    }
+    match schemas.as_slice() {
+        [] => None,
+        [only] => Some((*only).clone()),
+        many => Some(Json::object([(
+            "anyOf",
+            Json::Array(many.iter().map(|schema| (*schema).clone()).collect()),
+        )])),
     }
 }
 
@@ -748,12 +765,22 @@ fn options_type(
     )
 }
 
+fn media_union(response: &Response, indent: usize) -> String {
+    let mut types: Vec<String> = Vec::new();
+    for media in response.content.values() {
+        let rendered = render(&media.schema, indent);
+        if !types.contains(&rendered) {
+            types.push(rendered);
+        }
+    }
+    if types.is_empty() {
+        "null".to_string()
+    } else {
+        types.join(" | ")
+    }
+}
+
 fn result_type(operation: &Operation, indent: usize) -> String {
-    let plain = |response: &Response| {
-        response
-            .schema()
-            .map_or_else(|| "null".to_string(), |s| render(s, indent))
-    };
     let mut variants = Vec::new();
     for (status, response) in &operation.responses {
         if *status == Operation::DEFAULT_STATUS {
@@ -767,7 +794,7 @@ fn result_type(operation: &Operation, indent: usize) -> String {
                     .map_or_else(|| "string".to_string(), |s| render(s, indent));
                 format!("AsyncIterable<{item}>")
             }
-            _ => plain(response),
+            _ => media_union(response, indent),
         };
         let kind = if (200..300).contains(status) {
             "Ok"
@@ -777,7 +804,7 @@ fn result_type(operation: &Operation, indent: usize) -> String {
         variants.push(format!("{kind}<{status}, {value}>"));
     }
     if let Some(response) = operation.responses.get(&Operation::DEFAULT_STATUS) {
-        let value = plain(response);
+        let value = media_union(response, indent);
         variants.push(format!("Ok<number, {value}>"));
         variants.push(format!("Err<number, {value}>"));
     }

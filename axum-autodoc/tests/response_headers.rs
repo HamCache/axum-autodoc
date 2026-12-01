@@ -72,8 +72,10 @@ async fn header_arrays_stay_silent() {
 mod extra {
     use super::*;
     use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum_autodoc::{DocContext, DocOutput};
     use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
-    use axum_extra::headers::{Age, CacheControl, ETag};
+    use axum_extra::headers::{Age, CacheControl, ETag, RetryAfter};
     use axum_extra::response::Attachment;
     use axum_extra::TypedHeader;
 
@@ -107,6 +109,50 @@ mod extra {
 
     async fn attachment() -> Attachment<Vec<u8>> {
         unreachable!()
+    }
+
+    #[derive(Serialize, JsonSchema)]
+    struct ApiError {
+        message: String,
+    }
+
+    type RetryLater = (StatusCode, (TypedHeader<RetryAfter>, Json<ApiError>));
+
+    async fn shared_default() -> Result<(StatusCode, Json<User>), RetryLater> {
+        unreachable!()
+    }
+
+    async fn user_or_retry_later() -> Result<Json<User>, RetryLater> {
+        unreachable!()
+    }
+
+    async fn retry_later() -> RetryLater {
+        unreachable!()
+    }
+
+    struct ShoutedRetryAfter;
+
+    impl IntoResponse for ShoutedRetryAfter {
+        fn into_response(self) -> axum::response::Response {
+            StatusCode::OK.into_response()
+        }
+    }
+
+    impl DocOutput for ShoutedRetryAfter {
+        fn describe(cx: &mut DocContext<'_>) {
+            <(TypedHeader<RetryAfter>, Json<User>) as DocOutput>::describe(cx);
+            let response = cx.operation().responses.get_mut(&200).unwrap();
+            let header = response.headers.remove("retry-after").unwrap();
+            response.headers.insert("Retry-After".to_string(), header);
+        }
+    }
+
+    async fn shouted_then_lowercase() -> Result<(StatusCode, ShoutedRetryAfter), RetryLater> {
+        unreachable!()
+    }
+
+    fn schema_ref(name: &str) -> Value {
+        json!({"$ref": format!("#/components/schemas/{name}")})
     }
 
     #[tokio::test]
@@ -161,6 +207,56 @@ mod extra {
             operation["responses"]["200"]["headers"]["Content-Disposition"],
             json!({"required": true, "schema": {"type": "string"}})
         );
+    }
+
+    #[tokio::test]
+    async fn merges_both_sides_of_a_result_on_default() {
+        let operation =
+            operation_of("/shared", ApiRouter::new().get("/shared", shared_default)).await;
+
+        let default = &operation["responses"]["default"];
+        assert_eq!(
+            default["content"]["application/json"]["schema"],
+            json!({"oneOf": [schema_ref("User"), schema_ref("ApiError")]})
+        );
+        assert_eq!(
+            default["headers"]["retry-after"],
+            json!({"schema": {"type": "string"}})
+        );
+    }
+
+    #[tokio::test]
+    async fn repeated_status_lists_a_header_once_ignoring_case() {
+        let operation = operation_of(
+            "/retry",
+            ApiRouter::new().get("/retry", shouted_then_lowercase),
+        )
+        .await;
+
+        let default = &operation["responses"]["default"];
+        assert_eq!(
+            default["content"]["application/json"]["schema"]["oneOf"],
+            json!([schema_ref("User"), schema_ref("ApiError")])
+        );
+        assert_eq!(
+            default["headers"],
+            json!({"Retry-After": {"required": true, "schema": {"type": "string"}}})
+        );
+    }
+
+    #[tokio::test]
+    async fn empty_placeholder_keeps_required_headers() {
+        let with_placeholder =
+            operation_of("/user", ApiRouter::new().get("/user", user_or_retry_later)).await;
+        let without_placeholder =
+            operation_of("/retry", ApiRouter::new().get("/retry", retry_later)).await;
+
+        let default = &with_placeholder["responses"]["default"];
+        assert_eq!(
+            default["headers"]["retry-after"],
+            json!({"required": true, "schema": {"type": "string"}})
+        );
+        assert_eq!(*default, without_placeholder["responses"]["default"]);
     }
 }
 

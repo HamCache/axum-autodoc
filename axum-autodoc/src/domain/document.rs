@@ -255,11 +255,7 @@ fn serialize_schema<S: serde::Serializer>(schema: &Json, serializer: S) -> Resul
     SchemaOf(schema).serialize(serializer)
 }
 
-#[expect(
-    clippy::ref_option,
-    reason = "serde passes the field to skip_serializing_if by reference"
-)]
-fn skip_license_identifier(identifier: &Option<String>) -> bool {
+fn skip_license_identifier(identifier: Option<&str>) -> bool {
     identifier.is_none() || !writes(has_license_identifier)
 }
 
@@ -384,14 +380,50 @@ impl Default for Info {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct License {
     pub name: String,
-    #[serde(skip_serializing_if = "skip_license_identifier")]
     pub identifier: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+}
+
+#[derive(Serialize)]
+struct LicenseOut<'a> {
+    name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    identifier: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+}
+
+fn is_single_spdx_id(identifier: &str) -> bool {
+    !identifier.is_empty()
+        && !identifier.contains([' ', '(', ')'])
+        && !identifier.starts_with("LicenseRef-")
+        && !identifier.starts_with("DocumentRef-")
+}
+
+impl Serialize for License {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let identifier = self
+            .identifier
+            .as_deref()
+            .filter(|_| !skip_license_identifier(self.identifier.as_deref()));
+        let spdx_url = || {
+            self.identifier
+                .as_deref()
+                .filter(|id| is_single_spdx_id(id))
+                .filter(|_| writes(writes_openapi_3_0_schemas))
+                .map(|id| format!("https://spdx.org/licenses/{id}.html"))
+        };
+        LicenseOut {
+            name: &self.name,
+            identifier,
+            url: self.url.clone().or_else(spdx_url),
+        }
+        .serialize(serializer)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -626,6 +658,54 @@ fn serialize_responses<S: serde::Serializer>(
     map.end()
 }
 
+fn merge_media(into: &mut Response, from: Response) {
+    for (content_type, media) in from.content {
+        match into.content.get_mut(&content_type) {
+            None => {
+                into.content.insert(content_type, media);
+            }
+            Some(existing) if existing.schema != media.schema => {
+                existing.schema = one_of(&existing.schema, media.schema);
+            }
+            Some(_) => {}
+        }
+    }
+}
+
+fn one_of(existing: &Json, added: Json) -> Json {
+    let mut options = match existing.get("oneOf").and_then(Json::as_array) {
+        Some(options) => options.to_vec(),
+        None => vec![existing.clone()],
+    };
+    if !options.contains(&added) {
+        options.push(added);
+    }
+    Json::object([("oneOf", Json::Array(options))])
+}
+
+fn merge_headers(into: &mut Response, from: &Response) {
+    for (name, header) in &mut into.headers {
+        if !from
+            .headers
+            .iter()
+            .any(|(other, value)| other.eq_ignore_ascii_case(name) && value.required)
+        {
+            header.required = false;
+        }
+    }
+    for (name, header) in &from.headers {
+        if !into
+            .headers
+            .keys()
+            .any(|key| key.eq_ignore_ascii_case(name))
+        {
+            let mut added = header.clone();
+            added.required = false;
+            into.headers.insert(name.clone(), added);
+        }
+    }
+}
+
 impl Operation {
     pub const DEFAULT_STATUS: u16 = 0;
 
@@ -651,7 +731,18 @@ impl Operation {
     }
 
     pub fn add_response(&mut self, status: u16, response: Response) {
-        self.responses.entry(status).or_insert(response);
+        let Some(existing) = self.responses.get_mut(&status) else {
+            self.responses.insert(status, response);
+            return;
+        };
+        if response.content.is_empty() && response.headers.is_empty() {
+            return;
+        }
+        merge_headers(existing, &response);
+        if !response.description.is_empty() {
+            existing.description.clone_from(&response.description);
+        }
+        merge_media(existing, response);
     }
 
     pub fn require_security(&mut self, scheme: &str) {
@@ -747,6 +838,10 @@ impl Operation {
         }
     }
 
+    #[deprecated(
+        since = "0.3.1",
+        note = "use the public `tags` field; removed in 0.4.0"
+    )]
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
     }
@@ -801,6 +896,10 @@ impl Parameter {
         }
     }
 
+    #[deprecated(
+        since = "0.3.1",
+        note = "use the public `description` field; removed in 0.4.0"
+    )]
     #[must_use]
     pub fn describe(mut self, description: &str) -> Self {
         self.description = Some(description.to_string());
@@ -1090,11 +1189,21 @@ mod tests {
     }
 
     #[test]
-    fn keeps_first_response_for_a_status() {
+    fn last_non_empty_description_wins_on_a_repeated_status() {
         let mut op = Operation::default();
-        op.add_response(200, Response::empty("first"));
-        op.add_response(200, Response::empty("second"));
-        assert_eq!(op.responses[&200].description, "first");
+        op.add_response(
+            200,
+            Response::with_content("first", "application/json", Json::Null),
+        );
+        op.add_response(
+            200,
+            Response::with_content("second", "text/plain", Json::Null),
+        );
+        op.add_response(
+            200,
+            Response::with_content("", "application/json", Json::Null),
+        );
+        assert_eq!(op.responses[&200].description, "second");
     }
 
     #[test]

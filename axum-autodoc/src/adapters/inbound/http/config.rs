@@ -141,6 +141,8 @@ impl OpenApi {
         self
     }
 
+    /// Under 3.0 a single SPDX identifier is also written as a `url` on
+    /// spdx.org, so it must be an exact, case-sensitive SPDX id or that url answers 404.
     #[must_use]
     pub fn license(mut self, spdx: &str) -> Self {
         self.document.info.license = Some(License {
@@ -537,12 +539,17 @@ impl Detail {
             match entry {
                 Described::Body { status, describe } => {
                     let ((), operation) = describe_alone(schemas, describe);
-                    meta.response_mut(status).content = operation
+                    let (content, headers) = operation
                         .responses
                         .into_iter()
                         .find(|(status, _)| (200..300).contains(status))
-                        .map(|(_, response)| response.content)
+                        .map(|(_, response)| (response.content, response.headers))
                         .unwrap_or_default();
+                    let response = meta.response_mut(status);
+                    response.content = content;
+                    for (name, header) in headers {
+                        header.insert_into(&mut response.headers, &name);
+                    }
                 }
                 Described::Header {
                     status,
