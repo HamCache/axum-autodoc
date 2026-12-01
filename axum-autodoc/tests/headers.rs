@@ -500,3 +500,128 @@ async fn repeated_flattened_requests_read_the_same_names_for_each_type() {
     assert_eq!(other_again.body, "3:t");
     assert_eq!(ignored_by_flat.status, StatusCode::BAD_REQUEST);
 }
+
+#[cfg(feature = "test-client")]
+mod through_the_test_client {
+    use super::*;
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct Aliased {
+        #[serde(alias = "X-Alt")]
+        #[garde(skip)]
+        alt: String,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct MixedAliasInner {
+        #[serde(alias = "X-Alt")]
+        #[garde(skip)]
+        alt: String,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct MixedAliasFlat {
+        #[serde(flatten)]
+        #[garde(dive)]
+        inner: MixedAliasInner,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct LowercaseAliasInner {
+        #[serde(alias = "x-alt")]
+        #[garde(skip)]
+        alt: String,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct LowercaseAliasFlat {
+        #[serde(flatten)]
+        #[garde(dive)]
+        inner: LowercaseAliasInner,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct PlainCountInner {
+        #[serde(rename = "x-retries")]
+        #[garde(skip)]
+        retries: u32,
+    }
+
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct PlainCountFlat {
+        #[serde(flatten)]
+        #[garde(dive)]
+        inner: PlainCountInner,
+    }
+
+    async fn aliased(Headers(h): Headers<Aliased>) -> String {
+        h.alt
+    }
+
+    async fn mixed_alias_flat(Headers(h): Headers<MixedAliasFlat>) -> String {
+        h.inner.alt
+    }
+
+    async fn lowercase_alias_flat(Headers(h): Headers<LowercaseAliasFlat>) -> String {
+        h.inner.alt
+    }
+
+    async fn plain_count_flat(Headers(h): Headers<PlainCountFlat>) -> String {
+        h.inner.retries.to_string()
+    }
+
+    fn client() -> axum_autodoc::TestClient {
+        ApiRouter::new()
+            .get("/aliased", aliased)
+            .get("/mixed-alias-flat", mixed_alias_flat)
+            .get("/lowercase-alias-flat", lowercase_alias_flat)
+            .get("/plain-count-flat", plain_count_flat)
+            .test_client(())
+    }
+
+    #[tokio::test]
+    async fn mixed_case_alias_matches_without_flatten() {
+        let response = client().get("/aliased").header("X-Alt", "v").send().await;
+
+        assert_eq!(response.status(), StatusCode::OK, "{}", response.text());
+        assert_eq!(response.text(), "v");
+    }
+
+    #[tokio::test]
+    async fn mixed_case_alias_under_flatten_is_not_matched() {
+        let response = client()
+            .get("/mixed-alias-flat")
+            .header("X-Alt", "v")
+            .send()
+            .await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.json::<serde_json::Value>()["error"], "malformed");
+    }
+
+    #[tokio::test]
+    async fn lowercase_alias_under_flatten_matches() {
+        let response = client()
+            .get("/lowercase-alias-flat")
+            .header("X-Alt", "v")
+            .send()
+            .await;
+
+        assert_eq!(response.status(), StatusCode::OK, "{}", response.text());
+        assert_eq!(response.text(), "v");
+    }
+
+    #[tokio::test]
+    async fn flattened_u32_without_deserialize_with_is_rejected() {
+        let response = client()
+            .get("/plain-count-flat")
+            .header("x-retries", "3")
+            .send()
+            .await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = response.json::<serde_json::Value>();
+        assert_eq!(body["error"], "malformed");
+        assert!(body.to_string().contains("expected u32"), "{body}");
+    }
+}

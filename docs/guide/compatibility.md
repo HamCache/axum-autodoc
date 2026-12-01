@@ -37,6 +37,7 @@ The document is OpenAPI 3.2.0. `.openapi_version("3.1.1")` (the 0.1 default), `.
 | `$self`, server `name`, tag `summary`, `parent` and `kind`, response `summary` | written | left out | left out |
 | `mutualTLS` security schemes                   | written          | written              | left out, with every requirement naming one |
 | `info.license.identifier`                      | written          | written              | not written                |
+| `info.license.url` from `.license(spdx)`      | not written      | not written          | `https://spdx.org/licenses/{id}.html` for a single SPDX id, none for an expression, a `LicenseRef-` or a `DocumentRef-` |
 
 Streams are `text/event-stream` and the sequential JSON media types (`application/jsonl`, `application/x-ndjson`, `application/json-seq`, with or without parameters such as `charset`); see [Event streams](/guide/event-streams#what-gets-documented).
 
@@ -56,7 +57,7 @@ The users example served as 3.0.3 lints with no Redocly error. Under 3.1 and 3.2
 
 ### Linting 3.2
 
-Redocly CLI 2.85 still lists only the 3.1 `style` values for parameters, so it rejects the `style: cookie` that OpenAPI 3.2.0 allows on cookie parameters. The repository's `e2e/.redocly.lint-ignore.yaml` excepts the two cookie parameters of the users example by name and nothing else, so every other structural error of a 3.2 document still fails the lint. Do the same for your own cookie parameters, or serve 3.1 to a linter that predates 3.2.
+Redocly CLI 2.86.0 still lists only the 3.1 `style` values for parameters, so it rejects the `style: cookie` that OpenAPI 3.2.0 allows on cookie parameters. The repository's `bun lint.ts` generates `e2e/.redocly.lint-ignore.yaml` from the served document before each lint: under 3.2 it excepts the `style: cookie` of each cookie parameter by rule, wherever the parameter sits, and every other structural error of a 3.2 document still fails the lint. Do the same for your own cookie parameters, or serve 3.1 to a linter that predates 3.2.
 
 ## schemars type features
 

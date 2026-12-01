@@ -11,7 +11,12 @@
 #[path = "../examples/readme.rs"]
 mod readme;
 
-use axum_autodoc::ApiRouter;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use axum_autodoc::{ApiRouter, DocError};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 fn document() -> Value {
@@ -84,5 +89,56 @@ fn error_body_schema_is_documented_once() {
     assert_eq!(
         document["components"]["schemas"]["ErrorResponse"]["properties"]["message"]["type"],
         "string"
+    );
+}
+
+#[derive(Deserialize, Serialize, JsonSchema)]
+struct NewUser {
+    name: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct ApiError {
+    message: String,
+}
+
+#[derive(DocError)]
+#[doc_error(body = ApiError)]
+enum CreateUserError {
+    /// The name is already taken
+    #[doc_error(status = 400)]
+    NameTaken,
+}
+
+impl IntoResponse for CreateUserError {
+    fn into_response(self) -> Response {
+        let body = ApiError {
+            message: "name taken".to_string(),
+        };
+        (StatusCode::BAD_REQUEST, Json(body)).into_response()
+    }
+}
+
+async fn create_user(Json(user): Json<NewUser>) -> Result<Json<NewUser>, CreateUserError> {
+    if user.name.is_empty() {
+        return Err(CreateUserError::NameTaken);
+    }
+    Ok(Json(user))
+}
+
+#[test]
+fn typed_error_400_merges_with_extractor_400() {
+    let router = ApiRouter::<()>::new().post("/users", create_user);
+    let document = serde_json::to_value(router.document()).unwrap();
+
+    assert_eq!(
+        document["paths"]["/users"]["post"]["responses"]["400"],
+        json!({
+            "description": "The name is already taken",
+            "content": {
+                "text/plain": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"$ref": "#/components/schemas/ApiError"}}
+            }
+        })
     );
 }

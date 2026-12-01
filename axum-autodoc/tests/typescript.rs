@@ -133,3 +133,124 @@ fn client_skips_connect_and_trace_operations() {
     assert!(!ts.contains("/t`"), "{ts}");
     assert!(ts.contains("pets"), "{ts}");
 }
+
+fn error_types(ts: &str) -> Vec<&str> {
+    ts.lines().filter(|line| line.contains("send<")).collect()
+}
+
+#[cfg(feature = "macros")]
+mod typed_errors {
+    use super::*;
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum_autodoc::DocError;
+    use serde::Deserialize;
+
+    #[derive(Deserialize, Serialize, JsonSchema)]
+    struct NewUser {
+        name: String,
+    }
+
+    #[derive(Serialize, JsonSchema)]
+    struct ApiError {
+        message: String,
+    }
+
+    #[derive(DocError)]
+    #[doc_error(body = ApiError)]
+    enum CreateUserError {
+        /// The name is already taken
+        #[doc_error(status = 400)]
+        NameTaken,
+    }
+
+    impl IntoResponse for CreateUserError {
+        fn into_response(self) -> axum::response::Response {
+            let body = ApiError {
+                message: "name taken".to_string(),
+            };
+            (StatusCode::BAD_REQUEST, Json(body)).into_response()
+        }
+    }
+
+    async fn create_user(Json(user): Json<NewUser>) -> Result<Json<NewUser>, CreateUserError> {
+        if user.name.is_empty() {
+            return Err(CreateUserError::NameTaken);
+        }
+        Ok(Json(user))
+    }
+
+    #[test]
+    fn client_types_a_status_as_all_its_media_types() {
+        let router = ApiRouter::<()>::new().post("/users", create_user);
+        let ts = typescript_client(&router.document());
+
+        let call = error_types(&ts);
+        assert_eq!(call.len(), 1, "{ts}");
+        assert!(
+            call[0].contains("Ok<200, NewUser> | Err<400, ApiError | string> |"),
+            "{}",
+            call[0]
+        );
+    }
+}
+
+#[cfg(feature = "extra")]
+mod shared_default {
+    use super::*;
+    use axum::http::StatusCode;
+    use axum_extra::headers::RetryAfter;
+    use axum_extra::TypedHeader;
+
+    #[derive(Serialize, JsonSchema)]
+    struct User {
+        name: String,
+    }
+
+    #[derive(Serialize, JsonSchema)]
+    struct ApiError {
+        message: String,
+    }
+
+    type RetryLater = (StatusCode, (TypedHeader<RetryAfter>, Json<ApiError>));
+
+    async fn shared_default() -> Result<(StatusCode, Json<User>), RetryLater> {
+        unreachable!()
+    }
+
+    #[test]
+    fn client_types_both_sides_of_a_shared_default() {
+        let router = ApiRouter::<()>::new().get("/shared", shared_default);
+        let ts = typescript_client(&router.document());
+
+        let call = error_types(&ts);
+        assert_eq!(call.len(), 1, "{ts}");
+        assert!(
+            call[0].contains("send<Ok<number, User | ApiError> | Err<number, User | ApiError>>"),
+            "{}",
+            call[0]
+        );
+    }
+}
+
+#[test]
+fn client_lists_an_identical_media_type_once() {
+    let text = Schema::object([("type", Schema::string("string"))]);
+    let mut response = Response::with_content("both", "application/json", text.clone());
+    response.content.insert(
+        "text/plain".into(),
+        axum_autodoc::openapi::MediaType::new(text),
+    );
+    let mut operation = Operation::default();
+    operation.add_response(400, response);
+    let mut doc = Document::new(Info::default());
+    doc.paths
+        .entry("/twice".into())
+        .or_default()
+        .insert(Method::Get, operation);
+
+    let ts = typescript_client(&doc);
+    let call = error_types(&ts);
+    assert_eq!(call.len(), 1, "{ts}");
+    assert!(call[0].contains("send<Err<400, string>>"), "{}", call[0]);
+}

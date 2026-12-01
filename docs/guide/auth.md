@@ -125,7 +125,9 @@ Missing and invalid tokens get `401` with `WWW-Authenticate: Bearer` and the sam
 | `OpenIdConnect { url, description }`   | `type: openIdConnect`                                           |
 | `MutualTls { description }`            | `type: mutualTLS`; under `3.0.3`, which has no such type, the scheme and every requirement naming it are left out |
 
-`OAuthFlows` and `OAuthFlow` are in `axum_autodoc::openapi`, and they exist in the disabled build too. A flow with `device_authorization_url` is written under 3.2 only:
+`OAuthFlows` and `OAuthFlow` are in `axum_autodoc::openapi`, and they exist in the disabled build too. A flow with `device_authorization_url` is written under 3.2 only. A scheme whose only flow is `deviceAuthorization` is therefore written with `flows: {}` under 3.0 and 3.1, and a reader of those versions sees no way to get a token: add another flow to the scheme or publish 3.2.
+
+This scheme uses the authorization-code flow:
 
 ```rust
 fn oauth() -> OpenApi {

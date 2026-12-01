@@ -1669,3 +1669,166 @@ fn scalar_union_of_date_and_date_shaped_enum_literal_keeps_the_literal_a_string(
     std::fs::remove_dir_all(d).unwrap();
     assert!(ok, "{out}");
 }
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn a_date_in_a_later_media_type_is_revived() {
+    let message = Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([(
+                "message",
+                Value::object([("type", Value::string("string"))]),
+            )]),
+        ),
+        ("required", Value::Array(vec![Value::string("message")])),
+    ]);
+    let problem = Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([(
+                "at",
+                Value::object([
+                    ("type", Value::string("string")),
+                    ("format", Value::string("date-time")),
+                ]),
+            )]),
+        ),
+        ("required", Value::Array(vec![Value::string("at")])),
+    ]);
+    let mut response = Response::with_content("bad", "application/json", message);
+    response
+        .content
+        .insert("application/problem+json".into(), MediaType::new(problem));
+    let mut operation = Operation::default();
+    operation.add_response(400, response);
+    let mut doc = Document::new(Info::default());
+    doc.paths
+        .entry("/thing".into())
+        .or_default()
+        .insert(Method::Get, operation);
+    let d = dir("later-media-dates");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        r#"import { createClient } from "./api.ts";
+
+const fetcher = async (): Promise<Response> =>
+  new Response('{"at":"2026-11-30T03:00:00Z"}', {
+    status: 400,
+    headers: { "content-type": "application/problem+json" },
+  });
+const bad = await createClient("http://x", { fetcher }).thing.get();
+if (bad.error === null) throw new Error("expected an error");
+const value = bad.error.value;
+if (!("at" in value)) throw new Error("no at");
+const typed: Date = value.at;
+if (!(typed instanceof Date)) throw new Error(`typed Date, got ${typeof typed}: ${String(typed)}`);
+"#,
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[cfg(feature = "macros")]
+mod typed_error_runtime {
+    use super::*;
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum_autodoc::DocError;
+
+    #[derive(Deserialize, Serialize, JsonSchema)]
+    struct NewUser {
+        name: String,
+    }
+
+    #[derive(Serialize, JsonSchema)]
+    struct ApiError {
+        message: String,
+    }
+
+    #[derive(DocError)]
+    #[doc_error(body = ApiError)]
+    enum CreateUserError {
+        /// The name is already taken
+        #[doc_error(status = 400)]
+        NameTaken,
+    }
+
+    impl IntoResponse for CreateUserError {
+        fn into_response(self) -> axum::response::Response {
+            let body = ApiError {
+                message: "name taken".to_string(),
+            };
+            (StatusCode::BAD_REQUEST, Json(body)).into_response()
+        }
+    }
+
+    async fn create_user(Json(user): Json<NewUser>) -> Result<Json<NewUser>, CreateUserError> {
+        if user.name.is_empty() {
+            return Err(CreateUserError::NameTaken);
+        }
+        Ok(Json(user))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+    async fn error_value_follows_the_response_media_type() {
+        let app = ApiRouter::<()>::new().post("/users", create_user);
+        let client = typescript_client(&app.document());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let served = tokio::spawn(async move {
+            axum::serve(listener, app.finish(())).await.unwrap();
+        });
+        let d = dir("error-media");
+        let script = r#"import { createClient } from "./api.ts";
+
+const brokenOnce = (): typeof fetch => {
+  let broken = false;
+  return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (broken) return fetch(input, init);
+    broken = true;
+    return fetch(input, { ...init, body: "{" });
+  }) as typeof fetch;
+};
+const api = createClient("BASE", { fetcher: brokenOnce() });
+
+const describe = (value: { message: string } | string): string =>
+  typeof value === "string" ? `text:${value}` : `json:${value.message}`;
+
+const bad = await api.users.post({ name: "x" });
+if (bad.error === null || bad.error.status !== 400) throw new Error("expected a 400");
+const acceptsText = (value: string): typeof bad.error.value => value;
+acceptsText("text");
+const text = describe(bad.error.value);
+if (!text.startsWith("text:")) throw new Error(text);
+
+const typed = await api.users.post({ name: "" });
+if (typed.error === null || typed.error.status !== 400) throw new Error("expected a 400");
+const parsed = describe(typed.error.value);
+if (parsed !== "json:name taken") throw new Error(parsed);
+"#
+        .replace("BASE", &base);
+        let run_dir = d.clone();
+        let (ok, out) = tokio::task::spawn_blocking(move || bun(&run_dir, &client, &script))
+            .await
+            .unwrap();
+        served.abort();
+        let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+        let typed = Command::new(tsc)
+            .args(STRICT)
+            .current_dir(&d)
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(d).unwrap();
+        assert!(ok, "bun: {out}");
+        assert!(
+            typed.status.success(),
+            "tsc: {}",
+            String::from_utf8_lossy(&typed.stdout)
+        );
+    }
+}

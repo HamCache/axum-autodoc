@@ -4,11 +4,11 @@
   "type": "module",
   "scripts": {
     "fetch": "bun fetch.ts",
-    "lint:spec": "redocly lint openapi.json",
+    "lint:spec": "bun lint.ts openapi.json",
     "lint:version": "bun run fetch && bun run lint:spec",
     "typecheck": "tsc --strict --noEmit -p .",
     "smoke": "bun smoke.ts",
-    "test": "bun run fetch && bun run lint:spec && bun run typecheck && bun run smoke"
+    "test": "bun test lint-ignore.test.ts && bun run fetch && bun run lint:spec && bun run typecheck && bun run smoke"
   },
   "devDependencies": {
     "@redocly/cli": "^2.84.0",

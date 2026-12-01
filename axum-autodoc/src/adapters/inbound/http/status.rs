@@ -1,5 +1,5 @@
 #[cfg(not(autodoc_disabled))]
-use super::context::DocContext;
+use super::context::{describe_status, DocContext};
 #[cfg(not(autodoc_disabled))]
 use super::output::DocOutput;
 #[cfg(not(autodoc_disabled))]
@@ -29,8 +29,16 @@ pub(crate) fn describe_moved<T: DocOutput>(cx: &mut DocContext<'_>, target: u16)
     let saved = std::mem::take(&mut cx.operation().responses);
     T::describe(cx);
     let added = std::mem::replace(&mut cx.operation().responses, saved);
-    for (status, response) in added {
+    let phrase = StatusCode::from_u16(target)
+        .ok()
+        .and_then(|code| code.canonical_reason());
+    for (status, mut response) in added {
         let key = if (200..300).contains(&status) {
+            if let Some(phrase) = phrase {
+                if response.description == describe_status(status, "") {
+                    response.description = phrase.to_string();
+                }
+            }
             target
         } else {
             status

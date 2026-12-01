@@ -49,6 +49,7 @@ impl Method {
             .find(|m| m.as_str().eq_ignore_ascii_case(name))
     }
 
+    #[deprecated(since = "0.3.1", note = "has no replacement; removed in 0.4.0")]
     pub fn accepts_body(self) -> bool {
         match self {
             Method::Post | Method::Put | Method::Patch | Method::Delete => true,

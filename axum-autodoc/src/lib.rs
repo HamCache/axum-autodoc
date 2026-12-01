@@ -191,14 +191,17 @@ pub mod __private {
         description: &str,
     ) {
         let schema = cx.output_schema::<T>();
-        if let Some(response) = cx.operation().responses.get_mut(&status) {
-            crate::domain::ResponseHeader {
-                description: Some(description.to_string()),
-                required: false,
-                schema,
-            }
-            .insert_into(&mut response.headers, name);
+        let response = cx
+            .operation()
+            .responses
+            .entry(status)
+            .or_insert_with(|| crate::domain::Response::empty(""));
+        crate::domain::ResponseHeader {
+            description: Some(description.to_string()),
+            required: false,
+            schema,
         }
+        .insert_into(&mut response.headers, name);
     }
 
     #[cfg(all(feature = "macros", autodoc_disabled))]

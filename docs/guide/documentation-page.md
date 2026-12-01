@@ -43,7 +43,7 @@ fn openapi() -> OpenApi {
 | Method                                  | Sets                                                     |
 | --------------------------------------- | -------------------------------------------------------- |
 | `.title(..)`, `.version(..)`, `.description(..)` | `info`                                          |
-| `.license(spdx)`, `.license_url(name, url)` | `info.license`                                       |
+| `.license(spdx)`, `.license_url(name, url)` | `info.license`; `spdx` must be an exact, case-sensitive SPDX id, because under 3.0 a single id is also written as a `https://spdx.org/licenses/{id}.html` url and a wrong id gives a url that answers 404 |
 | `.terms_of_service(url)`                | `info.termsOfService`                                    |
 | `.contact(name, url, email)`            | `info.contact`                                           |
 | `.server(url)`                          | an entry in `servers`                                    |

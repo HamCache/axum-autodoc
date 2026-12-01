@@ -213,4 +213,76 @@ mod with_macros {
             json!({"value": {"name": "ann"}})
         );
     }
+    #[cfg(feature = "extra")]
+    mod typed_header_body {
+        use super::*;
+        use axum_extra::headers::ETag;
+        use axum_extra::TypedHeader;
+
+        #[api(response(200, "ok", body = (TypedHeader<ETag>, Json<User>)))]
+        async fn tagged() -> impl IntoResponse {
+            axum::http::StatusCode::OK
+        }
+
+        #[test]
+        fn response_with_body_keeps_its_headers() {
+            let router = ApiRouter::<()>::new().get("/tagged", tagged);
+
+            let document = document_of(&router);
+            let response = &document["paths"]["/tagged"]["get"]["responses"]["200"];
+
+            assert_eq!(response["headers"]["etag"]["required"], true);
+            assert_eq!(
+                response["content"]["application/json"]["schema"]["$ref"],
+                "#/components/schemas/User"
+            );
+        }
+    }
+
+    mod generic_headers {
+        use super::*;
+        use axum::http::StatusCode;
+        use axum_autodoc::api_impl;
+        use std::marker::PhantomData;
+
+        struct Hop<T>(PhantomData<T>);
+
+        #[api_impl]
+        #[allow(clippy::unused_async)]
+        impl<T: Send + 'static> Hop<T> {
+            #[api(response(302, "moved", body = axum::response::Redirect, header("location", String)))]
+            pub async fn moved() -> impl IntoResponse {
+                axum::response::Redirect::to("/")
+            }
+
+            #[api(response(204, "removed", body = StatusCode, header("x-removed", u32)))]
+            pub async fn removed() -> impl IntoResponse {
+                StatusCode::NO_CONTENT
+            }
+
+            #[api(response(200, "raw", body = axum::response::Response, header("x-raw", bool)))]
+            pub async fn raw() -> impl IntoResponse {
+                axum::response::Response::new(axum::body::Body::empty())
+            }
+        }
+
+        #[test]
+        fn generic_handler_response_header_creates_status() {
+            let router = ApiRouter::<()>::new()
+                .get("/moved", Hop::<u8>::moved)
+                .get("/removed", Hop::<u8>::removed)
+                .get("/raw", Hop::<u8>::raw);
+
+            let document = document_of(&router);
+            let header = |path: &str, status: &str, name: &str| {
+                document["paths"][path]["get"]["responses"][status]["headers"][name]["schema"]
+                    ["type"]
+                    .clone()
+            };
+
+            assert_eq!(header("/moved", "302", "location"), "string");
+            assert_eq!(header("/removed", "204", "x-removed"), "integer");
+            assert_eq!(header("/raw", "200", "x-raw"), "boolean");
+        }
+    }
 }

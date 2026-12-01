@@ -1,7 +1,7 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used)]
 
-use axum_autodoc::openapi::ParameterLocation;
+use axum_autodoc::openapi::{OAuthFlow, OAuthFlows, ParameterLocation};
 use axum_autodoc::{ApiRouter, Detail, DocContext, DocInput, OpenApi, SecurityScheme};
 use serde_json::{json, Value};
 use std::future::{ready, Future};
@@ -265,5 +265,46 @@ fn mutual_tls_and_its_requirements_stay_under_3_2() {
     assert_eq!(
         document["paths"]["/either"]["get"]["security"],
         json!([{"bearerAuth": [], "mtls": []}])
+    );
+}
+
+fn device_only_oauth2(version: &str) -> Value {
+    let flows = OAuthFlows {
+        device_authorization: Some(OAuthFlow {
+            device_authorization_url: Some("https://auth.example.com/device".to_string()),
+            token_url: Some("https://auth.example.com/token".to_string()),
+            ..OAuthFlow::default()
+        }),
+        ..OAuthFlows::default()
+    };
+    let openapi = OpenApi::new().openapi_version(version).security_scheme(
+        "device",
+        SecurityScheme::OAuth2 {
+            flows,
+            description: None,
+            deprecated: false,
+            oauth2_metadata_url: None,
+        },
+    );
+    scheme(&served(openapi), "device")
+}
+
+#[test]
+fn device_only_oauth2_has_empty_flows_below_3_2() {
+    for version in ["3.0.3", "3.1.1"] {
+        assert_eq!(
+            device_only_oauth2(version),
+            json!({"type": "oauth2", "flows": {}}),
+            "{version}"
+        );
+    }
+
+    assert_eq!(
+        device_only_oauth2("3.2.0")["flows"]["deviceAuthorization"],
+        json!({
+            "deviceAuthorizationUrl": "https://auth.example.com/device",
+            "tokenUrl": "https://auth.example.com/token",
+            "scopes": {}
+        })
     );
 }

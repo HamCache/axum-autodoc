@@ -3,7 +3,7 @@
 
 mod common;
 
-use axum::extract::ws::WebSocketUpgrade;
+use axum::extract::ws::{Message, WebSocketUpgrade};
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum_autodoc::{ApiRouter, DocContext, DocOutput, Socket, SocketConnection};
@@ -35,6 +35,31 @@ async fn converse(mut connection: SocketConnection<Ask, Answer>) {
     }
 }
 
+async fn negotiated(socket: Socket<Ask, Answer>) -> impl IntoResponse + DocOutput {
+    socket
+        .protocols(["chat.v1"])
+        .max_message_size(40)
+        .on_upgrade(converse)
+}
+
+async fn closes_after_one(mut connection: SocketConnection<Ask, Answer>) {
+    let _ = connection.recv().await;
+    connection.close().await.unwrap();
+}
+
+async fn closing(socket: Socket<Ask, Answer>) -> impl IntoResponse + DocOutput {
+    socket.on_upgrade(closes_after_one)
+}
+
+async fn sends_raw(connection: SocketConnection<Ask, Answer>) {
+    let mut socket = connection.into_inner();
+    socket.send(Message::Text("raw".into())).await.unwrap();
+}
+
+async fn unwrapping(socket: Socket<Ask, Answer>) -> impl IntoResponse + DocOutput {
+    socket.on_upgrade(sends_raw)
+}
+
 async fn chat(socket: Socket<Ask, Answer>) -> impl IntoResponse + DocOutput {
     socket.on_upgrade(converse)
 }
@@ -59,6 +84,9 @@ fn app() -> axum::Router {
     ApiRouter::new()
         .get("/chat", chat)
         .get("/raw", raw)
+        .get("/negotiated", negotiated)
+        .get("/closing", closing)
+        .get("/unwrapping", unwrapping)
         .finish(())
 }
 
@@ -102,9 +130,13 @@ async fn serve() -> SocketAddr {
 }
 
 async fn connect(address: SocketAddr, path: &str) -> TcpStream {
+    connect_with(address, path, "").await.0
+}
+
+async fn connect_with(address: SocketAddr, path: &str, headers: &str) -> (TcpStream, String) {
     let mut stream = TcpStream::connect(address).await.unwrap();
     let request = format!(
-        "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n{headers}\r\n"
     );
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut head = Vec::new();
@@ -119,7 +151,7 @@ async fn connect(address: SocketAddr, path: &str) -> TcpStream {
         head.starts_with("HTTP/1.1 101"),
         "handshake answered {head}"
     );
-    stream
+    (stream, head)
 }
 
 async fn write_frame(stream: &mut TcpStream, opcode: u8, payload: &[u8]) {
@@ -211,4 +243,50 @@ async fn skips_pings_and_ends_the_stream_on_close() {
     write_frame(&mut stream, 8, b"").await;
     let mut rest = Vec::new();
     stream.read_to_end(&mut rest).await.unwrap();
+}
+
+#[tokio::test]
+async fn negotiates_the_subprotocol_and_still_echoes_a_small_message() {
+    let (mut stream, head) = connect_with(
+        serve().await,
+        "/negotiated",
+        "Sec-WebSocket-Protocol: chat.v1\r\n",
+    )
+    .await;
+    assert!(
+        head.to_ascii_lowercase()
+            .contains("sec-websocket-protocol: chat.v1"),
+        "handshake answered {head}"
+    );
+    write_frame(&mut stream, 1, br#"{"text":"hi"}"#).await;
+    assert_eq!(
+        answer(&mut stream).await,
+        serde_json::json!({"text": "echo hi"})
+    );
+}
+
+#[tokio::test]
+async fn drops_a_message_over_the_maximum_size() {
+    let mut stream = connect(serve().await, "/negotiated").await;
+    let big = format!(r#"{{"text":"{}"}}"#, "x".repeat(60));
+    write_frame(&mut stream, 1, big.as_bytes()).await;
+    write_frame(&mut stream, 8, b"").await;
+    let mut rest = Vec::new();
+    let _ = stream.read_to_end(&mut rest).await;
+    assert!(!String::from_utf8_lossy(&rest).contains("echo"));
+}
+
+#[tokio::test]
+async fn close_sends_a_close_frame_the_client_sees() {
+    let mut stream = connect(serve().await, "/closing").await;
+    write_frame(&mut stream, 1, br#"{"text":"bye"}"#).await;
+    let (opcode, _) = read_frame(&mut stream).await;
+    assert_eq!(opcode, 8);
+}
+
+#[tokio::test]
+async fn into_inner_returns_the_raw_socket_that_can_send() {
+    let mut stream = connect(serve().await, "/unwrapping").await;
+    let (opcode, payload) = read_frame(&mut stream).await;
+    assert_eq!((opcode, payload), (1, b"raw".to_vec()));
 }

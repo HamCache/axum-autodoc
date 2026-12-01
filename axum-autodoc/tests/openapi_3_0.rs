@@ -49,14 +49,64 @@ fn down(schema: &Value) -> Value {
 }
 
 #[test]
-fn license_identifier_is_dropped_under_3_0_only() {
+fn license_identifier_is_replaced_by_its_url_under_3_0_only() {
     let under_3_0 = serde_json::to_value(base("3.0.3")).unwrap();
     let under_3_1 = serde_json::to_value(base("3.1.0")).unwrap();
 
-    assert_eq!(under_3_0["info"]["license"], json!({"name": "MIT"}));
+    assert_eq!(
+        under_3_0["info"]["license"],
+        json!({"name": "MIT", "url": "https://spdx.org/licenses/MIT.html"})
+    );
     assert_eq!(
         under_3_1["info"]["license"],
         json!({"name": "MIT", "identifier": "MIT"})
+    );
+}
+
+fn license_of(version: &str, license: OpenApi) -> Value {
+    let document = ApiRouter::<()>::new()
+        .openapi(license.title("Versions").openapi_version(version))
+        .get("/ping", ping)
+        .document();
+    serde_json::to_value(document).unwrap()["info"]["license"].clone()
+}
+
+#[test]
+fn spdx_identifier_becomes_url_under_3_0() {
+    assert_eq!(
+        license_of("3.0.3", OpenApi::new().license("MIT")),
+        json!({"name": "MIT", "url": "https://spdx.org/licenses/MIT.html"})
+    );
+    for version in ["3.1.1", "3.2.0"] {
+        assert_eq!(
+            license_of(version, OpenApi::new().license("MIT")),
+            json!({"name": "MIT", "identifier": "MIT"})
+        );
+    }
+}
+
+#[test]
+fn compound_or_custom_license_gets_no_url() {
+    for expression in [
+        "MIT OR Apache-2.0",
+        "LicenseRef-Acme",
+        "DocumentRef-x:LicenseRef-y",
+    ] {
+        assert_eq!(
+            license_of("3.0.3", OpenApi::new().license(expression)),
+            json!({"name": expression})
+        );
+    }
+}
+
+#[test]
+fn explicit_license_url_wins_under_3_0() {
+    assert_eq!(
+        license_of(
+            "3.0.3",
+            OpenApi::new().license_url("Acme", "https://acme.example/license")
+        ),
+        json!({"name": "Acme", "url": "https://acme.example/license"})
     );
 }
 

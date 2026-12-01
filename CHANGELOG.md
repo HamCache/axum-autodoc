@@ -6,6 +6,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+A patch release: response fixes, a client type change, four deprecations and the documented limits of 0.3.
+
+### Fixed
+
+- `Detail::response_with` keeps the response headers a body type declares (for example `(TypedHeader<ETag>, Json<T>)`). A response header declared on a generic `#[api_impl]` method creates its status when the body adds none (302 `Redirect`, 204 `StatusCode`, 200 `Response`).
+- A status declared by more than one source (both sides of a `Result`, an extractor's rejection and a typed error) lists every media type, a `oneOf` where schemas differ, every header once (matched case-insensitively, required only when every source requires it) and the last non-empty description. An empty placeholder response no longer changes it. Before, the first response won.
+- Under OpenAPI 3.0, `.license("MIT")` writes `info.license.url` as `https://spdx.org/licenses/MIT.html` for a single SPDX id (3.0 has no `identifier` field). Expressions, `LicenseRef-` and `DocumentRef-` ids get no url, and an explicit `license_url` is unchanged. The id must be an exact, case-sensitive SPDX id.
+- `Status<N, T>` describes its response with N's reason phrase (for example "Unprocessable Entity" for 422) instead of "OK", including after a merge. `Either` outputs with a side that has no headers keep the other side's headers optional, as in 0.3.0.
+- Two sentences of the 0.3.0 notes were wrong and are corrected in place. The `Headers<T>` sentence now says that under `#[serde(flatten)]` an alias is matched only in lowercase and a non-string field answers `400`. The `nest` and `merge` sentence no longer claims the document equals one written with `group`; only the names of shared schemas can differ.
+- Repository only: the users example lints with zero warnings at 3.2.0, 3.1.0 and 3.0.3. `e2e/lint.ts` generates the Redocly ignore file from the document, and a warning now fails the lint.
+
+### Changed
+
+#### Client types
+
+The client types a status as every body it can carry, not only the first. A union is listed in media-type order, and an identical type is listed once.
+
+- An extractor 400 beside a typed error 400 goes from `Err<400, string>` to `Err<400, ApiError | string>`.
+- A shared `default` from a `Result` with different bodies: `Ok<number, User> | Err<number, User>` becomes `Ok<number, User | ApiError> | Err<number, User | ApiError>`.
+- A caller narrows `error.value` before reading a field:
+
+```ts
+const result = await api.users.post(body);
+if (result.error?.status === 400) {
+  const failure = result.error.value;
+  const message = typeof failure === "string" ? failure : failure.message;
+}
+```
+
+- A client regenerated from an unchanged router changes only where 0.3.0 dropped a body. The users example's client is byte-identical.
+
+### Deprecated
+
+- `Method::accepts_body` and `Documented::into_inner` have no replacement; `Operation::has_tag` and `Parameter::describe` give way to the public `tags` and `description` fields. All four are removed in 0.4.0.
+
+### Documented limits
+
+- `Headers<T>` under `#[serde(flatten)]`: a `#[serde(alias)]` name is matched only when written in lowercase (write the alias lowercase), and a non-string field needs `deserialize_with` (a plain `u32` gets `400`).
+- A security scheme whose only flow is `deviceAuthorization` is written with `flows: {}` under 3.0 and 3.1, so those versions show no way to get a token; add another flow or publish 3.2.
+- `nest` and `merge` keep every operation's `$ref` on its own Rust type's schema, but identical schemas can be published twice under different names, and two different types with identical schemas can share one name.
+- Below 3.2 a linter flags the stream item schema as unused, and `redocly bundle --remove-unused-components` drops it and leaves `x-autodoc-item-schema`'s `$ref` dangling; publish 3.2 or skip pruning.
+- A linter flags WebSocket message schemas as unused in every version, because only `x-autodoc-websocket` refers to them.
+
 ## [0.3.0] - 2026-12-01
 
 ### Migrating from 0.2
@@ -33,7 +78,7 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - `axum_autodoc::routing` with `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, `trace`, `connect`, `any` and `on`, returning an `ApiMethodRouter` that chains like axum's (`get(a).post(b)`) and carries each method's documentation, plus `MethodFilter`. `ApiRouter::route(path, method_router)` takes it. `on(filter, h)` documents exactly the methods in the filter, and `any(h)` documents GET, POST, PUT, PATCH and DELETE with the method appended to each operation id (`proxy_get`, `proxy_post`); HEAD, OPTIONS, TRACE and CONNECT are served undocumented.
 - `ApiRouter::connect(path, handler)` beside the other method shortcuts, and `Method::Connect`, written as `additionalOperations: { CONNECT: .. }` under 3.2 and left out of 3.1 and 3.0.
 - axum's remaining routing API on `ApiRouter` and `ApiMethodRouter`, served but not documented: `route_service`, `nest_service`, `fallback`, `fallback_service`, `method_not_allowed_fallback`, `reset_fallback`, `layer`, `route_layer` and a method router's `fallback_service`. `axum_autodoc::routing` also has the free service functions `get_service` to `connect_service`, `on_service` and `any_service`, which start an `ApiMethodRouter` from a service.
-- `ApiRouter::nest(path, router)` and `merge(router)`. Each router keeps its own schemas until `document()` builds the document, so two modules can each define a different `User`: the second is renamed `User2`, `User3` and its references rewritten. A nested `/` route documents as the prefix with no trailing slash, `merge` does not prefix paths (as in axum), and the outer router's `tag` and `guard` apply to nested and merged routes. The document of nested routers equals the same routes written in one router with `group`. Two different types keep their own names after `nest` or `merge` even with identical schemas (`Sha`, `Sha256`); a name the union minted (`User2`) is reused only for the type it was minted from, and a self-referencing type merged into a third router reuses its earlier `Tree2`. An outer `guard` or group scope with a body schema resolves on absorbed routes and on routes added after them, `.detail(..)` right after `nest` or `merge` covers every absorbed route (and a whole group that contains a nest), the outer router's `OpenApi` wins while the inner router's `openapi(..)` and `map_docs(..)` are ignored, and the inner router's own routes keep its `schema_settings`, while an outer guard or group scope's body and a `.detail(..)` right after `nest` or `merge` are generated under the outer router's `schema_settings` and share their component with the outer router's own routes (an outer `Problem` the outer router already uses before the nest or merge, in a guard's body or an earlier route, stays `Problem` beside an inner router's different `Problem`; otherwise the router that defines it first keeps the name, as for any two routers). `route_service` and `nest_service` inside a `group` take the group prefix (a missing leading slash is added, as `route` does); `merge` takes none.
+- `ApiRouter::nest(path, router)` and `merge(router)`. Each router keeps its own schemas until `document()` builds the document, so two modules can each define a different `User`: the second is renamed `User2`, `User3` and its references rewritten. A nested `/` route documents as the prefix with no trailing slash, `merge` does not prefix paths (as in axum), and the outer router's `tag` and `guard` apply to nested and merged routes. Each route of nested routers documents as it would in one router written with `group`; only the names of shared schemas can differ. Every operation's `$ref` resolves to the schema of its own Rust type (pinned by a property test), but identical schemas can be published twice under different names, and two different types with identical schemas can share one name; a name the union minted (`User2`) is reused only for the type it was minted from, and a self-referencing type merged into a third router reuses its earlier `Tree2`. An outer `guard` or group scope with a body schema resolves on absorbed routes and on routes added after them, `.detail(..)` right after `nest` or `merge` covers every absorbed route (and a whole group that contains a nest), the outer router's `OpenApi` wins while the inner router's `openapi(..)` and `map_docs(..)` are ignored, and the inner router's own routes keep its `schema_settings`, while an outer guard or group scope's body and a `.detail(..)` right after `nest` or `merge` are generated under the outer router's `schema_settings` and share their component with the outer router's own routes (an outer `Problem` the outer router already uses before the nest or merge, in a guard's body or an earlier route, stays `Problem` beside an inner router's different `Problem`; otherwise the router that defines it first keeps the name, as for any two routers). `route_service` and `nest_service` inside a `group` take the group prefix (a missing leading slash is added, as `route` does); `merge` takes none.
 - `ApiRouter::model::<T>()` publishes a schema no route references, and `ApiRouter::schema_settings(|settings| ..)` adjusts the schemars settings of both generators. It panics when called after the first route, guard, detail or model, an inline-only guard or model included.
 - axum-extra typed paths, behind `extra`: `typed_get` to `typed_connect` document a `TypedPath` argument's fields as path parameters, and `route_with_tsr` documents the canonical path and serves the trailing-slash twin as an undocumented `308`; the twin counts as taken, so a twin on a docs path is `FinishError::RouteConflict` like any other route.
 - `#[derive(DocError)]` documents one response per variant of an error enum: `#[doc_error(status = ..)]` per variant (a variant without it does not compile), the variant's `///` line as the description and an optional enum-level `#[doc_error(body = ..)]` as the shared JSON body.
@@ -62,7 +107,7 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - `Form<T>` (axum's and axum-extra's) documents a query for GET and HEAD and a request body for every other method, OPTIONS, TRACE and CONNECT included, as axum reads it.
 - OpenAPI 3.0 output: under any 3.0.x version every schema is downgraded to the 3.0 Schema Object. Type arrays with `null` become the type plus `nullable: true` and multi-type arrays become `anyOf`; a `null` branch of `anyOf` or `oneOf` becomes `nullable` on the parent (documentation-level in 3.0, since `nullable` binds only beside `type`); `const` becomes a one-value `enum`; `contentEncoding: base64` becomes `format: byte` and an octet-stream `contentMediaType` becomes `format: binary`, other content keywords are dropped; `examples` becomes `example`; numeric exclusive bounds take the boolean form; a `$ref` with siblings becomes `allOf: [{ $ref }]` plus the siblings; 3.1-only keywords (`$defs`, `prefixItems`, `if`/`then`/`else`, `unevaluated*` and so on) are dropped; an array without `items` gets `items: {}`; and `info.license.identifier` is not written. The users example under 3.0.3 lints with 0 Redocly errors (it had 11). 3.1 and 3.2 output is unchanged.
 - Cookie parameters carry `style: cookie` under 3.2 (0.2 left it out). Redocly 2.85 still rejects it, so the e2e lint excepts those two parameters by name.
-- A `#[serde(flatten)]` field of `Headers<T>` matches header names case-insensitively like every other field, whether it is required, `Option` or `#[serde(default)]`; names come from the schema of `T`. A `#[serde(alias)]` name is not matched case-insensitively, and a plain non-string field under `#[serde(flatten)]` cannot be read from a header string (serde buffers flattened content), so give it `deserialize_with`.
+- A `#[serde(flatten)]` field of `Headers<T>` matches header names case-insensitively like every other field, whether it is required, `Option` or `#[serde(default)]`; names come from the schema of `T`. Under `#[serde(flatten)]` a `#[serde(alias)]` name is matched only when it is written in lowercase (without `flatten`, an alias matches in any case), so write the alias in lowercase; a non-string field under `#[serde(flatten)]`, such as a plain `u32`, answers `400` (serde buffers flattened content), so give it `deserialize_with`.
 - CI checks each feature on its own and builds all targets on the MSRV; the users example serves the version `OPENAPI_VERSION` names and CI lints 3.2.0, 3.1.0 and 3.0.3.
 - The documentation moved to https://axum-autodoc.hamcache.work/ and every page has its own description, canonical URL and structured data; the site writes `llms.txt` and `llms-full.txt`.
 
@@ -120,7 +165,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/HamCache/axum-autodoc/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HamCache/axum-autodoc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/HamCache/axum-autodoc/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/HamCache/axum-autodoc/releases/tag/v0.1.0

@@ -47,6 +47,17 @@ async fn status_wrapped_error() -> Status<201, Result<Json<User>, Missing>> {
     Status(Err(Missing))
 }
 
+#[derive(Serialize, JsonSchema)]
+struct ApiError {
+    message: String,
+}
+
+async fn unprocessable() -> Status<422, Json<ApiError>> {
+    Status(Json(ApiError {
+        message: "bad".to_string(),
+    }))
+}
+
 async fn gone() -> Status<204, ()> {
     Status(())
 }
@@ -98,6 +109,7 @@ fn router() -> ApiRouter {
         .get("/created", created)
         .get("/accepted", accepted)
         .get("/gone", gone)
+        .get("/unprocessable", unprocessable)
         .get("/status-error", status_wrapped_error)
         .get("/bare", bare_status)
         .get("/with-status", with_status)
@@ -188,6 +200,20 @@ mod document {
         assert!(responses("/created")["201"]["content"]["application/json"]["schema"].is_object());
         assert_eq!(keys("/accepted"), ["202"]);
         assert!(responses("/accepted")["202"]["content"]["application/json"]["schema"].is_object());
+    }
+
+    #[test]
+    fn status_wrapper_uses_its_reason_phrase() {
+        assert_eq!(keys("/unprocessable"), ["422"]);
+        assert_eq!(
+            responses("/unprocessable")["422"]["description"],
+            "Unprocessable Entity"
+        );
+    }
+
+    #[test]
+    fn status_code_tuple_keeps_ok_on_default() {
+        assert_eq!(responses("/with-status")["default"]["description"], "OK");
     }
 
     #[test]

@@ -230,63 +230,20 @@ mod documented {
         std::mem::replace(&mut cx.operation().responses, saved)
     }
 
-    fn merge_media(into: &mut Response, from: Response) {
-        for (content_type, media) in from.content {
-            match into.content.get_mut(&content_type) {
-                None => {
-                    into.content.insert(content_type, media);
+    fn add_alternative(cx: &mut DocContext<'_>, status: u16, response: Response) {
+        if response.headers.is_empty() {
+            if let Some(existing) = cx.operation().responses.get_mut(&status) {
+                for header in existing.headers.values_mut() {
+                    header.required = false;
                 }
-                Some(existing) if existing.schema != media.schema => {
-                    existing.schema = one_of(&existing.schema, media.schema);
-                }
-                Some(_) => {}
             }
         }
-    }
-
-    fn one_of(existing: &Json, added: Json) -> Json {
-        let mut options = match existing.get("oneOf").and_then(Json::as_array) {
-            Some(options) => options.to_vec(),
-            None => vec![existing.clone()],
-        };
-        if !options.contains(&added) {
-            options.push(added);
-        }
-        Json::object([("oneOf", Json::Array(options))])
-    }
-
-    fn merge_headers(into: &mut Response, from: &Response) {
-        for (name, header) in &mut into.headers {
-            if !from
-                .headers
-                .iter()
-                .any(|(other, value)| other.eq_ignore_ascii_case(name) && value.required)
-            {
-                header.required = false;
-            }
-        }
-        for (name, header) in &from.headers {
-            if !into
-                .headers
-                .keys()
-                .any(|key| key.eq_ignore_ascii_case(name))
-            {
-                let mut added = header.clone();
-                added.required = false;
-                into.headers.insert(name.clone(), added);
-            }
-        }
+        cx.operation().add_response(status, response);
     }
 
     fn describe_union<T: DocOutput>(cx: &mut DocContext<'_>) {
         for (status, response) in side_responses::<T>(cx) {
-            match cx.operation().responses.get_mut(&status) {
-                Some(existing) => {
-                    merge_headers(existing, &response);
-                    merge_media(existing, response);
-                }
-                None => cx.operation().add_response(status, response),
-            }
+            add_alternative(cx, status, response);
         }
     }
 

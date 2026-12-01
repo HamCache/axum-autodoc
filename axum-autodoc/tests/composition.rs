@@ -1241,3 +1241,131 @@ proptest! {
         prop_assert_eq!(document(&merged), document(&one));
     }
 }
+
+macro_rules! clashing_module {
+    ($module:ident, $user_field:ident, $pet_field:ident) => {
+        mod $module {
+            use axum::Json;
+            use schemars::JsonSchema;
+            use serde::{Deserialize, Serialize};
+
+            #[derive(Serialize, Deserialize, JsonSchema)]
+            pub struct User {
+                pub $user_field: String,
+            }
+
+            #[derive(Serialize, Deserialize, JsonSchema)]
+            pub struct Pet {
+                pub $pet_field: u32,
+            }
+
+            pub async fn user(Json(body): Json<User>) -> Json<User> {
+                Json(body)
+            }
+
+            pub async fn pet(Json(body): Json<Pet>) -> Json<Pet> {
+                Json(body)
+            }
+        }
+    };
+}
+
+clashing_module!(clash_a, a_user, a_pet);
+clashing_module!(clash_b, b_user, b_pet);
+clashing_module!(clash_c, c_user, c_pet);
+
+const DISTINGUISHING_FIELDS: [&str; 6] = ["a_user", "a_pet", "b_user", "b_pet", "c_user", "c_pet"];
+
+fn clashing_route(router: ApiRouter, path: &str, kind: usize) -> ApiRouter {
+    match kind {
+        0 => router.post(path, clash_a::user),
+        1 => router.post(path, clash_a::pet),
+        2 => router.post(path, clash_b::user),
+        3 => router.post(path, clash_b::pet),
+        4 => router.post(path, clash_c::user),
+        _ => router.post(path, clash_c::pet),
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Part {
+    how: usize,
+    kinds: std::collections::BTreeSet<usize>,
+}
+
+fn parts() -> impl Strategy<Value = Vec<Part>> {
+    proptest::collection::vec(
+        (0usize..4, proptest::collection::btree_set(0usize..6, 1..=3))
+            .prop_map(|(how, kinds)| Part { how, kinds }),
+        1..=4,
+    )
+}
+
+fn united(parts: &[Part]) -> (ApiRouter, Vec<(String, usize)>) {
+    let mut expected = Vec::new();
+    let mut router = ApiRouter::new();
+    for (index, part) in parts.iter().enumerate() {
+        let inner = |router: ApiRouter, registered: &str| {
+            part.kinds.iter().fold(router, |router, &kind| {
+                clashing_route(router, &format!("{registered}/p{kind}"), kind)
+            })
+        };
+        let prefix = match part.how {
+            0 => format!("/m{index}"),
+            1 => format!("/n{index}"),
+            2 => format!("/n{index}/in"),
+            _ => format!("/w{index}"),
+        };
+        router = match part.how {
+            0 => router.merge(inner(ApiRouter::new(), &prefix)),
+            1 => router.nest(&format!("/n{index}"), inner(ApiRouter::new(), "")),
+            2 => router.nest(
+                &format!("/n{index}"),
+                ApiRouter::new().nest("/in", inner(ApiRouter::new(), "")),
+            ),
+            _ => router.merge(ApiRouter::new().nest(&prefix, inner(ApiRouter::new(), ""))),
+        };
+        expected.extend(
+            part.kinds
+                .iter()
+                .map(|&kind| (format!("{prefix}/p{kind}"), kind)),
+        );
+    }
+    (router, expected)
+}
+
+fn resolved_properties<'a>(document: &'a Value, reference: &Value) -> &'a Value {
+    let name = reference
+        .as_str()
+        .unwrap()
+        .strip_prefix("#/components/schemas/")
+        .unwrap();
+    &document["components"]["schemas"][name]["properties"]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 64, failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn every_ref_resolves_to_its_own_type(parts in parts()) {
+        let (router, expected) = united(&parts);
+
+        let document = document(&router);
+
+        for (path, kind) in expected {
+            let operation = &document["paths"][path.as_str()]["post"];
+            let request = &operation["requestBody"]["content"]["application/json"]["schema"]["$ref"];
+            let response =
+                &operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"];
+            for reference in [request, response] {
+                prop_assert!(
+                    resolved_properties(&document, reference)
+                        .get(DISTINGUISHING_FIELDS[kind])
+                        .is_some(),
+                    "{path}: {reference} lacks {}",
+                    DISTINGUISHING_FIELDS[kind]
+                );
+            }
+        }
+    }
+}

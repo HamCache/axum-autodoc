@@ -14,5 +14,5 @@
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true
   },
-  "include": ["api.ts", "fetch.ts", "smoke.ts"]
+  "include": ["api.ts", "fetch.ts", "smoke.ts", "lint.ts", "lint-ignore.ts", "lint-ignore.test.ts"]
 }

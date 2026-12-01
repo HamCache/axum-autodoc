@@ -33,7 +33,7 @@ fn composed() -> ApiRouter<AppState> {
 }
 ```
 
-The document is the one the same routes would give in a single router written with [`group`](/guide/route-details#groups-and-guards):
+Each route documents as it would in a single router written with [`group`](/guide/route-details#groups-and-guards); only the names of shared schemas can differ (see below):
 
 - A nested route documents under the prefix: `/` of the router nested at `/v1/users` is `/v1/users`, with no trailing slash.
 - `merge` does not add a prefix, as in axum, even when it is called inside a `group`.
@@ -44,7 +44,7 @@ The document is the one the same routes would give in a single router written wi
 - `route_service` and `nest_service` inside a `group` take the group prefix; outside one a missing leading slash is added, as `route` does.
 - A `{name}` in the prefix of `nest` becomes a `string` path parameter unless the inner handler's `Path` types it.
 
-Each router keeps its own schemas until the document is built, so two modules can each define a different type named `User`. The first keeps `User`, the next are named `User2`, `User3`, and each route's `$ref` points at its own type. Two routers that define the same type with the same schema share one component, and so does a self-referencing type met again in a third router. Two different types keep their own names even with identical schemas, such as `Sha` and `Sha256`. A name the union minted (`User2`) is reused only for the type it was minted from. One limit: when a single router holds two different types with the same name, schemars names the second `Sha2`; if that equals another router's `Sha`, both names are published.
+Each router keeps its own schemas until the document is built, so two modules can each define a different type named `User`. The first keeps `User`, the next are named `User2`, `User3`, and each route's `$ref` points at its own type. Two routers that define the same type with the same schema share one component, and so does a self-referencing type met again in a third router. A name the union minted (`User2`) is reused only for the type it was minted from. Every operation's `$ref` resolves to the schema of its own Rust type (a property test pins this), but the names are not guaranteed to follow the types: identical schemas can be published twice under different names, and two different types with identical schemas can share one name. When a single router holds two different types with the same name, schemars names the second `Sha2`; if that equals another router's `Sha`, both names are published.
 
 ## Method routers
 

@@ -267,3 +267,26 @@ fn open_id_connect_and_mutual_tls_documented() {
         );
     }
 }
+
+#[cfg(feature = "extra")]
+mod extra {
+    use super::*;
+    use axum_extra::headers::ETag;
+    use axum_extra::TypedHeader;
+
+    #[test]
+    fn response_with_body_keeps_its_headers() {
+        let router = ApiRouter::<()>::new()
+            .get("/users/{id}", find_user)
+            .detail(&Detail::new().response_with::<(TypedHeader<ETag>, Json<User>)>(200, "ok"));
+
+        let document = as_json(&router.document());
+        let response = &document["paths"]["/users/{id}"]["get"]["responses"]["200"];
+
+        assert_eq!(response["headers"]["etag"]["required"], true);
+        assert_eq!(
+            response["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/User"
+        );
+    }
+}
