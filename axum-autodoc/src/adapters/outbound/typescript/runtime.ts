@@ -1,20 +1,91 @@
-export type Ok<S extends number, T> = { data: T; error: null; status: S; response: Response };
+export type Ok<S extends number, T> = {
+  data: T;
+  error: null;
+  status: S;
+  headers: Headers;
+  response: Response;
+};
 
 export type Err<S extends number, E> = {
   data: null;
   error: { status: S; value: E };
   status: S;
+  headers: Headers;
   response: Response;
 };
 
 export type RequestHeaders = Record<string, string>;
 
-export type ClientConfig = {
-  fetch?: typeof fetch;
-  headers?: RequestHeaders | (() => RequestHeaders | Promise<RequestHeaders>);
+export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+
+export type HeaderSource =
+  | RequestHeaders
+  | ((path: string, options: RequestInit) => RequestHeaders | void | Promise<RequestHeaders | void>);
+
+export type RequestHook = (path: string, options: RequestInit) => RequestInit | void | Promise<RequestInit | void>;
+
+export type ResponseHook = (response: Response) => unknown;
+
+export type ClientConfig<Parse extends boolean = true> = {
+  headers?: HeaderSource | HeaderSource[];
+  fetch?: RequestInit;
+  fetcher?: Fetcher;
+  onRequest?: RequestHook | RequestHook[];
+  onResponse?: ResponseHook | ResponseHook[];
+  throwHttpError?: boolean;
+  parseDate?: Parse;
 };
 
-type SendOptions = { query?: Record<string, unknown>; headers?: RequestHeaders };
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly value: unknown,
+    readonly response: Response,
+  ) {
+    super(`HTTP ${status}`);
+    this.name = "HttpError";
+  }
+}
+
+type Primitive = string | number | boolean | bigint | symbol | null | undefined;
+
+export type Plain<T> = T extends Date
+  ? string
+  : T extends Primitive | Blob | ArrayBuffer
+    ? T
+    : T extends AsyncIterable<infer Item>
+      ? AsyncIterable<Plain<Item>>
+      : T extends object
+        ? { [K in keyof T]: Plain<T[K]> }
+        : T;
+
+export type Input<T> = T extends Date
+  ? Date | string
+  : T extends Primitive | Blob | ArrayBuffer
+    ? T
+    : T extends object
+      ? { [K in keyof T]: Input<T[K]> }
+      : T;
+
+type Revised<R, Parse extends boolean> = [Parse] extends [false]
+  ? R extends Ok<infer S extends number, infer D>
+    ? Ok<S, Plain<D>>
+    : R extends Err<infer S extends number, infer E>
+      ? Err<S, Plain<E>>
+      : R
+  : R;
+
+type Resolved<F> = F extends (...args: never[]) => Promise<infer R> ? R : never;
+
+export type Data<F> = Resolved<F> extends infer R ? (R extends { error: null; data: infer D } ? D : never) : never;
+
+export type ErrorOf<F> = Resolved<F> extends infer R ? (R extends { data: null; error: infer E } ? E : never) : never;
+
+export type Reviver = (value: unknown) => unknown;
+
+export type Revivers = { [status: number]: Reviver; default?: Reviver };
+
+type SendOptions = { query?: Record<string, unknown>; headers?: RequestHeaders; fetch?: RequestInit };
 
 type SocketOptions = { query?: Record<string, unknown> };
 
@@ -38,13 +109,83 @@ type SocketEvents<Receive> = {
 
 type Outcome = Ok<number, unknown> | Err<number, unknown>;
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const scalar = (item: unknown): string =>
+  item instanceof Date
+    ? item.toISOString()
+    : typeof item === "object"
+      ? JSON.stringify(item)
+      : String(item);
+
+export const reviveDate: Reviver = (value) => {
+  if (typeof value !== "string") return value;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date;
+};
+
+export const reviveObject =
+  (fields: Record<string, Reviver>): Reviver =>
+  (value) => {
+    if (!isRecord(value)) return value;
+    for (const [key, revive] of Object.entries(fields)) {
+      if (key in value) value[key] = revive(value[key]);
+    }
+    return value;
+  };
+
+export const reviveRecord =
+  (item: Reviver): Reviver =>
+  (value) => {
+    if (!isRecord(value)) return value;
+    for (const key of Object.keys(value)) value[key] = item(value[key]);
+    return value;
+  };
+
+export const reviveArray =
+  (item: Reviver): Reviver =>
+  (value) => (Array.isArray(value) ? value.map(item) : value);
+
+export const reviveTuple =
+  (items: (Reviver | undefined)[]): Reviver =>
+  (value) =>
+    Array.isArray(value) ? value.map((entry, index) => items[index]?.(entry) ?? entry) : value;
+
+export const reviveAll =
+  (revivers: Reviver[]): Reviver =>
+  (value) =>
+    revivers.reduce((current, revive) => revive(current), value);
+
+export type Variant = { consts: Record<string, unknown>; keys: string[]; revive: Reviver | undefined };
+
+export const reviveVariants =
+  (variants: Variant[], shared: Reviver | undefined, others: Reviver | undefined): Reviver =>
+  (value) => {
+    if (!isRecord(value)) return others === undefined ? value : others(value);
+    const matches = variants.filter(
+      (variant) =>
+        variant.keys.every((key) => key in value) &&
+        Object.entries(variant.consts).every(([key, expected]) => value[key] === expected),
+    );
+    const [only, ...rest] = matches;
+    const revive = only !== undefined && rest.length === 0 ? only.revive : shared;
+    return revive === undefined ? value : revive(value);
+  };
+
+export const resolveBaseUrl = (host: string): string => {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(host) || host.startsWith("/")) return host;
+  const name = host.split(/[/:?#]/, 1)[0] ?? host;
+  return `${name === "localhost" || name === "127.0.0.1" ? "http" : "https"}://${host}`;
+};
+
 const appendEntries = (params: URLSearchParams, source: unknown): URLSearchParams => {
   if (typeof source !== "object" || source === null) return params;
   for (const [key, value] of Object.entries(source)) {
     if (value === undefined || value === null) continue;
     const values: unknown[] = Array.isArray(value) ? value : [value];
     for (const item of values) {
-      params.append(key, typeof item === "object" ? JSON.stringify(item) : String(item));
+      params.append(key, scalar(item));
     }
   }
   return params;
@@ -56,7 +197,7 @@ const encodeQuery = (query: Record<string, unknown> | undefined): string => {
 };
 
 const formValue = (item: unknown): string | Blob =>
-  item instanceof Blob ? item : typeof item === "object" ? JSON.stringify(item) : String(item);
+  item instanceof Blob ? item : scalar(item);
 
 const encodeForm = (body: unknown): FormData => {
   const form = new FormData();
@@ -79,7 +220,7 @@ const encodeBody = (body: unknown, contentType: string): BodyInit => {
   return String(body);
 };
 
-const segment = (value: unknown): string => encodeURIComponent(String(value));
+export const segment = (value: unknown): string => encodeURIComponent(scalar(value));
 
 const eventData = async function* (
   body: ReadableStream<Uint8Array> | null,
@@ -119,20 +260,25 @@ const eventData = async function* (
 const eventValues = async function* (
   body: ReadableStream<Uint8Array> | null,
   mode: EventMode,
+  revive: Reviver | undefined,
 ): AsyncGenerator<unknown, void, undefined> {
   for await (const data of eventData(body)) {
     if (mode === "json") {
-      if (data !== "") yield JSON.parse(data);
+      if (data !== "") {
+        const item: unknown = JSON.parse(data);
+        yield revive === undefined ? item : revive(item);
+      }
     } else {
       yield data;
     }
   }
 };
 
-const openSocket = <Send, Receive>(
+export const openSocket = <Send, Receive>(
   baseUrl: string,
   path: string,
   options?: SocketOptions,
+  revive?: Reviver,
 ): Socket<Send, Receive> => {
   const url = `${baseUrl.replace(/\/+$/, "").replace(/^http/, "ws")}${path}${encodeQuery(options?.query)}`;
   const socket = new WebSocket(url);
@@ -148,7 +294,9 @@ const openSocket = <Send, Receive>(
     for (const handler of handlers.open) handler(event);
   });
   socket.addEventListener("message", (event) => {
-    const message = JSON.parse(String(event.data));
+    const parsed: unknown = JSON.parse(String(event.data));
+    // The generated call site fixes Receive to the schema's message; the runtime value has that shape.
+    const message = (revive === undefined ? parsed : revive(parsed)) as Receive;
     for (const handler of handlers.message) handler(message);
   });
   socket.addEventListener("close", (event) => {
@@ -172,7 +320,7 @@ const openSocket = <Send, Receive>(
   return api;
 };
 
-const callable = <F extends (...args: never[]) => unknown, M extends object>(
+export const callable = <F extends (...args: never[]) => unknown, M extends object>(
   call: F,
   members: M,
 ): F & M => {
@@ -182,8 +330,16 @@ const callable = <F extends (...args: never[]) => unknown, M extends object>(
   return call as F & M;
 };
 
-const createSender =
-  (baseUrl: string, config: ClientConfig) =>
+const asList = <T>(value: T | T[] | undefined): T[] =>
+  value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+const mergeHeaders = (target: Headers, source: HeadersInit | undefined): void => {
+  if (source === undefined) return;
+  new Headers(source).forEach((value, key) => target.set(key, value));
+};
+
+export const createSender =
+  <Parse extends boolean>(baseUrl: string, config: ClientConfig<Parse>) =>
   async <R extends Outcome>(
     method: string,
     path: string,
@@ -191,35 +347,60 @@ const createSender =
     contentType: string | undefined,
     options?: SendOptions,
     events?: EventMode,
-  ): Promise<R> => {
-    const shared = typeof config.headers === "function" ? await config.headers() : config.headers;
-    const headers = new Headers(shared);
-    for (const [key, value] of Object.entries(options?.headers ?? {})) headers.set(key, value);
-    const init: RequestInit = { method, headers };
+    revivers?: Revivers,
+  ): Promise<Revised<R, Parse>> => {
+    const { headers: callFetchHeaders, ...callFetch } = options?.fetch ?? {};
+    const draft: RequestInit = { ...config.fetch, method, ...callFetch };
+    const headers = new Headers();
+    mergeHeaders(headers, config.fetch?.headers);
+    mergeHeaders(headers, callFetchHeaders);
+    for (const source of asList(config.headers)) {
+      mergeHeaders(headers, typeof source === "function" ? await source(path, draft) ?? undefined : source);
+    }
+    mergeHeaders(headers, options?.headers);
+    let init: RequestInit = { ...draft, headers };
     if (body !== undefined && contentType !== undefined) {
       if (!headers.has("content-type") && !contentType.startsWith("multipart/form-data")) {
         headers.set("content-type", contentType);
       }
       init.body = encodeBody(body, contentType);
     }
+    for (const hook of asList(config.onRequest)) {
+      const patch = await hook(path, init);
+      if (patch === undefined || patch === null) continue;
+      mergeHeaders(headers, patch.headers);
+      init = { ...init, ...patch, headers };
+    }
     const url = `${baseUrl.replace(/\/+$/, "")}${path}${encodeQuery(options?.query)}`;
-    const response = await (config.fetch ?? fetch)(url, init);
+    const response = await (config.fetcher ?? fetch)(url, init);
+    const status = response.status;
+    // The generated call site fixes R to the schema's outcomes; the runtime value has that shape.
+    const typed = (outcome: Outcome): Revised<R, Parse> => outcome as never;
+    for (const hook of asList(config.onResponse)) {
+      const supplied = await hook(response.clone());
+      if (supplied !== undefined && supplied !== null) {
+        return typed({ data: supplied, error: null, status, headers: response.headers, response });
+      }
+    }
+    const revive = config.parseDate === false ? undefined : (revivers?.[status] ?? revivers?.default);
     const responseType = response.headers.get("content-type") ?? "";
     if (response.ok && events !== undefined && responseType.includes("text/event-stream")) {
-      const stream: Outcome = {
-        data: eventValues(response.body, events),
+      return typed({
+        data: eventValues(response.body, events, revive),
         error: null,
-        status: response.status,
+        status,
+        headers: response.headers,
         response,
-      };
-      return stream as R;
+      });
     }
     const text = await response.text();
-    const value: unknown =
+    const parsed: unknown =
       text === "" ? null : responseType.includes("json") ? JSON.parse(text) : text;
-    const status = response.status;
-    const result: Outcome = response.ok
-      ? { data: value, error: null, status, response }
-      : { data: null, error: { status, value }, status, response };
-    return result as R;
+    const value = revive === undefined ? parsed : revive(parsed);
+    if (!response.ok && config.throwHttpError === true) throw new HttpError(status, value, response);
+    return typed(
+      response.ok
+        ? { data: value, error: null, status, headers: response.headers, response }
+        : { data: null, error: { status, value }, status, headers: response.headers, response },
+    );
   };

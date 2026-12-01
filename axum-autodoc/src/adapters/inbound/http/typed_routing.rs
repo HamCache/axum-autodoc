@@ -1,0 +1,163 @@
+use super::context::DocContext;
+use super::input::DocInput;
+use super::output::DocOutput;
+use super::router::{ApiRouter, Served};
+use super::routing::ApiMethodRouter;
+use crate::domain::{Endpoint, Json, Method, RoutePath};
+use axum::extract::OriginalUri;
+use axum::handler::Handler;
+use axum::http::uri::PathAndQuery;
+use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{self, MethodRouter};
+use axum_extra::routing::{SecondElementIs, TypedPath};
+use schemars::JsonSchema;
+use std::any::type_name;
+use std::borrow::Cow;
+use std::future::Future;
+
+pub trait DocTypedHandler<P, Args> {
+    fn describe(cx: &mut DocContext<'_>);
+}
+
+macro_rules! impl_doc_typed_handler {
+    ($($arg:ident),*) => {
+        impl<F, Fut, R, P, $($arg,)*> DocTypedHandler<P, ($($arg,)*)> for F
+        where
+            F: Fn(P, $($arg),*) -> Fut,
+            Fut: Future<Output = R>,
+            R: DocOutput,
+            P: JsonSchema,
+            $($arg: DocInput,)*
+        {
+            fn describe(cx: &mut DocContext<'_>) {
+                cx.path_params_from::<P>();
+                cx.raw_response(
+                    400,
+                    "text/plain",
+                    Json::object([("type", Json::string("string"))]),
+                );
+                $($arg::describe(cx);)*
+                R::describe(cx);
+            }
+        }
+    };
+}
+
+impl_doc_typed_handler!();
+impl_doc_typed_handler!(A2);
+impl_doc_typed_handler!(A2, A3);
+impl_doc_typed_handler!(A2, A3, A4);
+impl_doc_typed_handler!(A2, A3, A4, A5);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15);
+impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16);
+
+macro_rules! typed_fns {
+    ($($name:ident => $method:ident, $mount:ident),* $(,)?) => {
+        $(
+            #[must_use]
+            #[track_caller]
+            pub fn $name<H, T, P, D>(self, handler: H) -> Self
+            where
+                H: Handler<T, S> + DocTypedHandler<P, D>,
+                T: SecondElementIs<P> + 'static,
+                P: TypedPath,
+            {
+                self.typed_route::<H, P, D>(Method::$method, routing::$mount(handler))
+            }
+        )*
+    };
+}
+
+impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+    typed_fns! {
+        typed_get => Get, get,
+        typed_post => Post, post,
+        typed_put => Put, put,
+        typed_patch => Patch, patch,
+        typed_delete => Delete, delete,
+        typed_head => Head, head,
+        typed_options => Options, options,
+        typed_trace => Trace, trace,
+        typed_connect => Connect, connect,
+    }
+
+    #[track_caller]
+    fn typed_route<H, P, D>(mut self, method: Method, mounted: MethodRouter<S>) -> Self
+    where
+        H: DocTypedHandler<P, D>,
+        P: TypedPath,
+    {
+        let route = RoutePath::nested(&self.scope.prefix, P::PATH);
+        let handler = type_name::<H>();
+        let mut cx = DocContext::new(method, &route, &mut self.schemas);
+        <H as DocTypedHandler<P, D>>::describe(&mut cx);
+        let (operation, security_schemes) = cx.finish();
+
+        let mut endpoint = Endpoint::new(method, route.clone(), operation);
+        endpoint.handler = Some(handler.to_string());
+        endpoint.security_schemes = security_schemes;
+        endpoint.meta = self.scope.meta.clone();
+        #[cfg(feature = "macros")]
+        if let Some(meta) = super::meta::lookup(handler, &mut self.schemas) {
+            endpoint.meta.merge(meta);
+        }
+
+        self.last = vec![self.endpoints.len()];
+        self.endpoints.push(endpoint);
+        self.router = self.router.route(route.raw(), mounted);
+        self
+    }
+
+    /// # Panics
+    ///
+    /// Panics when `path` is `/`, as axum-extra's `route_with_tsr` does.
+    #[must_use]
+    #[track_caller]
+    pub fn route_with_tsr(self, path: &str, method_router: ApiMethodRouter<S>) -> Self {
+        assert!(
+            path != "/",
+            "Cannot add a trailing slash redirect route for `/`"
+        );
+        let twin = path
+            .strip_suffix('/')
+            .map_or_else(|| format!("{path}/"), str::to_string);
+        let mut documented = self.route(path, method_router);
+        let route = RoutePath::nested(&documented.scope.prefix, &twin);
+        documented.router = documented.router.route(route.raw(), routing::any(redirect));
+        documented.served.push(Served::Path(route));
+        documented
+    }
+}
+
+async fn redirect(OriginalUri(uri): OriginalUri) -> Response {
+    let toggled = map_path(uri, |path| {
+        path.strip_suffix('/')
+            .map_or_else(|| Cow::Owned(format!("{path}/")), Cow::Borrowed)
+    });
+    match toggled {
+        Some(uri) => Redirect::permanent(&uri.to_string()).into_response(),
+        None => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
+fn map_path(uri: Uri, map: impl FnOnce(&str) -> Cow<'_, str>) -> Option<Uri> {
+    let mut parts = uri.into_parts();
+    let current = parts.path_and_query.as_ref()?;
+    let path = map(current.path());
+    let rebuilt = match current.query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path.into_owned(),
+    };
+    parts.path_and_query = Some(rebuilt.parse::<PathAndQuery>().ok()?);
+    Uri::from_parts(parts).ok()
+}

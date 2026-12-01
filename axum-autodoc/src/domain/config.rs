@@ -5,6 +5,7 @@ use super::primitives::{Method, SecurityScheme};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathPattern {
     Exact(String),
     Prefix(String),
@@ -51,6 +52,7 @@ pub struct DocumentConfig {
     pub servers: Vec<Server>,
     pub tags: Vec<Tag>,
     pub security_schemes: BTreeMap<String, SecurityScheme>,
+    pub security_scheme_descriptions: BTreeMap<String, String>,
     pub exclusion: Exclusion,
     pub openapi_version: Option<String>,
     pub external_docs: Option<ExternalDocs>,

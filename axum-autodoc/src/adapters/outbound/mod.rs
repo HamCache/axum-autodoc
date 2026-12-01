@@ -1,4 +1,3 @@
-#[cfg(not(autodoc_disabled))]
 mod docs_page;
 #[cfg(not(autodoc_disabled))]
 mod fs;
@@ -13,7 +12,6 @@ mod serde_json;
 #[cfg(all(feature = "ts", not(autodoc_disabled)))]
 mod typescript;
 
-#[cfg(not(autodoc_disabled))]
 pub use docs_page::{ScalarRenderer, SwaggerRenderer};
 #[cfg(not(autodoc_disabled))]
 pub use fs::FsArtifactWriter;

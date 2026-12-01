@@ -1,0 +1,17 @@
+error: a body or header naming the impl's generics needs `-> impl IntoResponse` in a generic #[api_impl]
+  --> tests/ui/api_impl_generic_body_needs_opaque.rs:14:47
+   |
+14 |     #[api(response(200, "stored", body = Json<T>))]
+   |                                               ^
+
+error: a body or header naming the impl's generics needs `-> impl IntoResponse` in a generic #[api_impl]
+  --> tests/ui/api_impl_generic_body_needs_opaque.rs:22:60
+   |
+22 |     #[api(response(200, "window", header("x-window", Json<&'a str>)))]
+   |                                                            ^^
+
+error: a body or header naming the impl's generics needs `-> impl IntoResponse` in a generic #[api_impl]
+  --> tests/ui/api_impl_generic_body_needs_opaque.rs:30:51
+   |
+30 |     #[api(response(200, "bytes", body = Json<[u8; N]>))]
+   |                                                   ^

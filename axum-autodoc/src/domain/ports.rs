@@ -8,26 +8,27 @@ pub trait TokenVerifier<C>: Send + Sync {
     fn verify(&self, token: &BearerToken) -> Result<C, InvalidToken>;
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DocsPage {
+    pub title: String,
+    pub spec_url: String,
+    pub embedded_spec: Option<String>,
+}
+
+pub trait DocsRenderer: Send + Sync {
+    fn render(&self, page: &DocsPage) -> String;
+}
+
 #[cfg(not(autodoc_disabled))]
-pub use docs::{ArtifactWriter, ClientRenderer, DocsPage, DocsRenderer, SpecSerializer};
+pub use docs::{ArtifactWriter, ClientRenderer, SpecSerializer};
 
 #[cfg(not(autodoc_disabled))]
 mod docs {
     use crate::domain::{ArtifactWriteError, Document, SerializeError};
 
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    pub struct DocsPage {
-        pub title: String,
-        pub spec_url: String,
-        pub embedded_spec: Option<String>,
-    }
-
     pub trait SpecSerializer: Send + Sync {
         fn serialize(&self, document: &Document) -> Result<String, SerializeError>;
-    }
-
-    pub trait DocsRenderer: Send + Sync {
-        fn render(&self, page: &DocsPage) -> String;
     }
 
     pub trait ClientRenderer: Send + Sync {

@@ -1,11 +1,11 @@
 #[cfg(not(autodoc_disabled))]
 mod documented {
     use crate::adapters::inbound::http::context::SecurityPart;
-    use crate::adapters::inbound::http::output::DocPart;
-    use crate::adapters::inbound::http::status::describe_moved;
+    use crate::adapters::inbound::http::output::{describe_with_headers, header, DocPart};
     use crate::adapters::inbound::http::{DocContext, DocInput, DocOutput};
     use crate::domain::{
         Json, MediaType, Operation, Parameter, ParameterLocation, RequestBody, Response,
+        ResponseHeader,
     };
     use axum::http::StatusCode;
     use axum_extra::either::{Either, Either3, Either4, Either5, Either6, Either7, Either8};
@@ -17,20 +17,34 @@ mod documented {
     use axum_extra::json_lines::{AsExtractor, AsResponse};
     use axum_extra::response::{Attachment, ErasedJson};
     use axum_extra::TypedHeader;
+    use futures_util::stream::TryStream;
     use schemars::JsonSchema;
     use std::collections::BTreeMap;
 
     impl<H: Header> DocInput for TypedHeader<H> {
         fn describe(cx: &mut DocContext<'_>) {
-            let schema = Json::object([("type", Json::string("string"))]);
-            cx.operation().add_parameter(Parameter::header(
-                H::name().as_str(),
-                schema.clone(),
-                true,
-            ));
+            let name = H::name().as_str();
+            let schema = header_schema(name);
+            cx.operation()
+                .add_parameter(Parameter::header(name, schema.clone(), true));
             cx.raw_response(400, "text/plain", schema);
         }
     }
+
+    fn header_schema(name: &str) -> Json {
+        if NUMERIC_HEADERS.contains(&name) {
+            Json::object([("type", Json::string("integer")), ("minimum", Json::Int(0))])
+        } else {
+            text_schema()
+        }
+    }
+
+    const NUMERIC_HEADERS: [&str; 4] = [
+        "content-length",
+        "age",
+        "access-control-max-age",
+        "max-forwards",
+    ];
 
     impl DocInput for CookieJar {}
 
@@ -63,51 +77,84 @@ mod documented {
         }
     }
 
-    pub trait LeadPart {}
+    pub trait LeadPart: DocPart {}
 
     impl<H: Header> LeadPart for TypedHeader<H> {}
     impl LeadPart for CookieJar {}
     impl<K> LeadPart for SignedCookieJar<K> {}
     impl<K> LeadPart for PrivateCookieJar<K> {}
 
-    impl<H: Header> DocPart for TypedHeader<H> {}
-    impl DocPart for CookieJar {}
-    impl<K> DocPart for SignedCookieJar<K> {}
-    impl<K> DocPart for PrivateCookieJar<K> {}
+    impl<H: Header> DocPart for TypedHeader<H> {
+        fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+            add_typed::<H>(headers);
+        }
+    }
+
+    impl DocPart for CookieJar {
+        fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+            add_set_cookie(headers);
+        }
+    }
+
+    impl<K> DocPart for SignedCookieJar<K> {
+        fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+            add_set_cookie(headers);
+        }
+    }
+
+    impl<K> DocPart for PrivateCookieJar<K> {
+        fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+            add_set_cookie(headers);
+        }
+    }
+
+    fn add_typed<H: Header>(headers: &mut BTreeMap<String, ResponseHeader>) {
+        let name = H::name().as_str();
+        ResponseHeader {
+            description: None,
+            required: true,
+            schema: header_schema(name),
+        }
+        .insert_into(headers, name);
+    }
+
+    fn add_set_cookie(headers: &mut BTreeMap<String, ResponseHeader>) {
+        header(headers, "Set-Cookie", false);
+    }
 
     impl<P: LeadPart, T: DocOutput> DocOutput for (P, T) {
         fn describe(cx: &mut DocContext<'_>) {
-            T::describe(cx);
+            describe_with_headers::<T>(cx, None, P::add_headers);
         }
     }
 
     impl<P: LeadPart, T: DocOutput> DocOutput for (StatusCode, P, T) {
         fn describe(cx: &mut DocContext<'_>) {
-            describe_moved::<T>(cx, Operation::DEFAULT_STATUS);
+            describe_with_headers::<T>(cx, Some(Operation::DEFAULT_STATUS), P::add_headers);
         }
     }
 
     impl<H: Header> DocOutput for TypedHeader<H> {
         fn describe(cx: &mut DocContext<'_>) {
-            <() as DocOutput>::describe(cx);
+            describe_with_headers::<()>(cx, None, add_typed::<H>);
         }
     }
 
     impl DocOutput for CookieJar {
         fn describe(cx: &mut DocContext<'_>) {
-            <() as DocOutput>::describe(cx);
+            describe_with_headers::<()>(cx, None, add_set_cookie);
         }
     }
 
     impl<K> DocOutput for SignedCookieJar<K> {
         fn describe(cx: &mut DocContext<'_>) {
-            <() as DocOutput>::describe(cx);
+            describe_with_headers::<()>(cx, None, add_set_cookie);
         }
     }
 
     impl<K> DocOutput for PrivateCookieJar<K> {
         fn describe(cx: &mut DocContext<'_>) {
-            <() as DocOutput>::describe(cx);
+            describe_with_headers::<()>(cx, None, add_set_cookie);
         }
     }
 
@@ -120,28 +167,35 @@ mod documented {
         }
     }
 
-    impl<S> DocInput for JsonLines<S, AsExtractor> {
+    impl<S: JsonSchema> DocInput for JsonLines<S, AsExtractor> {
         fn describe(cx: &mut DocContext<'_>) {
+            let item = cx.input_schema::<S>();
             cx.operation().request_body = Some(RequestBody {
                 required: true,
-                content: json_lines(),
+                content: json_lines(item),
             });
         }
     }
 
-    impl<S> DocOutput for JsonLines<S, AsResponse> {
+    impl<S> DocOutput for JsonLines<S, AsResponse>
+    where
+        S: TryStream,
+        S::Ok: JsonSchema,
+    {
         fn describe(cx: &mut DocContext<'_>) {
+            let item = cx.output_schema::<S::Ok>();
             let response = Response {
+                summary: None,
                 description: "OK".to_string(),
-                content: json_lines(),
+                headers: BTreeMap::new(),
+                content: json_lines(item),
             };
             cx.operation().add_response(200, response);
         }
     }
 
-    fn json_lines() -> BTreeMap<String, MediaType> {
-        let any = Json::object(Vec::<(String, Json)>::new());
-        let media = MediaType::new(text_schema()).with_item_schema(any);
+    fn json_lines(item: Json) -> BTreeMap<String, MediaType> {
+        let media = MediaType::new(text_schema()).with_item_schema(item);
         BTreeMap::from([(JSON_LINES.to_string(), media)])
     }
 
@@ -158,7 +212,9 @@ mod documented {
 
     impl<T: DocOutput> DocOutput for Attachment<T> {
         fn describe(cx: &mut DocContext<'_>) {
-            T::describe(cx);
+            describe_with_headers::<T>(cx, None, |headers| {
+                header(headers, "Content-Disposition", true);
+            });
         }
     }
 
@@ -199,10 +255,36 @@ mod documented {
         Json::object([("oneOf", Json::Array(options))])
     }
 
+    fn merge_headers(into: &mut Response, from: &Response) {
+        for (name, header) in &mut into.headers {
+            if !from
+                .headers
+                .iter()
+                .any(|(other, value)| other.eq_ignore_ascii_case(name) && value.required)
+            {
+                header.required = false;
+            }
+        }
+        for (name, header) in &from.headers {
+            if !into
+                .headers
+                .keys()
+                .any(|key| key.eq_ignore_ascii_case(name))
+            {
+                let mut added = header.clone();
+                added.required = false;
+                into.headers.insert(name.clone(), added);
+            }
+        }
+    }
+
     fn describe_union<T: DocOutput>(cx: &mut DocContext<'_>) {
         for (status, response) in side_responses::<T>(cx) {
             match cx.operation().responses.get_mut(&status) {
-                Some(existing) => merge_media(existing, response),
+                Some(existing) => {
+                    merge_headers(existing, &response);
+                    merge_media(existing, response);
+                }
                 None => cx.operation().add_response(status, response),
             }
         }
@@ -268,6 +350,8 @@ mod empty {
     use axum_extra::json_lines::{AsExtractor, AsResponse};
     use axum_extra::response::{Attachment, ErasedJson};
     use axum_extra::TypedHeader;
+    use futures_util::stream::TryStream;
+    use schemars::JsonSchema;
 
     impl<H> DocInput for TypedHeader<H> {}
     impl DocInput for CookieJar {}
@@ -283,8 +367,13 @@ mod empty {
     impl<K> DocInput for SignedCookieJar<K> {}
     impl<K> DocInput for PrivateCookieJar<K> {}
     impl<E, R> DocInput for WithRejection<E, R> {}
-    impl<S> DocInput for JsonLines<S, AsExtractor> {}
-    impl<S> DocOutput for JsonLines<S, AsResponse> {}
+    impl<S: JsonSchema> DocInput for JsonLines<S, AsExtractor> {}
+    impl<S> DocOutput for JsonLines<S, AsResponse>
+    where
+        S: TryStream,
+        S::Ok: JsonSchema,
+    {
+    }
     impl DocOutput for ErasedJson {}
     impl<T> DocOutput for Attachment<T> {}
 

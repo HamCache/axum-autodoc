@@ -1,5 +1,5 @@
 use super::context::{DocContext, SecurityPart};
-use crate::domain::{Json, Parameter, ParameterLocation};
+use crate::domain::{Json, Method as DocMethod, Parameter, ParameterLocation};
 use axum::body::{Body, Bytes};
 use axum::extract::{
     ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
@@ -33,12 +33,12 @@ impl<T: JsonSchema> DocInput for JsonBody<T> {
 
 impl<T: JsonSchema> DocInput for Form<T> {
     fn describe(cx: &mut DocContext<'_>) {
-        if cx.method().accepts_body() {
-            cx.body::<T>("application/x-www-form-urlencoded");
-            plain_rejections(cx, &[400, 413, 415, 422]);
-        } else {
+        if matches!(cx.method(), DocMethod::Get | DocMethod::Head) {
             cx.query_params_from::<T>();
             plain_rejections(cx, &[400]);
+        } else {
+            cx.body::<T>("application/x-www-form-urlencoded");
+            plain_rejections(cx, &[400, 413, 415, 422]);
         }
     }
 }
@@ -79,6 +79,12 @@ impl DocInput for Bytes {
     }
 }
 
+impl DocInput for bytes::BytesMut {
+    fn describe(cx: &mut DocContext<'_>) {
+        <Bytes as DocInput>::describe(cx);
+    }
+}
+
 impl DocInput for Body {
     fn describe(cx: &mut DocContext<'_>) {
         cx.raw_body("application/octet-stream", binary_schema());
@@ -87,7 +93,7 @@ impl DocInput for Body {
 
 impl DocInput for RawForm {
     fn describe(cx: &mut DocContext<'_>) {
-        if cx.method() != crate::domain::Method::Get {
+        if cx.method() != DocMethod::Get {
             cx.raw_body(
                 "application/x-www-form-urlencoded",
                 Json::object([("type", Json::string("object"))]),

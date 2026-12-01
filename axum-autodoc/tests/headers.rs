@@ -84,6 +84,56 @@ struct MixedFlat {
 }
 
 #[derive(Deserialize, Validate, JsonSchema)]
+struct OptionalInner {
+    #[serde(rename = "X-Trace")]
+    #[garde(skip)]
+    trace: Option<String>,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct OptionalFlat {
+    #[serde(flatten)]
+    #[garde(dive)]
+    inner: OptionalInner,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct DefaultedInner {
+    #[serde(rename = "X-Trace", default)]
+    #[garde(skip)]
+    trace: String,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct DefaultedFlat {
+    #[serde(flatten)]
+    #[garde(dive)]
+    inner: DefaultedInner,
+}
+
+fn number_from_text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    text.parse().map_err(serde::de::Error::custom)
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct CountedInner {
+    #[serde(rename = "X-Retries", deserialize_with = "number_from_text")]
+    #[garde(skip)]
+    retries: u32,
+    #[serde(rename = "X-Trace")]
+    #[garde(skip)]
+    trace: Option<String>,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct CountedFlat {
+    #[serde(flatten)]
+    #[garde(dive)]
+    inner: CountedInner,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Strict {
     #[serde(rename = "x-request-id")]
@@ -97,6 +147,22 @@ async fn flat(Headers(h): Headers<Flat>) -> String {
 
 async fn mixed_flat(Headers(h): Headers<MixedFlat>) -> String {
     h.inner.request_id
+}
+
+async fn optional_flat(Headers(h): Headers<OptionalFlat>) -> String {
+    h.inner.trace.unwrap_or_else(|| "none".to_string())
+}
+
+async fn defaulted_flat(Headers(h): Headers<DefaultedFlat>) -> String {
+    format!("[{}]", h.inner.trace)
+}
+
+async fn counted_flat(Headers(h): Headers<CountedFlat>) -> String {
+    format!(
+        "{}:{}",
+        h.inner.retries,
+        h.inner.trace.unwrap_or_else(|| "none".to_string())
+    )
 }
 
 async fn strict(Headers(h): Headers<Strict>) -> String {
@@ -138,6 +204,9 @@ fn app() -> axum::Router {
         .get("/session", session)
         .get("/flat", flat)
         .get("/mixed-flat", mixed_flat)
+        .get("/optional-flat", optional_flat)
+        .get("/defaulted-flat", defaulted_flat)
+        .get("/counted-flat", counted_flat)
         .get("/strict", strict)
         .get("/keyed", keyed)
         .finish(())
@@ -293,10 +362,38 @@ async fn flattened_headers_match_by_their_lowercase_names() {
 }
 
 #[tokio::test]
-async fn flattened_mixed_case_names_are_not_matched() {
+async fn flattened_mixed_case_names_are_matched() {
     let reply = call("/mixed-flat", &[("x-request-id", "abc")]).await;
-    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
-    assert_eq!(reply.json()["error"], "malformed");
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, "abc");
+}
+
+#[tokio::test]
+async fn flattened_optional_mixed_case_field_is_matched() {
+    let reply = call("/optional-flat", &[("x-trace", "abc")]).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, "abc");
+}
+
+#[tokio::test]
+async fn flattened_optional_field_stays_none_without_its_header() {
+    let reply = call("/optional-flat", &[]).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, "none");
+}
+
+#[tokio::test]
+async fn flattened_defaulted_mixed_case_field_is_matched() {
+    let reply = call("/defaulted-flat", &[("x-trace", "abc")]).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, "[abc]");
+}
+
+#[tokio::test]
+async fn flattened_discovery_continues_past_a_required_non_string_field() {
+    let reply = call("/counted-flat", &[("x-retries", "3"), ("x-trace", "abc")]).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(reply.body, "3:abc");
 }
 
 #[tokio::test]
@@ -384,4 +481,22 @@ async fn a_custom_extractor_can_declare_an_api_key_scheme() {
         serde_json::json!([{"apiKeyAuth": []}])
     );
     assert_eq!(call("/keyed", &[]).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn repeated_flattened_requests_read_the_same_names_for_each_type() {
+    let first = call("/flat", &[("x-request-id", "abc")]).await;
+    let other_type = call("/counted-flat", &[("x-retries", "3"), ("x-trace", "t")]).await;
+    let second = call("/flat", &[("x-request-id", "abc")]).await;
+    let other_again = call("/counted-flat", &[("x-retries", "3"), ("x-trace", "t")]).await;
+    let ignored_by_flat = call("/flat", &[("x-retries", "3")]).await;
+
+    assert_eq!((first.status, first.body.as_str()), (StatusCode::OK, "abc"));
+    assert_eq!(
+        (second.status, second.body.as_str()),
+        (StatusCode::OK, "abc")
+    );
+    assert_eq!(other_type.body, "3:t");
+    assert_eq!(other_again.body, "3:t");
+    assert_eq!(ignored_by_flat.status, StatusCode::BAD_REQUEST);
 }

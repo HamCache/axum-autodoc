@@ -9,7 +9,7 @@ With the `test-client` feature, `ApiRouter::test_client(state)` returns a client
 
 ```toml
 [dev-dependencies]
-axum-autodoc = { version = "0.2", features = ["test-client"] }
+axum-autodoc = { version = "0.3", features = ["test-client"] }
 ```
 
 ## Call a route

@@ -23,6 +23,7 @@ impl<T> DocInput for Extension<T> {}
 impl<T> DocInput for ConnectInfo<T> {}
 impl DocInput for String {}
 impl DocInput for Bytes {}
+impl DocInput for bytes::BytesMut {}
 impl DocInput for HeaderMap {}
 impl DocInput for Method {}
 impl DocInput for Uri {}
@@ -61,6 +62,8 @@ impl<const N: usize> DocOutput for &'static [u8; N] {}
 impl<const N: usize> DocOutput for [u8; N] {}
 impl DocOutput for Body {}
 impl DocOutput for Bytes {}
+impl DocOutput for bytes::BytesMut {}
+impl<T> DocOutput for Form<T> {}
 impl DocOutput for HeaderMap {}
 impl<K, V, const N: usize> DocOutput for [(K, V); N] {}
 impl<I> DocOutput for AppendHeaders<I> {}

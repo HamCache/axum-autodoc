@@ -1,0 +1,7 @@
+# OpenAPI 3.2.0 adds style: cookie for cookie parameters
+# (https://spec.openapis.org/oas/v3.2.0#style-values); Redocly CLI 2.85
+# still rejects it, so only these two parameters are excepted from struct.
+openapi.json:
+  struct:
+    - '#/paths/~1session/get/parameters/2/style'
+    - '#/paths/~1session/get/parameters/3/style'

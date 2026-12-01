@@ -8,7 +8,7 @@ description: "EventStream<T> sends a stream of typed values as server-sent event
 With the `sse` feature, `EventStream<T>` sends a stream of `T` as server-sent events and documents what each event holds.
 
 ```toml
-axum-autodoc = { version = "0.2", features = ["sse"] }
+axum-autodoc = { version = "0.3", features = ["sse"] }
 ```
 
 ## Return a stream of values
@@ -68,5 +68,7 @@ Under `.openapi_version("3.1.0")` or a 3.0 version, `itemSchema` does not exist,
 :::
 
 axum's own `Sse<S>` is documented too, as `text/event-stream`; under 3.2 each event's `data` is a plain string, under 3.1 and 3.0 the schema is a string with no item schema.
+
+An `EventStream<T>` response also documents a `Cache-Control` header, which axum's `Sse` sends.
 
 The [TypeScript client](/guide/typescript-client#event-streams) turns the response into an `AsyncIterable<T>`.

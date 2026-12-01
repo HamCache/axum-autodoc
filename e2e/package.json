@@ -5,6 +5,7 @@
   "scripts": {
     "fetch": "bun fetch.ts",
     "lint:spec": "redocly lint openapi.json",
+    "lint:version": "bun run fetch && bun run lint:spec",
     "typecheck": "tsc --strict --noEmit -p .",
     "smoke": "bun smoke.ts",
     "test": "bun run fetch && bun run lint:spec && bun run typecheck && bun run smoke"

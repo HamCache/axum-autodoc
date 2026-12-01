@@ -8,12 +8,14 @@ mod headers;
 mod multipart;
 mod rejection;
 mod responses;
-mod routing;
+pub(crate) mod routing;
 #[cfg(feature = "sse")]
 mod sse;
 mod status;
 #[cfg(feature = "test-client")]
 mod test_client;
+#[cfg(all(feature = "extra", not(autodoc_disabled)))]
+mod typed_routing;
 #[cfg(feature = "garde")]
 mod validated;
 #[cfg(feature = "ws")]
@@ -23,6 +25,8 @@ mod ws;
 mod config;
 #[cfg(not(autodoc_disabled))]
 mod context;
+#[cfg(not(autodoc_disabled))]
+mod documented;
 #[cfg(not(autodoc_disabled))]
 mod handler;
 #[cfg(not(autodoc_disabled))]
@@ -55,25 +59,30 @@ pub use validated::{Body, BodyRejection, InputRejection, Params, Query};
 #[cfg(feature = "ws")]
 pub use ws::{Socket, SocketConnection, SocketError, SocketUpgrade};
 
-#[cfg(not(autodoc_disabled))]
 pub use crate::adapters::outbound::{ScalarRenderer, SwaggerRenderer};
 #[cfg(not(autodoc_disabled))]
 pub use config::{Detail, OpenApi, Provider};
 #[cfg(not(autodoc_disabled))]
 pub use context::DocContext;
+#[cfg(all(feature = "macros", not(autodoc_disabled)))]
+pub use documented::describe_response;
+#[cfg(not(autodoc_disabled))]
+pub use documented::Documented;
 #[cfg(not(autodoc_disabled))]
 pub use handler::DocHandler;
 #[cfg(not(autodoc_disabled))]
 pub use input::DocInput;
 #[cfg(all(feature = "macros", not(autodoc_disabled)))]
-pub use meta::{scope_key, RouteMeta};
+pub use meta::{example_value, scope_key, RouteMeta};
 #[cfg(not(autodoc_disabled))]
 pub use output::{DocError, DocOutput};
 #[cfg(not(autodoc_disabled))]
 pub use router::{ApiRouter, FinishError};
 
+#[cfg(all(feature = "macros", autodoc_disabled))]
+pub use disabled::describe_response;
 #[cfg(autodoc_disabled)]
 pub use disabled::{
-    ApiRouter, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, FinishError, OpenApi,
-    Provider, ScalarRenderer, SwaggerRenderer,
+    ApiRouter, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
+    FinishError, OpenApi, Provider,
 };

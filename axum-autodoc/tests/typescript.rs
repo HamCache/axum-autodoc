@@ -111,3 +111,25 @@ fn default_response_and_websocket_operations_render() {
     assert!(ts.contains("openSocket<string, number>(baseUrl, `/live`, options)"));
     assert!(ts.contains("export const createClient"));
 }
+
+#[test]
+fn client_skips_connect_and_trace_operations() {
+    let router: ApiRouter<()> = ApiRouter::new()
+        .route_method(Method::Get, "/pets/{id}", find_pet)
+        .route_method(Method::Connect, "/tunnel", find_pet)
+        .route_method(Method::Trace, "/t", find_pet);
+    let document = router.document();
+    let methods: Vec<Method> = document
+        .operations()
+        .filter(|(path, _, _)| matches!(*path, "/tunnel" | "/t"))
+        .map(|(_, method, _)| method)
+        .collect();
+    assert_eq!(methods.len(), 2);
+
+    let ts = typescript_client(&document);
+    assert!(!ts.contains("connect"), "{ts}");
+    assert!(!ts.contains("trace"), "{ts}");
+    assert!(!ts.contains("tunnel"), "{ts}");
+    assert!(!ts.contains("/t`"), "{ts}");
+    assert!(ts.contains("pets"), "{ts}");
+}

@@ -111,7 +111,7 @@ mod tests {
         assert!(
             ts.contains("/**\n         * Fetch the getter\n         * @deprecated\n         */")
         );
-        assert!(ts.contains("(options: { headers: RequestHeaders & { \"x-tenant\": string } }) =>"));
+        assert!(ts.contains("(options: { headers: RequestHeaders & { \"x-tenant\": string }; fetch?: RequestInit }) =>"));
     }
 
     #[test]
@@ -127,8 +127,10 @@ mod tests {
         assert!(ts.contains(
             "send<Ok<200, User> | Err<404, null>>(\"GET\", `/users/${segment(p0[\"id\"])}`"
         ));
-        assert!(ts.contains("post: (body: User, options?: { headers?: RequestHeaders }) =>"));
-        assert!(ts.contains("options?: { query?: { page?: number }; headers?: RequestHeaders }"));
+        assert!(ts.contains(
+            "post: (body: User, options?: { headers?: RequestHeaders; fetch?: RequestInit }) =>"
+        ));
+        assert!(ts.contains("options?: { query?: { page?: number }; headers?: RequestHeaders; fetch?: RequestInit }"));
         assert!(ts.contains("export type Client = ReturnType<typeof createClient>;"));
     }
 }

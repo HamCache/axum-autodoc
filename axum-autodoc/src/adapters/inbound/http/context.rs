@@ -131,12 +131,13 @@ impl<'a> DocContext<'a> {
     pub fn path_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
         let names = self.path.params().to_vec();
-        if let Some(properties) = inline.get("properties").and_then(Json::as_object) {
+        let fields = self.input_fields(&inline);
+        if !fields.is_empty() || inline.get("properties").is_some() {
             for name in &names {
-                let schema = properties
+                let schema = fields
                     .get(name)
-                    .or_else(|| inline.get("additionalProperties"))
-                    .cloned()
+                    .map(|field| field.schema.clone())
+                    .or_else(|| inline.get("additionalProperties").cloned())
                     .unwrap_or_else(string_schema);
                 self.operation.add_parameter(Parameter::path(name, schema));
             }
@@ -165,14 +166,18 @@ impl<'a> DocContext<'a> {
 
     pub fn query_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
-        let required = inline.required_names();
-        if let Some(properties) = inline.get("properties").and_then(Json::as_object) {
-            for (name, schema) in properties {
-                let is_required = required.contains(&name.as_str());
-                self.operation
-                    .add_parameter(Parameter::query(name, schema.clone(), is_required));
-            }
+        for (name, field) in self.input_fields(&inline) {
+            self.operation
+                .add_parameter(Parameter::query(&name, field.schema, field.required));
         }
+    }
+
+    fn input_fields(&self, schema: &Json) -> BTreeMap<String, Field> {
+        collect_fields(
+            &|reference| self.schemas.input_definition(reference),
+            schema,
+            0,
+        )
     }
 
     pub fn security_scheme(&mut self, name: &str, scheme: SecurityScheme) {
@@ -187,7 +192,131 @@ impl<'a> DocContext<'a> {
     }
 }
 
-fn describe_status(status: u16, description: &str) -> String {
+pub(crate) fn describe_alone<R>(
+    schemas: &mut Schemas,
+    describe: impl FnOnce(&mut DocContext<'_>) -> R,
+) -> (R, Operation) {
+    let path = RoutePath::parse("/");
+    let mut cx = DocContext::new(Method::Get, &path, schemas);
+    let described = describe(&mut cx);
+    (described, cx.operation)
+}
+
+const MAX_FIELD_DEPTH: usize = 16;
+
+struct Field {
+    schema: Json,
+    required: bool,
+}
+
+fn collect_fields(
+    resolve: &dyn Fn(&str) -> Option<Json>,
+    schema: &Json,
+    depth: usize,
+) -> BTreeMap<String, Field> {
+    let mut fields = BTreeMap::new();
+    if depth >= MAX_FIELD_DEPTH {
+        return fields;
+    }
+    if let Some(target) = schema.get("$ref").and_then(Json::as_str).and_then(resolve) {
+        fields = collect_fields(resolve, &target, depth + 1);
+    }
+    if let Some(properties) = schema.get("properties").and_then(Json::as_object) {
+        let required = schema.required_names();
+        for (name, property) in properties {
+            merge_required(
+                &mut fields,
+                name,
+                property,
+                required.contains(&name.as_str()),
+            );
+        }
+    }
+    for name in schema.required_names() {
+        if let Some(field) = fields.get_mut(name) {
+            field.required = true;
+        }
+    }
+    if let Some(members) = schema.get("allOf").and_then(Json::as_array) {
+        for member in members {
+            for (name, field) in collect_fields(resolve, member, depth + 1) {
+                merge_required(&mut fields, &name, &field.schema, field.required);
+            }
+        }
+    }
+    for key in ["oneOf", "anyOf"] {
+        if let Some(members) = schema.get(key).and_then(Json::as_array) {
+            merge_alternatives(&mut fields, members, resolve, depth);
+        }
+    }
+    fields
+}
+
+fn merge_required(fields: &mut BTreeMap<String, Field>, name: &str, schema: &Json, required: bool) {
+    match fields.get_mut(name) {
+        Some(field) => field.required |= required,
+        None => {
+            fields.insert(
+                name.to_string(),
+                Field {
+                    schema: schema.clone(),
+                    required,
+                },
+            );
+        }
+    }
+}
+
+fn merge_alternatives(
+    fields: &mut BTreeMap<String, Field>,
+    members: &[Json],
+    resolve: &dyn Fn(&str) -> Option<Json>,
+    depth: usize,
+) {
+    let alternatives: Vec<BTreeMap<String, Field>> = members
+        .iter()
+        .map(|member| collect_fields(resolve, member, depth + 1))
+        .collect();
+    let mut names: Vec<&String> = alternatives.iter().flat_map(BTreeMap::keys).collect();
+    names.sort();
+    names.dedup();
+    for name in names {
+        let present: Vec<&Field> = alternatives.iter().filter_map(|a| a.get(name)).collect();
+        let required = present.len() == alternatives.len() && present.iter().all(|f| f.required);
+        let schema = join_schemas(present.iter().map(|field| &field.schema));
+        merge_required(fields, name, &schema, required);
+    }
+}
+
+fn join_schemas<'a>(schemas: impl Iterator<Item = &'a Json>) -> Json {
+    let mut distinct: Vec<&Json> = Vec::new();
+    for schema in schemas {
+        if !distinct.contains(&schema) {
+            distinct.push(schema);
+        }
+    }
+    if let [only] = distinct.as_slice() {
+        return (*only).clone();
+    }
+    let constants: Option<Vec<Json>> = distinct
+        .iter()
+        .map(|schema| schema.get("const").cloned())
+        .collect();
+    if let Some(values) = constants {
+        let strings = values.iter().all(|value| value.as_str().is_some());
+        let mut joined = vec![("enum", Json::Array(values))];
+        if strings {
+            joined.push(("type", Json::string("string")));
+        }
+        return Json::object(joined);
+    }
+    Json::object([(
+        "anyOf",
+        Json::Array(distinct.into_iter().cloned().collect()),
+    )])
+}
+
+pub(crate) fn describe_status(status: u16, description: &str) -> String {
     if !description.is_empty() {
         return description.to_string();
     }

@@ -12,6 +12,7 @@ use thiserror::Error;
 pub struct InvalidJwtSecret(#[source] jsonwebtoken::errors::Error);
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum SignTokenError {
     #[error("cannot sign token: this key set is verify-only and has no private key")]
     VerifyOnly,

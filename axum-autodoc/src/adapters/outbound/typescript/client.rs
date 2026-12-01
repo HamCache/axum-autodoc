@@ -1,6 +1,8 @@
-use super::types::{doc_comment, property_key, render, string_literal};
-use crate::domain::{Document, Json, MediaType, Method, Operation, ParameterLocation, Response};
-use std::collections::BTreeMap;
+use super::types::{doc_comment, is_date_format, property_key, render, string_literal, type_name};
+use crate::domain::{
+    component_name, Document, Json, MediaType, Method, Operation, ParameterLocation, Response,
+};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 const WEBSOCKET_EXTENSION: &str = "x-autodoc-websocket";
@@ -35,31 +37,474 @@ impl<'a> Node<'a> {
     }
 }
 
+struct Dates<'a> {
+    schemas: &'a BTreeMap<String, Json>,
+    dated: BTreeSet<String>,
+}
+
+impl<'a> Dates<'a> {
+    fn new(schemas: &'a BTreeMap<String, Json>) -> Self {
+        let mut dates = Self {
+            schemas,
+            dated: BTreeSet::new(),
+        };
+        loop {
+            let found: Vec<String> = schemas
+                .iter()
+                .filter(|(name, schema)| {
+                    !dates.dated.contains(*name) && dates.reviver(schema).is_some()
+                })
+                .map(|(name, _)| name.clone())
+                .collect();
+            if found.is_empty() {
+                return dates;
+            }
+            dates.dated.extend(found);
+        }
+    }
+
+    fn reviver(&self, schema: &Json) -> Option<String> {
+        if !matches!(schema, Json::Object(_)) {
+            return None;
+        }
+        let target = schema
+            .get("$ref")
+            .and_then(Json::as_str)
+            .and_then(component_name)
+            .filter(|name| self.dated.contains(name))
+            .map(|name| format!("revive_{}", type_name(&name)));
+        combine(target.into_iter().chain(self.inline_reviver(schema)))
+    }
+
+    fn inline_reviver(&self, schema: &Json) -> Option<String> {
+        if schema.get("const").is_some() || schema.get("enum").is_some() {
+            return None;
+        }
+        let own = schema
+            .get("properties")
+            .and_then(|_| self.object_reviver(schema));
+        let mut parts: Vec<String> = own.into_iter().collect();
+        for key in ["oneOf", "anyOf"] {
+            if let Some(variants) = schema.get(key).and_then(Json::as_array) {
+                parts.extend(self.variants_reviver(variants));
+            }
+        }
+        if let Some(allof) = schema.get("allOf").and_then(Json::as_array) {
+            parts.extend(allof.iter().filter_map(|p| self.reviver(p)));
+        }
+        if schema.get("oneOf").is_some()
+            || schema.get("anyOf").is_some()
+            || schema.get("allOf").is_some()
+        {
+            return combine(parts.into_iter());
+        }
+        let own = parts.pop();
+        let types = schema.type_names();
+        if types.is_empty() {
+            return own;
+        }
+        combine(types.into_iter().filter_map(|kind| match kind {
+            "string" if is_date_format(schema) => Some("reviveDate".to_string()),
+            "array" => self.array_reviver(schema),
+            "object" => self.object_reviver(schema),
+            _ => None,
+        }))
+    }
+
+    fn layers<'s>(&'s self, schema: &'s Json) -> Vec<&'s Json> {
+        let mut layers = vec![schema];
+        for _ in 0..8 {
+            let Some(target) = layers
+                .last()
+                .and_then(|layer| layer.get("$ref"))
+                .and_then(Json::as_str)
+                .and_then(component_name)
+                .and_then(|name| self.schemas.get(&name))
+            else {
+                break;
+            };
+            layers.push(target);
+        }
+        layers
+    }
+
+    fn is_object_variant(&self, schema: &Json) -> bool {
+        self.layers(schema).into_iter().any(|layer| {
+            layer.get("properties").is_some()
+                || layer.get("additionalProperties").is_some()
+                || layer.type_names().contains(&"object")
+        })
+    }
+
+    fn scalar_types(&self, schema: &Json) -> BTreeSet<&'static str> {
+        let mut types = BTreeSet::new();
+        for layer in self.layers(schema) {
+            types.extend(layer.type_names().into_iter().map(json_type));
+            types.extend(literal_values(layer).map(value_type));
+        }
+        types
+    }
+
+    fn string_literals(&self, schema: &Json) -> Option<Vec<String>> {
+        let layers = self.layers(schema);
+        let literal = layers
+            .iter()
+            .any(|layer| layer.get("const").is_some() || layer.get("enum").is_some());
+        literal.then(|| {
+            layers
+                .iter()
+                .copied()
+                .flat_map(literal_values)
+                .filter_map(|value| match value {
+                    Json::String(text) => Some(string_literal(text)),
+                    _ => None,
+                })
+                .collect()
+        })
+    }
+
+    fn variants_reviver(&self, variants: &[Json]) -> Option<String> {
+        let revivers: Vec<Option<String>> = variants.iter().map(|v| self.reviver(v)).collect();
+        if revivers.iter().all(Option::is_none) {
+            return None;
+        }
+        let mut entries = Vec::new();
+        let mut fields: Vec<BTreeMap<String, String>> = Vec::new();
+        let mut scalars: Vec<Scalar> = Vec::new();
+        for (variant, revive) in variants.iter().zip(revivers) {
+            if !self.is_object_variant(variant) {
+                scalars.push(Scalar {
+                    types: self.scalar_types(variant),
+                    revive,
+                    literals: self.string_literals(variant),
+                });
+                continue;
+            }
+            let layers = self.layers(variant);
+            let consts: Vec<String> = layers
+                .iter()
+                .filter_map(|layer| layer.get("properties").and_then(Json::as_object))
+                .flatten()
+                .filter_map(|(name, prop)| {
+                    constant(prop).map(|value| format!("{}: {value}", property_key(name)))
+                })
+                .collect();
+            let keys: Vec<String> = layers
+                .iter()
+                .filter_map(|layer| layer.get("required").and_then(Json::as_array))
+                .flatten()
+                .filter_map(Json::as_str)
+                .map(string_literal)
+                .collect();
+            entries.push(format!(
+                "{{ consts: {{ {} }}, keys: [{}], revive: {} }}",
+                consts.join(", "),
+                keys.join(", "),
+                revive.as_deref().unwrap_or("undefined")
+            ));
+            fields.push(
+                layers
+                    .iter()
+                    .flat_map(|layer| self.field_revivers(layer))
+                    .collect(),
+            );
+        }
+        let shared = shared_fields(&fields);
+        let others = combine(
+            scalars
+                .iter()
+                .filter(|scalar| !shadowed(&scalar.types, &scalars))
+                .filter_map(|scalar| scalar.revive.clone()),
+        );
+        let others = others.map(|revive| {
+            let literals: Vec<String> = scalars
+                .iter()
+                .filter_map(|scalar| scalar.literals.as_ref())
+                .flatten()
+                .cloned()
+                .collect();
+            if literals.is_empty() {
+                revive
+            } else {
+                format!(
+                    "(value: unknown) => [{}].some((literal) => literal === value) ? value : ({revive})(value)",
+                    literals.join(", ")
+                )
+            }
+        });
+        if entries.is_empty() {
+            return others;
+        }
+        Some(format!(
+            "reviveVariants([{}], {}, {})",
+            entries.join(", "),
+            shared.unwrap_or_else(|| "undefined".to_string()),
+            others.unwrap_or_else(|| "undefined".to_string())
+        ))
+    }
+
+    fn field_revivers(&self, schema: &Json) -> BTreeMap<String, String> {
+        schema
+            .get("properties")
+            .and_then(Json::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, prop)| self.reviver(prop).map(|revive| (name.clone(), revive)))
+            .collect()
+    }
+
+    fn object_reviver(&self, schema: &Json) -> Option<String> {
+        let properties = schema.get("properties").and_then(Json::as_object);
+        let additional = schema
+            .get("additionalProperties")
+            .filter(|a| !matches!(a, Json::Bool(false)));
+        match (properties, additional) {
+            (Some(props), _) if !props.is_empty() => {
+                let fields: Vec<String> = props
+                    .iter()
+                    .filter_map(|(name, prop)| {
+                        self.reviver(prop)
+                            .map(|revive| format!("{}: {revive}", property_key(name)))
+                    })
+                    .collect();
+                if fields.is_empty() {
+                    None
+                } else {
+                    Some(format!("reviveObject({{ {} }})", fields.join(", ")))
+                }
+            }
+            (_, Some(value)) => self
+                .reviver(value)
+                .map(|revive| format!("reviveRecord({revive})")),
+            _ => None,
+        }
+    }
+
+    fn array_reviver(&self, schema: &Json) -> Option<String> {
+        if let Some(prefix) = schema.get("prefixItems").and_then(Json::as_array) {
+            let items: Vec<Option<String>> = prefix.iter().map(|p| self.reviver(p)).collect();
+            if items.iter().all(Option::is_none) {
+                return None;
+            }
+            let items: Vec<String> = items
+                .into_iter()
+                .map(|item| item.unwrap_or_else(|| "undefined".to_string()))
+                .collect();
+            return Some(format!("reviveTuple([{}])", items.join(", ")));
+        }
+        schema
+            .get("items")
+            .and_then(|item| self.reviver(item))
+            .map(|revive| format!("reviveArray({revive})"))
+    }
+
+    fn request_type(&self, schema: &Json, indent: usize) -> String {
+        let rendered = render(schema, indent);
+        if self.reviver(schema).is_some() {
+            format!("Input<{rendered}>")
+        } else {
+            rendered
+        }
+    }
+
+    fn component_revivers(&self, body: &str) -> String {
+        let mut pending: Vec<(String, String)> = self
+            .dated
+            .iter()
+            .filter_map(|name| {
+                let revive = self.schemas.get(name).and_then(|s| self.reviver(s))?;
+                Some((type_name(name), revive))
+            })
+            .collect();
+        let mut reached = String::from(body);
+        let mut emitted: Vec<(String, String)> = Vec::new();
+        while let Some(index) = pending
+            .iter()
+            .position(|(name, _)| mentions(&reached, &format!("revive_{name}")))
+        {
+            let (name, revive) = pending.remove(index);
+            reached.push_str(&revive);
+            emitted.push((name, revive));
+        }
+        let mut out = String::new();
+        for (name, revive) in self
+            .dated
+            .iter()
+            .map(|name| type_name(name))
+            .filter_map(|name| emitted.iter().find(|(n, _)| *n == name))
+        {
+            let _ = writeln!(
+                out,
+                "const revive_{name}: Reviver = (value) => {revive}(value);"
+            );
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out
+    }
+
+    fn revivers(&self, operation: &Operation) -> Option<String> {
+        let entries: Vec<String> = operation
+            .responses
+            .iter()
+            .filter_map(|(status, response)| {
+                let schema = match event_stream(response) {
+                    Some(media) if (200..300).contains(status) => media.item_schema.as_ref(),
+                    _ => response.schema(),
+                }?;
+                let key = if *status == Operation::DEFAULT_STATUS {
+                    "default".to_string()
+                } else {
+                    status.to_string()
+                };
+                self.reviver(schema)
+                    .map(|revive| format!("{key}: {revive}"))
+            })
+            .collect();
+        if entries.is_empty() {
+            None
+        } else {
+            Some(format!("{{ {} }}", entries.join(", ")))
+        }
+    }
+}
+
+fn mentions(text: &str, ident: &str) -> bool {
+    text.match_indices(ident).any(|(at, _)| {
+        text[at + ident.len()..]
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+    })
+}
+
+fn constant(schema: &Json) -> Option<String> {
+    let value = schema.get("const").or_else(|| {
+        schema
+            .get("enum")
+            .and_then(Json::as_array)
+            .filter(|values| values.len() == 1)
+            .and_then(|values| values.first())
+    })?;
+    match value {
+        Json::String(text) => Some(string_literal(text)),
+        Json::Bool(flag) => Some(flag.to_string()),
+        Json::Int(number) => Some(number.to_string()),
+        Json::UInt(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+fn literal_values(layer: &Json) -> impl Iterator<Item = &Json> {
+    layer.get("const").into_iter().chain(
+        layer
+            .get("enum")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten(),
+    )
+}
+
+fn json_type(name: &str) -> &'static str {
+    match name {
+        "integer" | "number" => "number",
+        "string" => "string",
+        "boolean" => "boolean",
+        "array" => "array",
+        "null" => "null",
+        _ => "object",
+    }
+}
+
+fn value_type(value: &Json) -> &'static str {
+    match value {
+        Json::String(_) => "string",
+        Json::Bool(_) => "boolean",
+        Json::Null => "null",
+        Json::Array(_) => "array",
+        Json::Object(_) => "object",
+        _ => "number",
+    }
+}
+
+struct Scalar {
+    types: BTreeSet<&'static str>,
+    revive: Option<String>,
+    literals: Option<Vec<String>>,
+}
+
+fn shadowed(types: &BTreeSet<&str>, scalars: &[Scalar]) -> bool {
+    scalars.iter().any(|other| {
+        other.revive.is_none()
+            && other.literals.is_none()
+            && (types.is_empty() || other.types.is_empty() || !types.is_disjoint(&other.types))
+    })
+}
+
+fn shared_fields(variants: &[BTreeMap<String, String>]) -> Option<String> {
+    let (first, rest) = variants.split_first()?;
+    let shared: Vec<String> = first
+        .iter()
+        .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
+        .map(|(name, revive)| format!("{}: {revive}", property_key(name)))
+        .collect();
+    if shared.is_empty() {
+        None
+    } else {
+        Some(format!("reviveObject({{ {} }})", shared.join(", ")))
+    }
+}
+
+fn combine(parts: impl Iterator<Item = String>) -> Option<String> {
+    let mut unique: Vec<String> = Vec::new();
+    for part in parts {
+        if !unique.contains(&part) {
+            unique.push(part);
+        }
+    }
+    match unique.len() {
+        0 => None,
+        1 => unique.pop(),
+        _ => Some(format!("reviveAll([{}])", unique.join(", "))),
+    }
+}
+
+fn is_fetchable(method: Method) -> bool {
+    !matches!(method, Method::Connect | Method::Trace)
+}
+
 pub fn render_client(document: &Document) -> String {
     let mut root = Node::default();
     for (path, method, operation) in document.operations() {
+        if !is_fetchable(method) {
+            continue;
+        }
         root.insert(path, method, operation);
     }
-    let mut out = String::from(
-        "export const createClient = (baseUrl: string, config: ClientConfig = {}) => {\n  const send = createSender(baseUrl, config);\n  return ",
+    let dates = Dates::new(&document.components.schemas);
+    let mut body = String::from(
+        "export const createClient = <Parse extends boolean = true>(host: string, config: ClientConfig<Parse> = {}) => {\n  const baseUrl = resolveBaseUrl(host);\n  const send = createSender<Parse>(baseUrl, config);\n  return ",
     );
-    out.push_str(&render_node(&root, 1, 0));
-    out.push_str(";\n};\n\nexport type Client = ReturnType<typeof createClient>;\n");
+    body.push_str(&render_node(&root, 1, 0, &dates));
+    body.push_str(";\n};\n\nexport type Client = ReturnType<typeof createClient>;\n");
+    let mut out = dates.component_revivers(&body);
+    out.push_str(&body);
     out
 }
 
-fn render_node(node: &Node<'_>, indent: usize, depth: usize) -> String {
-    let members = render_members(node, indent, depth);
+fn render_node(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) -> String {
+    let members = render_members(node, indent, depth, dates);
     match &node.param {
         None => members,
         Some((segment, child)) => {
             let names = segment_params(segment);
             let fields: Vec<String> = names
                 .iter()
-                .map(|n| format!("{}: {}", property_key(n), param_type(child, n)))
+                .map(|n| format!("{}: {}", property_key(n), param_type(child, n, dates)))
                 .collect();
             let arg = format!("p{depth}");
-            let body = render_node(child, indent, depth + 1);
+            let body = render_node(child, indent, depth + 1, dates);
             let call = format!("({arg}: {{ {} }}) => ({body})", fields.join("; "));
             if node.statics.is_empty() && node.methods.is_empty() {
                 call
@@ -70,7 +515,7 @@ fn render_node(node: &Node<'_>, indent: usize, depth: usize) -> String {
     }
 }
 
-fn render_members(node: &Node<'_>, indent: usize, depth: usize) -> String {
+fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) -> String {
     let pad = "  ".repeat(indent + 1);
     let mut out = String::from("{\n");
     for (method, (path, operation)) in &node.methods {
@@ -78,11 +523,11 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize) -> String {
         let (key, rendered) = match websocket_types(operation, indent + 1) {
             Some((send, receive)) => (
                 "subscribe",
-                render_subscribe(path, operation, &send, &receive, indent + 1),
+                render_subscribe(path, operation, &send, &receive, indent + 1, dates),
             ),
             None => (
                 method.as_str(),
-                render_method(*method, path, operation, indent + 1),
+                render_method(*method, path, operation, indent + 1, dates),
             ),
         };
         let _ = writeln!(out, "{pad}{key}: {rendered},");
@@ -97,7 +542,7 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize) -> String {
             out,
             "{pad}{}: {},",
             property_key(&key),
-            render_node(child, indent + 1, depth)
+            render_node(child, indent + 1, depth, dates)
         );
     }
     out.push_str(&"  ".repeat(indent));
@@ -135,21 +580,27 @@ fn operation_doc(operation: &Operation, pad: &str) -> String {
     doc_comment(pad, text.as_deref(), operation.deprecated)
 }
 
-fn body_type(content_type: &str, schema: &Json, indent: usize) -> String {
+fn body_type(content_type: &str, schema: &Json, indent: usize, dates: &Dates<'_>) -> String {
     match content_type {
         "application/octet-stream" => "Blob | ArrayBuffer | string".to_string(),
-        _ => render(schema, indent),
+        _ => dates.request_type(schema, indent),
     }
 }
 
-fn render_method(method: Method, path: &str, operation: &Operation, indent: usize) -> String {
+fn render_method(
+    method: Method,
+    path: &str,
+    operation: &Operation,
+    indent: usize,
+    dates: &Dates<'_>,
+) -> String {
     let mut args = Vec::new();
     let mut content_type = "undefined".to_string();
     let body = operation.request_body.as_ref().map(|rb| {
         let media = rb.content.iter().next();
         let body = media.map_or_else(
             || "unknown".to_string(),
-            |(kind, media)| body_type(kind, &media.schema, indent),
+            |(kind, media)| body_type(kind, &media.schema, indent, dates),
         );
         if let Some((kind, _)) = media {
             content_type = string_literal(kind);
@@ -158,15 +609,18 @@ fn render_method(method: Method, path: &str, operation: &Operation, indent: usiz
         args.push(format!("body{optional}: {body}"));
         "body"
     });
-    let (options_type, options_required) = options_type(operation, indent, true);
+    let (options_type, options_required) = options_type(operation, indent, true, dates);
     let optional = if options_required { "" } else { "?" };
     args.push(format!("options{optional}: {options_type}"));
-    let events = match event_mode(operation) {
-        Some(mode) => format!(", {}", string_literal(mode)),
-        None => String::new(),
+    let revivers = dates.revivers(operation);
+    let events = match (event_mode(operation), &revivers) {
+        (Some(mode), _) => format!(", {}", string_literal(mode)),
+        (None, Some(_)) => ", undefined".to_string(),
+        (None, None) => String::new(),
     };
+    let revivers = revivers.map_or_else(String::new, |r| format!(", {r}"));
     format!(
-        "({}) =>\n{}send<{}>({}, {}, {}, {content_type}, options{events})",
+        "({}) =>\n{}send<{}>({}, {}, {}, {content_type}, options{events}{revivers})",
         args.join(", "),
         "  ".repeat(indent + 1),
         result_type(operation, indent + 1),
@@ -192,11 +646,24 @@ fn render_subscribe(
     send: &str,
     receive: &str,
     indent: usize,
+    dates: &Dates<'_>,
 ) -> String {
-    let (options_type, options_required) = options_type(operation, indent, false);
+    let (options_type, options_required) = options_type(operation, indent, false, dates);
     let optional = if options_required { "" } else { "?" };
+    let reviver = operation
+        .extensions
+        .get(WEBSOCKET_EXTENSION)
+        .and_then(|socket| socket.get("receive"))
+        .and_then(|schema| dates.reviver(schema));
+    let (receive, reviver) = match reviver {
+        Some(revive) => (
+            format!("[Parse] extends [false] ? Plain<{receive}> : {receive}"),
+            format!(", config.parseDate === false ? undefined : {revive}"),
+        ),
+        None => (receive.to_string(), String::new()),
+    };
     format!(
-        "(options{optional}: {options_type}) =>\n{}openSocket<{send}, {receive}>(baseUrl, {}, options)",
+        "(options{optional}: {options_type}) =>\n{}openSocket<{send}, {receive}>(baseUrl, {}, options{reviver})",
         "  ".repeat(indent + 1),
         path_expression(path),
     )
@@ -221,7 +688,12 @@ fn event_mode(operation: &Operation) -> Option<&'static str> {
         })
 }
 
-fn options_type(operation: &Operation, indent: usize, with_headers: bool) -> (String, bool) {
+fn options_type(
+    operation: &Operation,
+    indent: usize,
+    with_headers: bool,
+    dates: &Dates<'_>,
+) -> (String, bool) {
     let fields = |location: ParameterLocation, as_string: bool| -> (Vec<String>, bool) {
         let params: Vec<_> = operation
             .parameters
@@ -236,7 +708,7 @@ fn options_type(operation: &Operation, indent: usize, with_headers: bool) -> (St
                 let value = if as_string {
                     "string".to_string()
                 } else {
-                    render(&p.schema, indent)
+                    dates.request_type(&p.schema, indent)
                 };
                 format!("{}{optional}: {value}", property_key(&p.name))
             })
@@ -266,6 +738,9 @@ fn options_type(operation: &Operation, indent: usize, with_headers: bool) -> (St
             "headers{optional}: RequestHeaders & {{ {} }}",
             headers.join("; ")
         ));
+    }
+    if with_headers {
+        members.push("fetch?: RequestInit".to_string());
     }
     (
         format!("{{ {} }}", members.join("; ")),
@@ -355,7 +830,7 @@ fn segment_params(segment: &str) -> Vec<&str> {
         .collect()
 }
 
-fn param_type(node: &Node<'_>, name: &str) -> String {
+fn param_type(node: &Node<'_>, name: &str, dates: &Dates<'_>) -> String {
     let mut stack = vec![node];
     while let Some(current) = stack.pop() {
         for (_, operation) in current.methods.values() {
@@ -364,7 +839,7 @@ fn param_type(node: &Node<'_>, name: &str) -> String {
                 .iter()
                 .find(|p| p.location == ParameterLocation::Path && p.name == name);
             if let Some(parameter) = found {
-                return render(&parameter.schema, 0);
+                return dates.request_type(&parameter.schema, 0);
             }
         }
         stack.extend(current.statics.values());
@@ -527,7 +1002,70 @@ mod tests {
         assert!(ts.contains("Cookies"), "{ts}");
         assert!(!ts.contains("cookie:"), "{ts}");
         assert!(
-            ts.contains("options?: { headers?: RequestHeaders }"),
+            ts.contains("options?: { headers?: RequestHeaders; fetch?: RequestInit }"),
+            "{ts}"
+        );
+    }
+
+    #[test]
+    fn date_fields_get_revivers_and_request_inputs() {
+        let timestamp = Json::object([
+            ("type", Json::string("string")),
+            ("format", Json::string("date-time")),
+        ]);
+        let reference = |name: &str| {
+            Json::object([("$ref", Json::string(format!("#/components/schemas/{name}")))])
+        };
+        let object = |fields: Vec<(&str, Json)>| {
+            Json::object([
+                ("type", Json::string("object")),
+                ("properties", Json::object(fields)),
+            ])
+        };
+        let mut doc = Document::new(Info::default());
+        doc.components
+            .schemas
+            .insert("Plain".into(), object(vec![("n", string())]));
+        doc.components
+            .schemas
+            .insert("Stamp".into(), object(vec![("at", timestamp.clone())]));
+        doc.components.schemas.insert(
+            "Node".into(),
+            object(vec![
+                ("stamp", reference("Stamp")),
+                ("next", reference("Node")),
+                ("plain", reference("Plain")),
+            ]),
+        );
+        let mut op = Operation::default();
+        op.set_request_body("application/json", reference("Node"), true);
+        op.add_response(
+            200,
+            Response::with_content("ok", "application/json", reference("Node")),
+        );
+        op.add_response(
+            404,
+            Response::with_content("no", "application/json", reference("Plain")),
+        );
+        doc.paths
+            .entry("/nodes".into())
+            .or_default()
+            .insert(Method::Post, op);
+        let ts = TypeScriptRenderer.render(&doc);
+        assert!(
+            ts.contains(
+                "const revive_Stamp: Reviver = (value) => reviveObject({ at: reviveDate })(value);"
+            ),
+            "{ts}"
+        );
+        assert!(
+            ts.contains("reviveObject({ next: revive_Node, stamp: revive_Stamp })"),
+            "{ts}"
+        );
+        assert!(!ts.contains("revive_Plain"), "{ts}");
+        assert!(ts.contains("body: Input<Node>"), "{ts}");
+        assert!(
+            ts.contains("options, undefined, { 200: revive_Node })"),
             "{ts}"
         );
     }

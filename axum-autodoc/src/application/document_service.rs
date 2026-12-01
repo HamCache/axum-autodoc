@@ -1,8 +1,8 @@
 use crate::domain::{
     component_name, Document, DocumentConfig, Endpoint, EndpointMeta, Json, Operation, OperationId,
-    Parameter, ParameterLocation, Response, RoutePath, Tag,
+    Parameter, ParameterLocation, Response, ResponseMeta, RoutePath, Tag,
 };
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Debug, Clone, Default)]
 pub struct DocumentService {
@@ -14,7 +14,17 @@ impl DocumentService {
         Self { config }
     }
 
+    #[cfg(test)]
     pub fn assemble(&self, endpoints: Vec<Endpoint>, schemas: BTreeMap<String, Json>) -> Document {
+        self.assemble_with_models(endpoints, schemas, &BTreeSet::new())
+    }
+
+    pub fn assemble_with_models(
+        &self,
+        endpoints: Vec<Endpoint>,
+        schemas: BTreeMap<String, Json>,
+        models: &BTreeSet<String>,
+    ) -> Document {
         let mut document = self.empty_document();
         let kept: Vec<Endpoint> = endpoints
             .into_iter()
@@ -64,7 +74,7 @@ impl DocumentService {
                 operation.mark_public();
             }
         }
-        document.components.schemas = reachable_schemas(&document, schemas);
+        document.components.schemas = reachable_schemas(&document, schemas, models);
         self.add_tags(&mut document, used_tags);
         document
     }
@@ -81,6 +91,10 @@ impl DocumentService {
         document.servers.clone_from(&self.config.servers);
         document.components.security_schemes = self.config.security_schemes.clone();
         document
+            .components
+            .security_scheme_descriptions
+            .clone_from(&self.config.security_scheme_descriptions);
+        document
     }
 
     fn add_tags(&self, document: &mut Document, used: Vec<String>) {
@@ -89,7 +103,10 @@ impl DocumentService {
             if !document.tags.iter().any(|t| t.name == tag) {
                 document.tags.push(Tag {
                     name: tag,
+                    summary: None,
                     description: None,
+                    parent: None,
+                    kind: None,
                 });
             }
         }
@@ -97,27 +114,69 @@ impl DocumentService {
 }
 
 fn apply_meta(operation: &mut Operation, meta: EndpointMeta, id: &OperationId) {
-    if meta.summary.is_some() {
-        operation.summary = meta.summary;
+    let EndpointMeta {
+        summary,
+        description,
+        tags,
+        deprecated,
+        security,
+        responses,
+        request_examples,
+        ..
+    } = meta;
+    if summary.is_some() {
+        operation.summary = summary;
     }
     if operation.summary.is_none() {
         operation.summary = Some(id.summary());
     }
-    if meta.description.is_some() {
-        operation.description = meta.description;
+    if description.is_some() {
+        operation.description = description;
     }
-    operation.deprecated |= meta.deprecated;
-    for tag in &meta.tags {
+    operation.deprecated |= deprecated;
+    for tag in &tags {
         operation.add_tag(tag);
     }
-    for scheme in &meta.security {
-        operation.require_security(scheme);
+    operation.require_one_of(&[security]);
+    for declared in responses {
+        apply_response(operation, declared);
     }
-    for (status, description) in &meta.responses {
-        match operation.responses.get_mut(status) {
-            Some(response) => response.description.clone_from(description),
-            None => operation.add_response(*status, Response::empty(description)),
-        }
+    for media in operation
+        .request_body
+        .iter_mut()
+        .flat_map(|body| body.content.values_mut())
+    {
+        media.examples.extend(request_examples.clone());
+    }
+}
+
+fn apply_response(operation: &mut Operation, declared: ResponseMeta) {
+    let ResponseMeta {
+        status,
+        description,
+        summary,
+        content,
+        headers,
+        examples,
+    } = declared;
+    let response = operation
+        .responses
+        .entry(status)
+        .or_insert_with(|| Response::empty(""));
+    if let Some(description) = description {
+        response.description = description;
+    }
+    if summary.is_some() {
+        response.summary = summary;
+    }
+    if !content.is_empty() {
+        response.content = content;
+    }
+    for (name, header) in headers {
+        header.insert_into(&mut response.headers, &name);
+    }
+    for media in response.content.values_mut() {
+        media.examples.extend(examples.clone());
     }
 }
 
@@ -142,8 +201,9 @@ fn reconcile_path_params(operation: &mut Operation, path: &RoutePath) {
 fn reachable_schemas(
     document: &Document,
     mut schemas: BTreeMap<String, Json>,
+    models: &BTreeSet<String>,
 ) -> BTreeMap<String, Json> {
-    let mut pending: Vec<String> = Vec::new();
+    let mut pending: Vec<String> = models.iter().cloned().collect();
     for operation in document.paths.values().flat_map(|item| item.values()) {
         operation.for_each_schema(|schema| {
             pending.extend(schema.refs().into_iter().filter_map(component_name));
@@ -347,7 +407,16 @@ mod tests {
             ..DocumentConfig::default()
         });
         let mut e = endpoint(Method::Get, "/users", "app::list");
-        e.meta.responses = vec![(200, "All users".into()), (429, "Slow down".into())];
+        e.meta.responses = vec![
+            ResponseMeta {
+                description: Some("All users".into()),
+                ..ResponseMeta::new(200)
+            },
+            ResponseMeta {
+                description: Some("Slow down".into()),
+                ..ResponseMeta::new(429)
+            },
+        ];
         let doc = service.assemble(vec![e], BTreeMap::new());
         assert_eq!(doc.openapi, "3.1.0");
         assert_eq!(doc.extensions["x-logo"], Json::string("logo.svg"));
@@ -363,7 +432,9 @@ mod tests {
             e.operation.responses.insert(
                 200,
                 Response {
+                    summary: None,
                     description: "OK".into(),
+                    headers: BTreeMap::new(),
                     content: BTreeMap::from([(
                         "text/event-stream".to_string(),
                         crate::domain::MediaType::new(Json::Null).with_item_schema(Json::Null),

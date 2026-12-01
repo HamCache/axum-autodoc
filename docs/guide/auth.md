@@ -8,7 +8,7 @@ description: "Auth<C> verifies a bearer JWT in axum, decodes its claims into you
 With the `jwt` feature, `Auth<C>` verifies a bearer JWT, decodes its claims into `C` and documents everything that goes with it.
 
 ```toml
-axum-autodoc = { version = "0.2", features = ["jwt"] }
+axum-autodoc = { version = "0.3", features = ["jwt"] }
 ```
 
 ## Keys in state
@@ -112,6 +112,49 @@ A public route keeps `security: []`.
 ::: info Nothing leaks
 Missing and invalid tokens get `401` with `WWW-Authenticate: Bearer` and the same body whatever the reason, so the response never says why a token was refused.
 :::
+
+## Security schemes
+
+`Auth<C>` and an extractor's `DocInput` declare their own schemes. For a scheme no extractor adds, such as the one your API gateway enforces, declare it on `OpenApi` with `security_scheme(name, scheme)` and require it on a route or a group with `Detail::security(name)`:
+
+| `SecurityScheme`                       | Writes                                                          |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `Http { scheme, bearer_format }`       | `type: http`                                                    |
+| `ApiKey { name, location }`            | `type: apiKey` in a header, query parameter or cookie           |
+| `OAuth2 { flows, description, deprecated, oauth2_metadata_url }` | `type: oauth2` with its flows (`deprecated` and `oauth2MetadataUrl` under 3.2 only) |
+| `OpenIdConnect { url, description }`   | `type: openIdConnect`                                           |
+| `MutualTls { description }`            | `type: mutualTLS`; under `3.0.3`, which has no such type, the scheme and every requirement naming it are left out |
+
+`OAuthFlows` and `OAuthFlow` are in `axum_autodoc::openapi`, and they exist in the disabled build too. A flow with `device_authorization_url` is written under 3.2 only:
+
+```rust
+fn oauth() -> OpenApi {
+    use axum_autodoc::openapi::{OAuthFlow, OAuthFlows};
+
+    let flow = OAuthFlow {
+        authorization_url: Some("https://auth.example.com/authorize".to_string()),
+        token_url: Some("https://auth.example.com/token".to_string()),
+        scopes: [("users:write".to_string(), "Create and edit users".to_string())].into(),
+        ..OAuthFlow::default()
+    };
+    OpenApi::new().security_scheme(
+        "oauth",
+        SecurityScheme::OAuth2 {
+            flows: OAuthFlows {
+                authorization_code: Some(flow),
+                ..OAuthFlows::default()
+            },
+            description: None,
+            deprecated: false,
+            oauth2_metadata_url: None,
+        },
+    )
+}
+```
+
+`OpenApi::security_scheme_description(name, text)` sets the description of a scheme you registered, `Http` and `ApiKey` ones included (a description inside the variant wins). A route requires the scheme with its scopes through `Detail::new().security_scopes("oauth", ["users:write"])`.
+
+Nothing here validates an OAuth2 or OpenID Connect token: the schemes describe your API, and `Auth<C>` stays a bearer JWT extractor.
 
 ## API keys
 

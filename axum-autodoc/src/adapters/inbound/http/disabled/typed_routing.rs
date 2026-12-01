@@ -1,0 +1,80 @@
+use super::router::ApiRouter;
+use super::routing::{self, ApiMethodRouter};
+use axum::extract::OriginalUri;
+use axum::handler::Handler;
+use axum::http::uri::PathAndQuery;
+use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum_extra::routing::{SecondElementIs, TypedPath};
+use std::borrow::Cow;
+
+macro_rules! typed_fns {
+    ($($name:ident => $mount:ident),* $(,)?) => {
+        $(
+            #[must_use]
+            #[track_caller]
+            pub fn $name<H, T, P>(self, handler: H) -> Self
+            where
+                H: Handler<T, S>,
+                T: SecondElementIs<P> + 'static,
+                P: TypedPath,
+            {
+                self.route(P::PATH, routing::$mount(handler))
+            }
+        )*
+    };
+}
+
+impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+    typed_fns! {
+        typed_get => get,
+        typed_post => post,
+        typed_put => put,
+        typed_patch => patch,
+        typed_delete => delete,
+        typed_head => head,
+        typed_options => options,
+        typed_trace => trace,
+        typed_connect => connect,
+    }
+
+    /// # Panics
+    ///
+    /// Panics when `path` is `/`, as axum-extra's `route_with_tsr` does.
+    #[must_use]
+    #[track_caller]
+    pub fn route_with_tsr(self, path: &str, method_router: ApiMethodRouter<S>) -> Self {
+        assert!(
+            path != "/",
+            "Cannot add a trailing slash redirect route for `/`"
+        );
+        let twin = path
+            .strip_suffix('/')
+            .map_or_else(|| format!("{path}/"), str::to_string);
+        self.route(path, method_router)
+            .route(&twin, routing::any(redirect))
+    }
+}
+
+async fn redirect(OriginalUri(uri): OriginalUri) -> Response {
+    let toggled = map_path(uri, |path| {
+        path.strip_suffix('/')
+            .map_or_else(|| Cow::Owned(format!("{path}/")), Cow::Borrowed)
+    });
+    match toggled {
+        Some(uri) => Redirect::permanent(&uri.to_string()).into_response(),
+        None => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
+fn map_path(uri: Uri, map: impl FnOnce(&str) -> Cow<'_, str>) -> Option<Uri> {
+    let mut parts = uri.into_parts();
+    let current = parts.path_and_query.as_ref()?;
+    let path = map(current.path());
+    let rebuilt = match current.query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path.into_owned(),
+    };
+    parts.path_and_query = Some(rebuilt.parse::<PathAndQuery>().ok()?);
+    Uri::from_parts(parts).ok()
+}

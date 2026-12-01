@@ -8,19 +8,28 @@ mod application;
 mod domain;
 
 pub use adapters::inbound::http::{
-    ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, NoContent,
-    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,
-    SwaggerRenderer,
+    ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
+    NoContent, OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer,
+    Status, SwaggerRenderer,
 };
-pub use domain::{Method, SecurityScheme};
+pub use domain::{DocsPage, DocsRenderer, Method, SecurityScheme};
 
 pub mod openapi {
     #[cfg(not(autodoc_disabled))]
     pub use crate::domain::{
-        Components, Contact, Document, ExternalDocs, Info, Json, License, MediaType, Operation,
-        Parameter, PathItem, RequestBody, Response, SecurityRequirement, Server, Tag,
+        Components, Contact, Document, Example, ExternalDocs, Info, Json, License, MediaType,
+        Operation, Parameter, PathItem, RequestBody, Response, ResponseHeader, SecurityRequirement,
+        Server, Tag,
     };
-    pub use crate::domain::{Method, ParameterLocation, SecurityScheme};
+    pub use crate::domain::{Method, OAuthFlow, OAuthFlows, ParameterLocation, SecurityScheme};
+}
+
+pub mod routing {
+    pub use crate::adapters::inbound::http::routing::{
+        any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
+        head_service, on, on_service, options, options_service, patch, patch_service, post,
+        post_service, put, put_service, trace, trace_service, ApiMethodRouter, MethodFilter,
+    };
 }
 
 pub mod error {
@@ -63,7 +72,7 @@ pub use adapters::outbound::JwtKeys;
 pub use jsonwebtoken;
 
 #[cfg(feature = "macros")]
-pub use axum_autodoc_macros::api;
+pub use axum_autodoc_macros::{api, api_impl, DocError};
 
 #[cfg(all(feature = "ts", not(autodoc_disabled)))]
 pub fn typescript_client(document: &openapi::Document) -> String {
@@ -80,6 +89,33 @@ macro_rules! __route_meta {
             #[allow(deprecated)]
             fn __axum_autodoc_handler() -> &'static str {
                 ::core::any::type_name_of_val(&$handler)
+            }
+        } $($rest)*);
+    };
+    (method: $handler:expr, $($rest:tt)*) => {
+        $crate::__route_meta!(@emit {
+            #[allow(deprecated)]
+            fn __axum_autodoc_handler() -> &'static str {
+                ::core::any::type_name_of_val(&$handler)
+            }
+        } $($rest)*);
+    };
+    (generic_method: $type_name:ident, $handler:ident, $($rest:tt)*) => {
+        $crate::__route_meta!(@emit {
+            fn __axum_autodoc_handler() -> &'static str {
+                static KEY: ::std::sync::OnceLock<::std::string::String> =
+                    ::std::sync::OnceLock::new();
+                KEY.get_or_init(|| {
+                    $crate::__private::scope_key(
+                        ::core::any::type_name_of_val(&__axum_autodoc_handler),
+                        ::core::concat!(
+                            ::core::stringify!($type_name),
+                            "::",
+                            ::core::stringify!($handler)
+                        ),
+                    )
+                })
+                .as_str()
             }
         } $($rest)*);
     };
@@ -106,7 +142,8 @@ macro_rules! __route_meta {
         tags: [$($tag:expr),* $(,)?],
         operation_id: $operation_id:expr,
         deprecated: $deprecated:expr,
-        hidden: $hidden:expr $(,)?
+        hidden: $hidden:expr,
+        detail: $detail:expr $(,)?
     ) => {
         const _: () = {
             $($handler_fn)*
@@ -121,6 +158,7 @@ macro_rules! __route_meta {
                     deprecated: $deprecated,
                     hidden: $hidden,
                     responses: &[$(($status, $response)),*],
+                    detail: $detail,
                 }
             }
         };
@@ -138,8 +176,37 @@ macro_rules! __route_meta {
 pub mod __private {
     #[cfg(feature = "macros")]
     pub use crate::__route_meta as route_meta;
+    #[cfg(feature = "macros")]
+    pub use crate::adapters::inbound::http::describe_response;
     #[cfg(all(feature = "macros", not(autodoc_disabled)))]
-    pub use crate::adapters::inbound::http::{scope_key, RouteMeta};
+    pub use crate::adapters::inbound::http::{example_value, scope_key, RouteMeta};
     #[cfg(all(feature = "macros", not(autodoc_disabled)))]
     pub use inventory;
+
+    #[cfg(all(feature = "macros", not(autodoc_disabled)))]
+    pub fn describe_response_header<T: schemars::JsonSchema + ?Sized>(
+        cx: &mut crate::DocContext<'_>,
+        status: u16,
+        name: &str,
+        description: &str,
+    ) {
+        let schema = cx.output_schema::<T>();
+        if let Some(response) = cx.operation().responses.get_mut(&status) {
+            crate::domain::ResponseHeader {
+                description: Some(description.to_string()),
+                required: false,
+                schema,
+            }
+            .insert_into(&mut response.headers, name);
+        }
+    }
+
+    #[cfg(all(feature = "macros", autodoc_disabled))]
+    pub fn describe_response_header<T: ?Sized>(
+        _cx: &mut crate::DocContext<'_>,
+        _status: u16,
+        _name: &str,
+        _description: &str,
+    ) {
+    }
 }

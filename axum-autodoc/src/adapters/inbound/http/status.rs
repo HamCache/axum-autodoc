@@ -54,11 +54,19 @@ impl DocOutput for StatusCode {
 }
 
 #[cfg(not(autodoc_disabled))]
+pub(crate) fn describe_redirect(cx: &mut DocContext<'_>) {
+    for status in [303, 307, 308] {
+        cx.response(status, "Redirect");
+        if let Some(response) = cx.operation().responses.get_mut(&status) {
+            super::output::header(&mut response.headers, "Location", true);
+        }
+    }
+}
+
+#[cfg(not(autodoc_disabled))]
 impl DocOutput for Redirect {
     fn describe(cx: &mut DocContext<'_>) {
-        for status in [303, 307, 308] {
-            cx.response(status, "Redirect");
-        }
+        describe_redirect(cx);
     }
 }
 

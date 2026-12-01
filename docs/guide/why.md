@@ -9,7 +9,7 @@ faq:
   - q: "How is axum-autodoc different from utoipa and aide?"
     a: "axum-autodoc needs no per-handler annotation, validates requests from the same schema it documents, documents every status a route can return and serves a typed TypeScript client. In the comparison table on this page, utoipa asks for an annotation on each handler, and neither utoipa nor aide offers the other three."
   - q: "Which versions of axum, Rust and OpenAPI does it support?"
-    a: "axum 0.8, Rust 1.88 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .openapi_version(..). The crate is at 0.2, so its API may change before 1.0."
+    a: "axum 0.8, Rust 1.89 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .openapi_version(..). The crate is at 0.3, so its API may change before 1.0."
 ---
 
 # Why axum-autodoc
@@ -52,7 +52,7 @@ The paths, the Scalar default and the builder options follow `@elysiajs/openapi`
 
 ## Status
 
-axum-autodoc is at `0.2`. The API may still change before `1.0`. The minimum supported Rust version is **1.88**.
+axum-autodoc is at `0.3`. The API may still change before `1.0`, and the [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) lists every breaking change with its fix. The minimum supported Rust version is **1.89**.
 
 ## Common questions
 

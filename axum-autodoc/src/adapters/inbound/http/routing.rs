@@ -1,21 +1,403 @@
 use crate::domain::Method;
-use axum::handler::Handler;
-use axum::routing::{self, MethodRouter};
+use axum::routing::MethodFilter as AxumMethodFilter;
 
-pub fn method_router<H, T, S>(method: Method, handler: H) -> MethodRouter<S>
-where
-    H: Handler<T, S>,
-    T: 'static,
-    S: Clone + Send + Sync + 'static,
-{
-    match method {
-        Method::Get => routing::get(handler),
-        Method::Post => routing::post(handler),
-        Method::Put => routing::put(handler),
-        Method::Patch => routing::patch(handler),
-        Method::Delete => routing::delete(handler),
-        Method::Head => routing::head(handler),
-        Method::Options => routing::options(handler),
-        Method::Trace => routing::trace(handler),
+#[cfg(not(autodoc_disabled))]
+pub(super) use documented::PendingEndpoint;
+#[cfg(not(autodoc_disabled))]
+pub use documented::{
+    any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
+    head_service, on, on_service, options, options_service, patch, patch_service, post,
+    post_service, put, put_service, trace, trace_service, ApiMethodRouter,
+};
+
+#[cfg(autodoc_disabled)]
+pub use super::disabled::routing::{
+    any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
+    head_service, on, on_service, options, options_service, patch, patch_service, post,
+    post_service, put, put_service, trace, trace_service, ApiMethodRouter,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MethodFilter {
+    axum: AxumMethodFilter,
+    methods: u16,
+}
+
+impl MethodFilter {
+    pub const CONNECT: Self = Self::single(AxumMethodFilter::CONNECT, Method::Connect);
+    pub const DELETE: Self = Self::single(AxumMethodFilter::DELETE, Method::Delete);
+    pub const GET: Self = Self::single(AxumMethodFilter::GET, Method::Get);
+    pub const HEAD: Self = Self::single(AxumMethodFilter::HEAD, Method::Head);
+    pub const OPTIONS: Self = Self::single(AxumMethodFilter::OPTIONS, Method::Options);
+    pub const PATCH: Self = Self::single(AxumMethodFilter::PATCH, Method::Patch);
+    pub const POST: Self = Self::single(AxumMethodFilter::POST, Method::Post);
+    pub const PUT: Self = Self::single(AxumMethodFilter::PUT, Method::Put);
+    pub const TRACE: Self = Self::single(AxumMethodFilter::TRACE, Method::Trace);
+
+    #[must_use]
+    pub const fn or(self, other: Self) -> Self {
+        Self {
+            axum: self.axum.or(other.axum),
+            methods: self.methods | other.methods,
+        }
+    }
+
+    pub(crate) const fn of(method: Method) -> Self {
+        match method {
+            Method::Get => Self::GET,
+            Method::Put => Self::PUT,
+            Method::Post => Self::POST,
+            Method::Delete => Self::DELETE,
+            Method::Options => Self::OPTIONS,
+            Method::Head => Self::HEAD,
+            Method::Patch => Self::PATCH,
+            Method::Trace => Self::TRACE,
+            Method::Connect => Self::CONNECT,
+        }
+    }
+
+    #[cfg(not(autodoc_disabled))]
+    pub(crate) fn contains(self, method: Method) -> bool {
+        self.methods & bit(method) != 0
+    }
+
+    #[cfg(not(autodoc_disabled))]
+    pub(crate) fn methods(self) -> impl Iterator<Item = Method> {
+        Method::ALL
+            .into_iter()
+            .filter(move |method| self.contains(*method))
+    }
+
+    const fn single(axum: AxumMethodFilter, method: Method) -> Self {
+        Self {
+            axum,
+            methods: bit(method),
+        }
+    }
+}
+
+impl From<MethodFilter> for AxumMethodFilter {
+    fn from(filter: MethodFilter) -> Self {
+        filter.axum
+    }
+}
+
+const fn bit(method: Method) -> u16 {
+    1 << method as u16
+}
+
+#[cfg(not(autodoc_disabled))]
+mod documented {
+    use super::MethodFilter;
+    use crate::adapters::inbound::http::{DocContext, DocHandler};
+    use crate::domain::Method;
+    use axum::extract::Request;
+    use axum::handler::Handler;
+    use axum::response::IntoResponse;
+    use axum::routing::{self, MethodRouter, Route};
+    use std::any::type_name;
+    use std::convert::Infallible;
+    use tower_layer::Layer;
+    use tower_service::Service;
+
+    const ANY_DOCUMENTS: [Method; 5] = [
+        Method::Get,
+        Method::Post,
+        Method::Put,
+        Method::Patch,
+        Method::Delete,
+    ];
+
+    #[derive(Debug)]
+    pub struct ApiMethodRouter<S = ()> {
+        pub(in crate::adapters::inbound::http) router: MethodRouter<S>,
+        pub(in crate::adapters::inbound::http) endpoints: Vec<PendingEndpoint>,
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    pub(in crate::adapters::inbound::http) struct PendingEndpoint {
+        pub(in crate::adapters::inbound::http) method: Method,
+        pub(in crate::adapters::inbound::http) handler: &'static str,
+        pub(in crate::adapters::inbound::http) describe: fn(&mut DocContext<'_>),
+        from_any: bool,
+    }
+
+    impl PendingEndpoint {
+        fn new<H, D>(method: Method, from_any: bool) -> Self
+        where
+            H: DocHandler<D>,
+        {
+            Self {
+                method,
+                handler: type_name::<H>(),
+                describe: H::describe,
+                from_any,
+            }
+        }
+
+        pub(in crate::adapters::inbound::http) fn operation_handler(&self) -> String {
+            if !self.from_any {
+                return self.handler.to_string();
+            }
+            let (path, generics) = self
+                .handler
+                .split_at(self.handler.find('<').unwrap_or(self.handler.len()));
+            format!("{path}_{}{generics}", self.method.as_str())
+        }
+    }
+
+    impl<S: Clone + Send + Sync + 'static> Default for ApiMethodRouter<S> {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
+
+    macro_rules! chained_fns {
+        ($($name:ident => $filter:ident),* $(,)?) => {
+            $(
+                #[must_use]
+                #[track_caller]
+                pub fn $name<H, T, D>(self, handler: H) -> Self
+                where
+                    H: Handler<T, S> + DocHandler<D>,
+                    T: 'static,
+                {
+                    self.on(MethodFilter::$filter, handler)
+                }
+            )*
+        };
+    }
+
+    macro_rules! chained_service_fns {
+        ($($name:ident => $filter:ident),* $(,)?) => {
+            $(
+                #[must_use]
+                #[track_caller]
+                pub fn $name<T>(self, service: T) -> Self
+                where
+                    T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+                    T::Response: IntoResponse + 'static,
+                    T::Future: Send + 'static,
+                {
+                    self.on_service(MethodFilter::$filter, service)
+                }
+            )*
+        };
+    }
+
+    impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
+        pub fn new() -> Self {
+            Self {
+                router: MethodRouter::new(),
+                endpoints: Vec::new(),
+            }
+        }
+
+        chained_fns! {
+            get => GET,
+            post => POST,
+            put => PUT,
+            patch => PATCH,
+            delete => DELETE,
+            head => HEAD,
+            options => OPTIONS,
+            trace => TRACE,
+            connect => CONNECT,
+        }
+
+        #[must_use]
+        #[track_caller]
+        pub fn on<H, T, D>(mut self, filter: MethodFilter, handler: H) -> Self
+        where
+            H: Handler<T, S> + DocHandler<D>,
+            T: 'static,
+        {
+            self.router = self.router.on(filter.into(), handler);
+            self.endpoints
+                .retain(|endpoint| !(endpoint.from_any && filter.contains(endpoint.method)));
+            self.endpoints.extend(
+                filter
+                    .methods()
+                    .map(|method| PendingEndpoint::new::<H, D>(method, false)),
+            );
+            self
+        }
+
+        chained_service_fns! {
+            get_service => GET,
+            post_service => POST,
+            put_service => PUT,
+            patch_service => PATCH,
+            delete_service => DELETE,
+            head_service => HEAD,
+            options_service => OPTIONS,
+            trace_service => TRACE,
+            connect_service => CONNECT,
+        }
+
+        #[must_use]
+        #[track_caller]
+        pub fn on_service<T>(mut self, filter: MethodFilter, service: T) -> Self
+        where
+            T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+            T::Response: IntoResponse + 'static,
+            T::Future: Send + 'static,
+        {
+            self.router = self.router.on_service(filter.into(), service);
+            self.endpoints
+                .retain(|endpoint| !(endpoint.from_any && filter.contains(endpoint.method)));
+            self
+        }
+
+        #[must_use]
+        pub fn fallback_service<T>(mut self, service: T) -> Self
+        where
+            T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+            T::Response: IntoResponse + 'static,
+            T::Future: Send + 'static,
+        {
+            self.router = self.router.fallback_service(service);
+            self.endpoints.retain(|endpoint| !endpoint.from_any);
+            self
+        }
+
+        #[must_use]
+        pub fn layer<L>(mut self, layer: L) -> Self
+        where
+            L: Layer<Route> + Clone + Send + Sync + 'static,
+            L::Service: Service<Request> + Clone + Send + Sync + 'static,
+            <L::Service as Service<Request>>::Response: IntoResponse + 'static,
+            <L::Service as Service<Request>>::Error: Into<Infallible> + 'static,
+            <L::Service as Service<Request>>::Future: Send + 'static,
+        {
+            self.router = self.router.layer(layer);
+            self
+        }
+
+        #[must_use]
+        #[track_caller]
+        pub fn route_layer<L>(mut self, layer: L) -> Self
+        where
+            L: Layer<Route> + Clone + Send + Sync + 'static,
+            L::Service: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+            <L::Service as Service<Request>>::Response: IntoResponse + 'static,
+            <L::Service as Service<Request>>::Future: Send + 'static,
+        {
+            self.router = self.router.route_layer(layer);
+            self
+        }
+
+        #[must_use]
+        pub fn fallback<H, T>(mut self, handler: H) -> Self
+        where
+            H: Handler<T, S>,
+            T: 'static,
+        {
+            self.router = self.router.fallback(handler);
+            self.endpoints.retain(|endpoint| !endpoint.from_any);
+            self
+        }
+    }
+
+    macro_rules! top_level_fns {
+        ($($name:ident => $filter:ident),* $(,)?) => {
+            $(
+                pub fn $name<H, T, D, S>(handler: H) -> ApiMethodRouter<S>
+                where
+                    H: Handler<T, S> + DocHandler<D>,
+                    T: 'static,
+                    S: Clone + Send + Sync + 'static,
+                {
+                    on(MethodFilter::$filter, handler)
+                }
+            )*
+        };
+    }
+
+    top_level_fns! {
+        get => GET,
+        post => POST,
+        put => PUT,
+        patch => PATCH,
+        delete => DELETE,
+        head => HEAD,
+        options => OPTIONS,
+        trace => TRACE,
+        connect => CONNECT,
+    }
+
+    pub fn on<H, T, D, S>(filter: MethodFilter, handler: H) -> ApiMethodRouter<S>
+    where
+        H: Handler<T, S> + DocHandler<D>,
+        T: 'static,
+        S: Clone + Send + Sync + 'static,
+    {
+        ApiMethodRouter::new().on(filter, handler)
+    }
+
+    pub fn any<H, T, D, S>(handler: H) -> ApiMethodRouter<S>
+    where
+        H: Handler<T, S> + DocHandler<D>,
+        T: 'static,
+        S: Clone + Send + Sync + 'static,
+    {
+        ApiMethodRouter {
+            router: routing::any(handler),
+            endpoints: ANY_DOCUMENTS
+                .into_iter()
+                .map(|method| PendingEndpoint::new::<H, D>(method, true))
+                .collect(),
+        }
+    }
+
+    macro_rules! top_level_service_fns {
+        ($($name:ident => $filter:ident),* $(,)?) => {
+            $(
+                pub fn $name<T, S>(service: T) -> ApiMethodRouter<S>
+                where
+                    T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+                    T::Response: IntoResponse + 'static,
+                    T::Future: Send + 'static,
+                    S: Clone + Send + Sync + 'static,
+                {
+                    on_service(MethodFilter::$filter, service)
+                }
+            )*
+        };
+    }
+
+    top_level_service_fns! {
+        get_service => GET,
+        post_service => POST,
+        put_service => PUT,
+        patch_service => PATCH,
+        delete_service => DELETE,
+        head_service => HEAD,
+        options_service => OPTIONS,
+        trace_service => TRACE,
+        connect_service => CONNECT,
+    }
+
+    pub fn on_service<T, S>(filter: MethodFilter, service: T) -> ApiMethodRouter<S>
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse + 'static,
+        T::Future: Send + 'static,
+        S: Clone + Send + Sync + 'static,
+    {
+        ApiMethodRouter::new().on_service(filter, service)
+    }
+
+    pub fn any_service<T, S>(service: T) -> ApiMethodRouter<S>
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse + 'static,
+        T::Future: Send + 'static,
+        S: Clone + Send + Sync + 'static,
+    {
+        ApiMethodRouter {
+            router: routing::any_service(service),
+            endpoints: Vec::new(),
+        }
     }
 }

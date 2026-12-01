@@ -46,7 +46,7 @@ Every push runs:
 
 - `cargo fmt`, `clippy` (pedantic, `-D warnings`) and tests across feature combinations,
 - the same with the engine compiled out,
-- a check on the minimum supported Rust version, 1.88,
+- a check on the minimum supported Rust version, 1.89, that builds every target (examples and tests included),
 - an end-to-end run that lints the spec with Redocly, type-checks the client with `tsc --strict` and calls the server from Bun,
 - a `cargo publish` dry run,
 - a build of this site, with every Rust snippet checked against the compiled examples.

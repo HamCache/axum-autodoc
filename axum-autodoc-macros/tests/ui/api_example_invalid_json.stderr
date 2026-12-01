@@ -1,0 +1,5 @@
+error: the example is not valid JSON: key must be a string at line 1 column 2
+ --> tests/ui/api_example_invalid_json.rs:3:15
+  |
+3 | #[api(example("{not json"))]
+  |               ^^^^^^^^^^^

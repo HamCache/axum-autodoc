@@ -1,68 +1,27 @@
-use crate::domain::SecurityScheme;
+use crate::adapters::outbound::{ScalarRenderer, SwaggerRenderer};
+use crate::domain::{DocsRenderer, SecurityScheme};
+use serde::Serialize;
 use serde_json::Value;
+use std::sync::Arc;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ScalarRenderer {
-    private: (),
-}
-
-#[allow(clippy::unused_self, clippy::needless_pass_by_value)]
-impl ScalarRenderer {
-    #[must_use]
-    pub fn version(self, _version: &str) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn cdn(self, _url: &str) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn config(self, _key: &str, _value: impl Into<Value>) -> Self {
-        self
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SwaggerRenderer {
-    private: (),
-}
-
-#[allow(clippy::unused_self, clippy::needless_pass_by_value)]
-impl SwaggerRenderer {
-    #[must_use]
-    pub fn version(self, _version: &str) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn cdn(self, _url: &str) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn option(self, _key: &str, _value: impl Into<Value>) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn theme(self, _stylesheet: &str) -> Self {
-        self
-    }
-
-    #[must_use]
-    pub fn dark_theme(self, _stylesheet: &str) -> Self {
-        self
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 #[non_exhaustive]
 pub enum Provider {
     Scalar(ScalarRenderer),
     SwaggerUi(SwaggerRenderer),
+    Custom(Arc<dyn DocsRenderer>),
     None,
+}
+
+impl std::fmt::Debug for Provider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Scalar(renderer) => f.debug_tuple("Scalar").field(renderer).finish(),
+            Self::SwaggerUi(renderer) => f.debug_tuple("SwaggerUi").field(renderer).finish(),
+            Self::Custom(_) => f.write_str("Custom(..)"),
+            Self::None => f.write_str("None"),
+        }
+    }
 }
 
 impl Provider {
@@ -73,10 +32,15 @@ impl Provider {
     pub fn swagger_ui() -> Self {
         Self::SwaggerUi(SwaggerRenderer::default())
     }
+
+    pub fn custom(renderer: impl DocsRenderer + 'static) -> Self {
+        Self::Custom(Arc::new(renderer))
+    }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct OpenApi {
+    #[allow(dead_code)]
     private: (),
 }
 
@@ -162,6 +126,11 @@ impl OpenApi {
     }
 
     #[must_use]
+    pub fn security_scheme_description(self, _name: &str, _description: &str) -> Self {
+        self
+    }
+
+    #[must_use]
     pub fn exclude_paths<I, P>(self, _paths: I) -> Self
     where
         I: IntoIterator<Item = P>,
@@ -212,14 +181,29 @@ impl OpenApi {
     pub fn export_ts(self, _target: &str) -> Self {
         self
     }
+
+    #[must_use]
+    pub fn export_spec(self, _target: &str) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn export_in_release(self, _enabled: bool) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn transform(self, _transform: impl Fn(&mut Value) + Send + Sync + 'static) -> Self {
+        self
+    }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Detail {
     private: (),
 }
 
-#[allow(clippy::unused_self)]
+#[allow(clippy::unused_self, clippy::needless_pass_by_value)]
 impl Detail {
     pub fn new() -> Self {
         Self::default()
@@ -261,7 +245,41 @@ impl Detail {
     }
 
     #[must_use]
+    pub fn security_scopes<I, T>(self, _scheme: &str, _scopes: I) -> Self
+    where
+        I: IntoIterator<Item = T>,
+        T: AsRef<str>,
+    {
+        self
+    }
+
+    #[must_use]
     pub fn response(self, _status: u16, _description: &str) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn response_with<T: ?Sized>(self, _status: u16, _description: &str) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn response_summary(self, _status: u16, _summary: &str) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn response_header<T: ?Sized>(self, _status: u16, _name: &str, _description: &str) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn request_example(self, _name: &str, _value: impl Serialize) -> Self {
+        self
+    }
+
+    #[must_use]
+    pub fn response_example(self, _status: u16, _name: &str, _value: impl Serialize) -> Self {
         self
     }
 }

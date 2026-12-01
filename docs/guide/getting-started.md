@@ -13,7 +13,7 @@ To document an axum API with axum-autodoc, add the crate, write plain handlers a
 
 ```toml [Cargo.toml]
 [dependencies]
-axum-autodoc = { version = "0.2", features = ["garde", "jwt"] }
+axum-autodoc = { version = "0.3", features = ["garde", "jwt"] }
 schemars = "1"
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
@@ -40,7 +40,7 @@ cargo add garde@0.23 --features derive,email
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
 | `extra`  |         | documents axum-extra 0.12 types                     |
 
-Supported: axum 0.8, axum-extra 0.12 behind `extra`, Rust 1.88 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.openapi_version(..)`). See [Compatibility](./compatibility).
+Supported: axum 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.openapi_version(..)`). See [Compatibility](./compatibility).
 
 ## Describe your types
 

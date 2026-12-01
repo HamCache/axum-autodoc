@@ -1,0 +1,5 @@
+error: variant `Exists` needs #[doc_error(status = ..)]
+ --> tests/ui/doc_error_variant_without_status.rs:9:5
+  |
+9 |     Exists,
+  |     ^^^^^^

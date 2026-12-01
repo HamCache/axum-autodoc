@@ -24,7 +24,7 @@ pub use errors::{
 };
 #[cfg(feature = "jwt")]
 pub use ports::TokenVerifier;
-pub use primitives::{Method, ParameterLocation, SecurityScheme};
+pub use primitives::{Method, OAuthFlow, OAuthFlows, ParameterLocation, SecurityScheme};
 pub use route_path::RoutePath;
 
 #[cfg(all(test, not(autodoc_disabled)))]
@@ -33,11 +33,12 @@ pub use config::Exclusion;
 pub use config::{DocumentConfig, PathPattern};
 #[cfg(not(autodoc_disabled))]
 pub use document::{
-    component_name, Components, Contact, Document, ExternalDocs, Info, License, MediaType,
-    Operation, Parameter, PathItem, RequestBody, Response, SecurityRequirement, Server, Tag,
+    component_name, Components, Contact, Document, Example, ExternalDocs, Info, License, MediaType,
+    Operation, Parameter, PathItem, RequestBody, Response, ResponseHeader, SecurityRequirement,
+    Server, Tag,
 };
 #[cfg(not(autodoc_disabled))]
-pub use endpoint::{Endpoint, EndpointMeta};
+pub use endpoint::{Endpoint, EndpointMeta, ResponseMeta};
 #[cfg(not(autodoc_disabled))]
 pub use errors::{ArtifactWriteError, SerializeError};
 #[cfg(not(autodoc_disabled))]
@@ -45,4 +46,5 @@ pub use json::Json;
 #[cfg(not(autodoc_disabled))]
 pub use operation_id::OperationId;
 #[cfg(not(autodoc_disabled))]
-pub use ports::{ArtifactWriter, ClientRenderer, DocsPage, DocsRenderer, SpecSerializer};
+pub use ports::{ArtifactWriter, ClientRenderer, SpecSerializer};
+pub use ports::{DocsPage, DocsRenderer};

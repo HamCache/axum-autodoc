@@ -21,6 +21,13 @@ jobs:
           - --no-default-features
           - --no-default-features --features garde
           - --no-default-features --features jwt
+          - --no-default-features --features macros
+          - --no-default-features --features ts
+          - --no-default-features --features extra
+          - --no-default-features --features sse
+          - --no-default-features --features ws
+          - --no-default-features --features multipart
+          - --no-default-features --features test-client
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@1.100
@@ -53,12 +60,12 @@ jobs:
   msrv:
     runs-on: ubuntu-latest
     env:
-      RUSTUP_TOOLCHAIN: "1.88"
+      RUSTUP_TOOLCHAIN: "1.89"
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@1.88
+      - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --workspace --all-features --lib
+      - run: cargo check --workspace --all-features --all-targets
 
   e2e:
     runs-on: ubuntu-latest
@@ -81,6 +88,32 @@ jobs:
         run: diff "$RUNNER_TEMP/api.ts" e2e/api.ts
       - name: Generated clients run under bun and tsc
         run: cargo test -p axum-autodoc --all-features --test typescript_runtime -- --ignored
+
+  lint-openapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+      - run: cargo build -p axum-autodoc --example users --all-features
+      - run: bun install --frozen-lockfile
+        working-directory: e2e
+      - name: Redocly lint of the served document for each OpenAPI version
+        run: |
+          status=0
+          for version in 3.2.0 3.1.0 3.0.3; do
+            echo "::group::OpenAPI $version"
+            OPENAPI_VERSION="$version" PORT=3000 EXPORT_TS="$RUNNER_TEMP/api.ts" target/debug/examples/users &
+            server=$!
+            for i in $(seq 1 50); do curl -sf http://localhost:3000/openapi/json > /dev/null && break; sleep 0.2; done
+            (cd e2e && OPENAPI_VERSION="$version" API_URL=http://localhost:3000 bun run lint:version) || status=1
+            kill "$server"
+            wait "$server" 2>/dev/null || true
+            echo "::endgroup::"
+          done
+          exit "$status"
 
   package:
     runs-on: ubuntu-latest

@@ -16,7 +16,7 @@ Every extractor and return type in a handler signature describes itself. This pa
 | `Query<T>` (axum or validated)          | query parameters with `required` taken from the schema, plus `400`  |
 | `Body<T>`, `Query<T>`, `Params<T>`      | `400` (and `413`, `415` for bodies) with `RequestRejection`         |
 | `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` and `401` |
-| `Headers<T>` / `Cookies<T>`             | one `header` or `cookie` parameter per field, plus `400` ([Validation](/guide/validation#headers-and-cookies)) |
+| `Headers<T>` / `Cookies<T>`             | one `header` or `cookie` parameter per field, plus `400`; header names match in any case ([Validation](/guide/validation#headers-and-cookies)) |
 | `Upload<T>`                             | a `multipart/form-data` body, `File` fields as binary strings, plus `400`, `413`, `415` ([Uploads](/guide/uploads)) |
 | `Multipart`, `WebSocketUpgrade`         | a `multipart/form-data` object body, a `101` response |
 | `Socket<In, Out>`                       | a `101` response and `x-autodoc-websocket` with both schemas ([WebSockets](/guide/websockets)) |
@@ -30,14 +30,17 @@ Path parameters always match the route template: every `{name}` segment is docum
 | In the signature                        | In the document                                   |
 | --------------------------------------- | ------------------------------------------------- |
 | `Json<T>` / `Created<T>` / `NoContent`  | `200` / `201` / `204`                             |
+| `Form<T>`                               | `200` as `application/x-www-form-urlencoded` with `T`'s schema |
+| `impl IntoResponse`                     | what `#[api(response(.., body = ..))]` names, see below |
 | `Status<201, T>`                        | the responses of `T`, with its success status moved to `201` |
 | `StatusCode`                            | a `default` response with no body                 |
 | `(StatusCode, T)`                       | `T`'s responses under `default`, since the status is only known at run time |
 | `(HeaderMap, T)`, `([(K, V); N], T)`, `AppendHeaders<_>` | as `T`; with a leading `StatusCode`, as `(StatusCode, T)` |
 | `EventStream<T>` / `Sse<S>`             | `200` as `text/event-stream` ([Event streams](/guide/event-streams)) |
-| `Redirect`                              | `303`, `307` and `308`, described as "Redirect"   |
+| `Redirect`                              | `303`, `307` and `308`, described as "Redirect", each with a `Location` header |
 | `Response`                              | nothing                                           |
 | `Result<T, E: DocError>`                | the success response plus every status `E` lists  |
+| `(CookieJar, T)`, `(TypedHeader<H>, T)`, `Attachment<T>`, `EventStream<T>` | `T`'s responses plus `Set-Cookie`, the header's name, `Content-Disposition` and `Cache-Control` as response headers |
 
 `Status<C, T>` is the way to answer with another success status while keeping the body documented:
 
@@ -51,8 +54,10 @@ pub async fn upload_avatar(
 
 `C` must be between 100 and 999, or the code does not build. A tuple that starts with a `StatusCode` can answer with any status at run time, so the document says `default`, which the [test client](/guide/testing) accepts for every status.
 
-::: warning Returning `impl IntoResponse`
-An opaque `impl IntoResponse` hides what the handler returns, so there is nothing to read the statuses from, and the route does not compile. Return `Response` when you build the response by hand, which documents nothing, and add the statuses with `#[api(response(..))]`:
+::: tip Returning `impl IntoResponse`
+An opaque `impl IntoResponse` hides what the handler returns, so the route says it with `#[api(response(.., body = ..))]`. The macro wraps the return type in `Documented`, and the handler body stays as it is. Without a `body` the route does not compile, and the error names the fix; this holds for methods inside `#[api_impl]` too. [Route details](/guide/route-details#impl-intoresponse) has the whole example.
+
+Return `Response` when you build the response by hand, which documents nothing, and add the statuses with `#[api(response(..))]`:
 
 ```rust
 #[api(response(200, "The service banner"))]
@@ -62,7 +67,23 @@ async fn banner() -> Response {
 ```
 :::
 
-A typed error lists its statuses once, in `DocError`, and every handler that returns it gets them:
+A typed error lists its statuses once, and every handler that returns it gets them. On an enum, derive it: each variant is one status, its `///` line the description, and `body` the JSON every variant shares ([Error responses](/guide/error-responses) has the whole example):
+
+```rust
+#[derive(DocError)]
+#[doc_error(body = ErrorResponse)]
+#[allow(dead_code)]
+pub(crate) enum ProfileError {
+    /// Missing or expired access token
+    #[doc_error(status = 401)]
+    Unauthorized,
+    /// Profile not found
+    #[doc_error(status = 404)]
+    NotFound,
+}
+```
+
+For a type the derive does not fit, implement the trait by hand:
 
 ```rust
 impl DocError for FindUserError {
@@ -84,7 +105,7 @@ Every row compiles as a handler argument or return type and documents what it sa
 
 | Type                                   | In the document                                              |
 | -------------------------------------- | ------------------------------------------------------------ |
-| `Json<T>`, `Form<T>`                   | request body and the `400`, `413`, `415`, `422` rejections (`Form<T>` on a method without a body is read as the query) |
+| `Json<T>`, `Form<T>`                   | request body and the `400`, `413`, `415`, `422` rejections (`Form<T>` is read as the query on GET and HEAD and as the body on every other method, OPTIONS, TRACE and CONNECT included) |
 | `Path<T>`, `Query<T>`                  | path and query parameters, plus `400`                        |
 | `String`, `Bytes`                      | a `text/plain` or `application/octet-stream` body, plus `400`/`413` or `413` |
 | `Body`                                 | an `application/octet-stream` body, no rejection             |
@@ -95,12 +116,12 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `State`, `Extension`, `ConnectInfo`, `HeaderMap`, `Method`, `Uri`, `OriginalUri`, `MatchedPath`, `NestedPath`, `RawQuery`, `Request`, `Parts`, `Version` | nothing, they read the request but add no parameter |
 | `Option<T>`                            | `T`, with its body and parameters optional                   |
 | `Result<T, T::Rejection>`              | `T`'s body and parameters without its `4xx` rejections, since the handler sees the rejection and decides what to answer |
-| `axum_extra::TypedHeader<H>`           | a required `header` parameter named `H::name()` with a string schema, plus `400` |
+| `axum_extra::TypedHeader<H>`           | a required `header` parameter named `H::name()` with a string schema (an integer with `minimum: 0` for `Content-Length`, `Age`, `Access-Control-Max-Age` and `Max-Forwards`), plus `400`; `Option<TypedHeader<H>>` makes it optional |
 | `CookieJar`, `SignedCookieJar<K>`, `PrivateCookieJar<K>` | nothing, the cookie names are not known |
 | `axum_extra::extract::Host`            | `400` as plain text                                          |
 | `axum_extra::extract::{Query<T>, OptionalQuery<T>, Form<T>}` | like axum's, and arrays are read; `OptionalQuery` makes the parameters optional |
 | `axum_extra::extract::WithRejection<E, R>` | `E`'s input, with `E`'s own rejection responses replaced by one `default` response with no body, since `R` is yours |
-| `JsonLines<S>` as an input             | a required `application/jsonl` body: under 3.2 `{"itemSchema": {}}` with no `schema`, under 3.1 and 3.0 a string `schema` plus `x-autodoc-item-schema: {}` |
+| `JsonLines<S>` as an input             | a required `application/jsonl` body with `S`'s schema as the item schema: `itemSchema` under 3.2 (no `schema`), a string `schema` plus `x-autodoc-item-schema` under 3.1 and 3.0 |
 | `Either` to `Either8` as an input      | every side's parameters and body, all optional (path parameters stay required); each side's security is an alternative, with the schemes the operation requires added to it (a side that needs none adds the anonymous `{}` only when nothing is required); the last side keeps its rejections |
 
 ### Responses
@@ -108,14 +129,14 @@ Every row compiles as a handler argument or return type and documents what it sa
 | Type                                   | In the document                                              |
 | -------------------------------------- | ------------------------------------------------------------ |
 | `Json<T>`, `Html<T>`, `String`, `&'static str`, `Cow<'static, str>`, `Box<str>` | `200` as `application/json`, `text/html` or `text/plain` |
-| `Bytes`, `Vec<u8>`, `Box<[u8]>`, `Cow<'static, [u8]>`, `&'static [u8]`, `[u8; N]`, `Body` | `200` as `application/octet-stream`, a binary string (a `Blob` in the TypeScript client) |
+| `Bytes`, `BytesMut`, `Vec<u8>`, `Box<[u8]>`, `Cow<'static, [u8]>`, `&'static [u8]`, `[u8; N]`, `Body` | `200` as `application/octet-stream`, a binary string (a `Blob` in the TypeScript client) |
 | `HeaderMap`, `[(K, V); N]`, `AppendHeaders<I>`, `Extension<T>` alone | an empty `200`                              |
 | `(Extension<T>, U)`, parts followed by `U`, with an optional leading `StatusCode` | as `U`, or `U` under `default` with a leading `StatusCode`; up to four parts of `HeaderMap`, arrays, `AppendHeaders` and `Extension`, plus `TypedHeader` and the cookie jars with `extra` |
 | `Result<T, E>` where `E` is `StatusCode`, `(StatusCode, String)`, `(StatusCode, &'static str)`, `(StatusCode, Json<U>)`, `Infallible`, `Response` or `Redirect` | `T`'s responses, plus for `E` respectively: `default` with no body, `default` as `text/plain`, `default` as `text/plain`, `default` with `U`'s JSON, nothing, `default` with no body, `303`, `307` and `308` |
-| `JsonLines<S>` as a response           | `200` as `application/jsonl`: under 3.2 `{"itemSchema": {}}` with no `schema`, under 3.1 and 3.0 a string `schema` plus `x-autodoc-item-schema: {}` |
+| `JsonLines<S>` as a response           | `200` as `application/jsonl` with the stream's `Ok` item schema, written like the input above (`application/x-ndjson` and `application/json-seq` too, with any media type parameters) |
 | `ErasedJson`                           | `200` as `application/json` with an open schema, plus a `500` as plain text |
 | `Attachment<T>`                        | as `T`                                                       |
-| `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf` |
+| `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it) |
 
 ### What the document does not see
 
@@ -127,10 +148,8 @@ These are written by the type at run time, so the document and the wire can diff
 - `ErasedJson` documents a `500` because it answers one when serialization fails.
 - `Host` documents `400`, the status its rejection answers.
 - `WithRejection<E, R>` documents `E`'s input and a `default` response with no body for the rejection, since `R` is yours.
-- `Headers<T>` with a `#[serde(flatten)]` field matches only lowercase header names.
-- `BytesMut` is not supported. Use `Bytes` or `Vec<u8>`.
-- `JsonLines` documents an empty item schema (`{}`, any JSON value), because the item type is not part of the signature that can be read.
-- `impl IntoResponse` is not supported (below): return `Response` and add statuses with `#[api(response(..))]`.
+- `HeaderMap`, `[(K, V); N]` and `AppendHeaders` document no response header, since their names are known at run time only. Declare them with `header(..)` or `Detail::response_header`.
+- The header of a response part (`TypedHeader`, a cookie jar) is documented on every status below `400` that the tuple documents.
 
 ## Operations
 

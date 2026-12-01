@@ -4,7 +4,7 @@ use super::handlers::{
 };
 use super::state::AppState;
 use axum::Router;
-use axum_autodoc::{ApiRouter, OpenApi};
+use axum_autodoc::{ApiRouter, Method, OpenApi};
 
 pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
     let mut openapi = OpenApi::new()
@@ -15,26 +15,35 @@ pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
         .server("http://localhost:3000")
         .tag("Users", "User management")
         .tag("Auth", "Access tokens");
+    if let Ok(version) = std::env::var("OPENAPI_VERSION") {
+        openapi = openapi.openapi_version(&version);
+    }
     if let Some(target) = export_ts {
         openapi = openapi.export_ts(target);
     }
 
     ApiRouter::new()
         .openapi(openapi)
-        .get("/health", health)
-        .post("/auth/token", issue_token)
+        .route_method(Method::Get, "/health", health)
+        .merge(auth())
         .get("/session", session)
         .get("/chat", chat)
-        .group("/users", |users| {
-            users
-                .tag("Users")
-                .get("/", list_users)
-                .post("/", create_user)
-                .get("/events", user_events)
-                .get("/{id}", find_user)
-                .delete("/{id}", delete_user)
-                .post("/{id}/avatar", upload_avatar)
-        })
+        .nest("/users", users())
+}
+
+fn auth() -> ApiRouter<AppState> {
+    ApiRouter::new().post("/auth/token", issue_token)
+}
+
+fn users() -> ApiRouter<AppState> {
+    ApiRouter::new()
+        .tag("Users")
+        .get("/", list_users)
+        .post("/", create_user)
+        .get("/events", user_events)
+        .get("/{id}", find_user)
+        .delete("/{id}", delete_user)
+        .post("/{id}/avatar", upload_avatar)
 }
 
 pub fn router(state: AppState, export_ts: Option<&str>) -> Router {

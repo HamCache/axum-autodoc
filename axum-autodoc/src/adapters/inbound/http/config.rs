@@ -1,17 +1,33 @@
-use crate::adapters::outbound::{to_domain_json, ScalarRenderer, SwaggerRenderer};
+use super::context::{describe_alone, DocContext};
+use super::output::DocOutput;
+use crate::adapters::outbound::{to_domain_json, ScalarRenderer, Schemas, SwaggerRenderer};
 use crate::domain::{
-    Contact, DocsRenderer, DocumentConfig, EndpointMeta, ExternalDocs, License, Method,
-    PathPattern, SecurityScheme, Server, Tag,
+    Contact, DocsRenderer, DocumentConfig, EndpointMeta, Example, ExternalDocs, Json, License,
+    Method, PathPattern, ResponseHeader, SecurityScheme, Server, Tag,
 };
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone)]
 #[non_exhaustive]
 pub enum Provider {
     Scalar(ScalarRenderer),
     SwaggerUi(SwaggerRenderer),
+    Custom(Arc<dyn DocsRenderer>),
     None,
+}
+
+impl std::fmt::Debug for Provider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Scalar(renderer) => f.debug_tuple("Scalar").field(renderer).finish(),
+            Self::SwaggerUi(renderer) => f.debug_tuple("SwaggerUi").field(renderer).finish(),
+            Self::Custom(_) => f.write_str("Custom(..)"),
+            Self::None => f.write_str("None"),
+        }
+    }
 }
 
 impl Provider {
@@ -23,68 +39,23 @@ impl Provider {
         Self::SwaggerUi(SwaggerRenderer::default())
     }
 
+    pub fn custom(renderer: impl DocsRenderer + 'static) -> Self {
+        Self::Custom(Arc::new(renderer))
+    }
+
     pub(crate) fn renderer(&self) -> Option<Arc<dyn DocsRenderer>> {
         match self {
             Self::Scalar(r) => Some(Arc::new(r.clone())),
             Self::SwaggerUi(r) => Some(Arc::new(r.clone())),
+            Self::Custom(r) => Some(Arc::clone(r)),
             Self::None => None,
         }
     }
 }
 
-impl ScalarRenderer {
-    #[must_use]
-    pub fn version(mut self, version: &str) -> Self {
-        self.version = version.to_string();
-        self
-    }
+pub(crate) type Transform = Arc<dyn Fn(&mut Value) + Send + Sync>;
 
-    #[must_use]
-    pub fn cdn(mut self, url: &str) -> Self {
-        self.cdn = Some(url.to_string());
-        self
-    }
-
-    #[must_use]
-    pub fn config(mut self, key: &str, value: impl Into<Value>) -> Self {
-        self.configuration.insert(key.to_string(), value.into());
-        self
-    }
-}
-
-impl SwaggerRenderer {
-    #[must_use]
-    pub fn version(mut self, version: &str) -> Self {
-        self.version = version.to_string();
-        self
-    }
-
-    #[must_use]
-    pub fn cdn(mut self, url: &str) -> Self {
-        self.cdn = Some(url.to_string());
-        self
-    }
-
-    #[must_use]
-    pub fn option(mut self, key: &str, value: impl Into<Value>) -> Self {
-        self.options.insert(key.to_string(), value.into());
-        self
-    }
-
-    #[must_use]
-    pub fn theme(mut self, stylesheet: &str) -> Self {
-        self.theme = Some(stylesheet.to_string());
-        self
-    }
-
-    #[must_use]
-    pub fn dark_theme(mut self, stylesheet: &str) -> Self {
-        self.dark_theme = Some(stylesheet.to_string());
-        self
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone)]
 pub struct OpenApi {
     pub(crate) enabled: bool,
     pub(crate) document: DocumentConfig,
@@ -93,7 +64,28 @@ pub struct OpenApi {
     pub(crate) provider: Provider,
     pub(crate) client_path: Option<String>,
     pub(crate) export_ts: Option<String>,
+    pub(crate) export_spec: Option<String>,
+    pub(crate) export_in_release: bool,
+    pub(crate) transforms: Vec<Transform>,
     pub(crate) embed_spec: bool,
+}
+
+impl std::fmt::Debug for OpenApi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenApi")
+            .field("enabled", &self.enabled)
+            .field("document", &self.document)
+            .field("path", &self.path)
+            .field("spec_path", &self.spec_path)
+            .field("provider", &self.provider)
+            .field("client_path", &self.client_path)
+            .field("export_ts", &self.export_ts)
+            .field("export_spec", &self.export_spec)
+            .field("export_in_release", &self.export_in_release)
+            .field("transforms", &self.transforms.len())
+            .field("embed_spec", &self.embed_spec)
+            .finish()
+    }
 }
 
 impl Default for OpenApi {
@@ -106,6 +98,9 @@ impl Default for OpenApi {
             provider: Provider::scalar(),
             client_path: Some("/client.ts".to_string()),
             export_ts: None,
+            export_spec: None,
+            export_in_release: false,
+            transforms: Vec::new(),
             embed_spec: false,
         }
     }
@@ -215,6 +210,7 @@ impl OpenApi {
         self.document.servers.push(Server {
             url: url.to_string(),
             description: None,
+            name: None,
         });
         self
     }
@@ -223,7 +219,10 @@ impl OpenApi {
     pub fn tag(mut self, name: &str, description: &str) -> Self {
         self.document.tags.push(Tag {
             name: name.to_string(),
+            summary: None,
             description: Some(description.to_string()),
+            parent: None,
+            kind: None,
         });
         self
     }
@@ -233,6 +232,21 @@ impl OpenApi {
         self.document
             .security_schemes
             .insert(name.to_string(), scheme);
+        self
+    }
+
+    /// Writes `description` on the scheme registered under `name`.
+    ///
+    /// For `Http` and `ApiKey` schemes, which carry no description of their own, this is the
+    /// only way to set one. For `OAuth2`, `OpenIdConnect` and `MutualTls` the description on
+    /// the variant wins and this text fills it only when the variant has none. A `name` with
+    /// no registered scheme writes nothing. It applies to schemes an extractor registers
+    /// through `DocContext` too, and to every served document version.
+    #[must_use]
+    pub fn security_scheme_description(mut self, name: &str, description: &str) -> Self {
+        self.document
+            .security_scheme_descriptions
+            .insert(name.to_string(), description.to_string());
         self
     }
 
@@ -306,6 +320,28 @@ impl OpenApi {
         self
     }
 
+    #[must_use]
+    pub fn export_spec(mut self, target: &str) -> Self {
+        self.export_spec = Some(target.to_string());
+        self
+    }
+
+    #[must_use]
+    pub fn export_in_release(mut self, enabled: bool) -> Self {
+        self.export_in_release = enabled;
+        self
+    }
+
+    #[must_use]
+    pub fn transform(mut self, transform: impl Fn(&mut Value) + Send + Sync + 'static) -> Self {
+        self.transforms.push(Arc::new(transform));
+        self
+    }
+
+    pub(crate) fn exports_enabled(&self, debug_build: bool) -> bool {
+        debug_build || self.export_in_release
+    }
+
     pub(crate) fn resolved_spec_path(&self) -> String {
         self.spec_path
             .clone()
@@ -313,8 +349,71 @@ impl OpenApi {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Detail(pub(crate) EndpointMeta);
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Detail {
+    pub(crate) meta: EndpointMeta,
+    described: Vec<Described>,
+}
+
+#[derive(Debug, Clone)]
+enum Described {
+    Body {
+        status: u16,
+        describe: fn(&mut DocContext<'_>),
+    },
+    Header {
+        status: u16,
+        name: String,
+        description: String,
+        schema: fn(&mut DocContext<'_>) -> Json,
+    },
+}
+
+impl PartialEq for Described {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Body { status, describe },
+                Self::Body {
+                    status: other_status,
+                    describe: other_describe,
+                },
+            ) => status == other_status && std::ptr::fn_addr_eq(*describe, *other_describe),
+            (
+                Self::Header {
+                    status,
+                    name,
+                    description,
+                    schema,
+                },
+                Self::Header {
+                    status: other_status,
+                    name: other_name,
+                    description: other_description,
+                    schema: other_schema,
+                },
+            ) => {
+                status == other_status
+                    && name == other_name
+                    && description == other_description
+                    && std::ptr::fn_addr_eq(*schema, *other_schema)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn header_schema<T: JsonSchema>(cx: &mut DocContext<'_>) -> Json {
+    cx.output_schema::<T>()
+}
+
+fn example(value: impl Serialize) -> Option<Example> {
+    let value = serde_json::to_value(value).ok()?;
+    Some(Example {
+        summary: None,
+        value: to_domain_json(value),
+    })
+}
 
 impl Detail {
     pub fn new() -> Self {
@@ -323,51 +422,145 @@ impl Detail {
 
     #[must_use]
     pub fn summary(mut self, summary: &str) -> Self {
-        self.0.summary = Some(summary.to_string());
+        self.meta.summary = Some(summary.to_string());
         self
     }
 
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
-        self.0.description = Some(description.to_string());
+        self.meta.description = Some(description.to_string());
         self
     }
 
     #[must_use]
     pub fn tag(mut self, tag: &str) -> Self {
-        self.0.tags.push(tag.to_string());
+        self.meta.tags.push(tag.to_string());
         self
     }
 
     #[must_use]
     pub fn operation_id(mut self, id: &str) -> Self {
-        self.0.operation_id = Some(id.to_string());
+        self.meta.operation_id = Some(id.to_string());
         self
     }
 
     #[must_use]
     pub fn deprecated(mut self) -> Self {
-        self.0.deprecated = true;
+        self.meta.deprecated = true;
         self
     }
 
     #[must_use]
     pub fn hide(mut self) -> Self {
-        self.0.hidden = true;
+        self.meta.hidden = true;
         self
     }
 
     #[must_use]
     pub fn security(mut self, scheme: &str) -> Self {
-        self.0.security.push(scheme.to_string());
+        self.meta.security.entry(scheme.to_string()).or_default();
+        self
+    }
+
+    #[must_use]
+    pub fn security_scopes<I, T>(mut self, scheme: &str, scopes: I) -> Self
+    where
+        I: IntoIterator<Item = T>,
+        T: AsRef<str>,
+    {
+        let scopes = scopes.into_iter().map(|s| s.as_ref().to_string()).collect();
+        self.meta.security.insert(scheme.to_string(), scopes);
         self
     }
 
     #[must_use]
     pub fn response(mut self, status: u16, description: &str) -> Self {
-        self.0.responses.retain(|(s, _)| *s != status);
-        self.0.responses.push((status, description.to_string()));
+        self.meta.response_mut(status).description = Some(description.to_string());
         self
+    }
+
+    #[must_use]
+    pub fn response_with<T: DocOutput>(mut self, status: u16, description: &str) -> Self {
+        self.meta.response_mut(status).description = Some(description.to_string());
+        self.described.push(Described::Body {
+            status,
+            describe: T::describe,
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn response_summary(mut self, status: u16, summary: &str) -> Self {
+        self.meta.response_mut(status).summary = Some(summary.to_string());
+        self
+    }
+
+    #[must_use]
+    pub fn response_header<T: JsonSchema>(
+        mut self,
+        status: u16,
+        name: &str,
+        description: &str,
+    ) -> Self {
+        self.described.push(Described::Header {
+            status,
+            name: name.to_string(),
+            description: description.to_string(),
+            schema: header_schema::<T>,
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn request_example(mut self, name: &str, value: impl Serialize) -> Self {
+        if let Some(example) = example(value) {
+            self.meta.request_examples.insert(name.to_string(), example);
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn response_example(mut self, status: u16, name: &str, value: impl Serialize) -> Self {
+        if let Some(example) = example(value) {
+            let response = self.meta.response_mut(status);
+            response.examples.insert(name.to_string(), example);
+        }
+        self
+    }
+
+    pub(crate) fn resolve(self, schemas: &mut Schemas) -> EndpointMeta {
+        let Self {
+            mut meta,
+            described,
+        } = self;
+        for entry in described {
+            match entry {
+                Described::Body { status, describe } => {
+                    let ((), operation) = describe_alone(schemas, describe);
+                    meta.response_mut(status).content = operation
+                        .responses
+                        .into_iter()
+                        .find(|(status, _)| (200..300).contains(status))
+                        .map(|(_, response)| response.content)
+                        .unwrap_or_default();
+                }
+                Described::Header {
+                    status,
+                    name,
+                    description,
+                    schema,
+                } => {
+                    let (schema, _) = describe_alone(schemas, schema);
+                    let header = ResponseHeader {
+                        description: Some(description),
+                        required: false,
+                        schema,
+                    };
+                    header.insert_into(&mut meta.response_mut(status).headers, &name);
+                }
+            }
+        }
+        meta
     }
 }
 
@@ -410,6 +603,32 @@ mod tests {
         assert_eq!(config.document.openapi_version.as_deref(), Some("3.1.0"));
         assert!(config.document.info.contact.is_some());
         assert!(config.document.external_docs.is_some());
+    }
+
+    #[test]
+    fn exports_run_in_debug_builds_and_in_release_only_when_asked() {
+        assert!(OpenApi::new().exports_enabled(true));
+        assert!(!OpenApi::new().exports_enabled(false));
+        assert!(OpenApi::new()
+            .export_in_release(true)
+            .exports_enabled(false));
+    }
+
+    #[test]
+    fn debug_output_names_custom_provider_and_counts_transforms() {
+        struct Plain;
+        impl DocsRenderer for Plain {
+            fn render(&self, _page: &crate::domain::DocsPage) -> String {
+                String::new()
+            }
+        }
+        let config = OpenApi::new()
+            .provider(Provider::custom(Plain))
+            .transform(|_| {})
+            .transform(|_| {});
+        let text = format!("{config:?}");
+        assert!(text.contains("provider: Custom(..)"), "{text}");
+        assert!(text.contains("transforms: 2"), "{text}");
     }
 
     #[test]

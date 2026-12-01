@@ -1,0 +1,5 @@
+error: #[api] on a method needs #[api_impl] on its impl block
+ --> tests/ui/api_on_method_without_api_impl.rs:7:18
+  |
+7 |     async fn get(&self) -> &'static str {
+  |                  ^

@@ -112,8 +112,11 @@ impl DocError for DeleteUserError {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, DocError)]
+#[doc_error(body = ErrorResponse)]
 pub enum IssueTokenError {
+    /// token could not be signed
+    #[doc_error(status = 500)]
     #[error(transparent)]
     Sign(#[from] SignTokenError),
 }
@@ -123,15 +126,5 @@ impl IntoResponse for IssueTokenError {
         match self {
             Self::Sign(e) => reply(StatusCode::INTERNAL_SERVER_ERROR, "token", e.to_string()),
         }
-    }
-}
-
-impl DocError for IssueTokenError {
-    fn responses() -> Vec<(u16, &'static str)> {
-        vec![(500, "token could not be signed")]
-    }
-
-    fn describe(cx: &mut DocContext<'_>) {
-        cx.error_responses::<ErrorResponse>(&Self::responses());
     }
 }
