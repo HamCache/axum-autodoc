@@ -1,4 +1,5 @@
 mod merge;
+mod union;
 
 use crate::domain::Json;
 use merge::{encode_ref_name, merge};
@@ -40,7 +41,44 @@ fn generator(settings: SchemaSettings, path: &str) -> SchemaGenerator {
         .into_generator()
 }
 
+fn reconfigured(
+    current: &SchemaGenerator,
+    path: &str,
+    contract: fn(SchemaSettings) -> SchemaSettings,
+    configure: &dyn Fn(&mut SchemaSettings),
+) -> SchemaGenerator {
+    let mut settings = current.settings().clone();
+    configure(&mut settings);
+    generator(contract(settings), path)
+}
+
 impl Schemas {
+    pub fn configure(&mut self, configure: &dyn Fn(&mut SchemaSettings)) {
+        self.input = reconfigured(
+            &self.input,
+            INPUT_PATH,
+            SchemaSettings::for_deserialize,
+            configure,
+        );
+        self.output = reconfigured(
+            &self.output,
+            OUTPUT_PATH,
+            SchemaSettings::for_serialize,
+            configure,
+        );
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.input.definitions().is_empty() && self.output.definitions().is_empty()
+    }
+
+    pub fn fresh(&self) -> Self {
+        Self {
+            input: generator(self.input.settings().clone(), INPUT_PATH),
+            output: generator(self.output.settings().clone(), OUTPUT_PATH),
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             input: generator(SchemaSettings::draft2020_12().for_deserialize(), INPUT_PATH),
@@ -60,12 +98,25 @@ impl Schemas {
         to_domain_json(T::json_schema(&mut self.input).to_value())
     }
 
+    pub fn input_definition(&self, reference: &str) -> Option<Json> {
+        let encoded = reference
+            .strip_prefix('#')?
+            .strip_prefix(INPUT_PATH)?
+            .strip_prefix('/')?;
+        self.input
+            .definitions()
+            .iter()
+            .find(|(name, _)| encode_ref_name(name) == encoded)
+            .map(|(_, schema)| to_domain_json(schema.clone()))
+    }
+
     pub fn registry(&self) -> SchemaRegistry {
         let collect = |generator: &SchemaGenerator| -> BTreeMap<String, Json> {
             generator
-                .definitions()
-                .iter()
-                .map(|(name, schema)| (name.clone(), to_domain_json(schema.clone())))
+                .clone()
+                .take_definitions(true)
+                .into_iter()
+                .map(|(name, schema)| (name, to_domain_json(schema)))
                 .collect()
         };
         merge(collect(&self.input), collect(&self.output))

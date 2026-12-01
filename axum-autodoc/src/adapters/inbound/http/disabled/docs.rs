@@ -20,6 +20,8 @@ impl DocContext<'_> {
 
     pub fn body<T: ?Sized>(&mut self, _content_type: &str) {}
 
+    pub fn raw_body<J>(&mut self, _content_type: &str, _schema: J) {}
+
     pub fn response(&mut self, _status: u16, _description: &str) {}
 
     pub fn content_response<T: ?Sized>(&mut self, _status: u16, _content_type: &str) {}
@@ -27,6 +29,8 @@ impl DocContext<'_> {
     pub fn json_response<T: ?Sized>(&mut self, _status: u16, _description: &str) {}
 
     pub fn error_responses<T: ?Sized>(&mut self, _responses: &[(u16, &str)]) {}
+
+    pub fn raw_response<J>(&mut self, _status: u16, _content_type: &str, _schema: J) {}
 
     pub fn path_params_from<T: ?Sized>(&mut self) {}
 

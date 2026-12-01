@@ -17,7 +17,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 default = ["macros", "ts"]
-extra = ["dep:axum-extra"]
+extra = ["dep:axum-extra", "dep:futures-util"]
 macros = ["dep:axum-autodoc-macros", "dep:inventory"]
 garde = ["dep:garde", "dep:serde_html_form"]
 jwt = ["dep:jsonwebtoken"]
@@ -25,13 +25,14 @@ multipart = ["garde", "axum/multipart"]
 sse = ["dep:futures-util"]
 test-client = ["dep:tower", "dep:http-body-util"]
 ts = []
-ws = ["axum/ws", "dep:futures-util"]
+ws = ["axum/ws"]
 
 [dependencies]
 axum = "0.8"
+bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
-axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment"], optional = true }
-axum-autodoc-macros = { version = "=0.2.0", path = "../axum-autodoc-macros", optional = true }
+axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing"], optional = true }
+axum-autodoc-macros = { version = "=0.3.0", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
@@ -42,11 +43,14 @@ serde_html_form = { version = "0.4", optional = true }
 serde_json = "1"
 thiserror = "2"
 tower = { version = "0.5", features = ["util"], optional = true }
+tower-layer = "0.3"
+tower-service = "0.3"
 
 [dev-dependencies]
 async-trait = "0.1"
 garde = { version = "0.23", features = ["derive", "email"] }
 http-body-util = "0.1"
+proptest = "1.12"
 schemars = { version = "1", features = ["uuid1"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
@@ -56,6 +60,11 @@ uuid = { version = "1", features = ["v4", "serde"] }
 name = "readme"
 path = "examples/readme.rs"
 required-features = ["macros", "garde", "jwt", "ts"]
+
+[[example]]
+name = "api_surface"
+path = "examples/api_surface.rs"
+required-features = ["macros", "extra", "garde", "jwt", "ts", "multipart", "sse", "ws"]
 
 [[example]]
 name = "jwt_keys"

@@ -37,9 +37,13 @@ impl DocError for FindUserError {
 }
 ```
 
+For an enum, derive it instead: one `#[doc_error(status = ..)]` per variant, its `///` line as the description and an enum-level `#[doc_error(body = ..)]` as the JSON body they share. A variant without a status, a status outside 100 to 599, a `status` on the enum itself or a `body` on a variant does not compile. [Error responses](/guide/error-responses) has the full example.
+
 ## Responses: `DocOutput`
 
 `DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>` and `Result<T, E: DocError>` are already covered; implement it for your own `IntoResponse` types.
+
+To document the response of a value you return without a type of its own, wrap it: `Documented::new(value)` is a `Documented<R, D>` that forwards `IntoResponse` from `R` and documents `D: DocOutput`. `#[api(response(.., body = ..))]` on a handler that returns `impl IntoResponse` writes that wrapper for you ([Route details](/guide/route-details#impl-intoresponse)).
 
 ## `DocContext`
 

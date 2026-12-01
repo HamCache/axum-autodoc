@@ -8,7 +8,7 @@ description: "Upload<T> reads a multipart/form-data body into one validated stru
 With the `multipart` feature, `Upload<T>` reads a `multipart/form-data` body into one struct, validates it and documents it. It turns on `garde`.
 
 ```toml
-axum-autodoc = { version = "0.2", features = ["multipart"] }
+axum-autodoc = { version = "0.3", features = ["multipart"] }
 ```
 
 ## One struct for the form

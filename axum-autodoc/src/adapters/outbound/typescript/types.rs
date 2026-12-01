@@ -9,6 +9,38 @@ const RESERVED: &[&str] = &[
     "ClientConfig",
     "SendOptions",
     "Client",
+    "Fetcher",
+    "HeaderSource",
+    "RequestHook",
+    "ResponseHook",
+    "HttpError",
+    "Plain",
+    "Input",
+    "Data",
+    "ErrorOf",
+    "Reviver",
+    "Revivers",
+    "Primitive",
+    "Revised",
+    "Resolved",
+    "reviveDate",
+    "reviveObject",
+    "reviveRecord",
+    "reviveArray",
+    "reviveTuple",
+    "reviveAll",
+    "reviveVariants",
+    "Variant",
+    "resolveBaseUrl",
+    "createClient",
+    "createSender",
+    "callable",
+    "openSocket",
+    "segment",
+    "isRecord",
+    "scalar",
+    "asList",
+    "mergeHeaders",
     "Response",
     "RequestInit",
     "Headers",
@@ -233,6 +265,7 @@ fn render_primitive(type_name: &str, schema: &Json, indent: usize) -> String {
         "string" if schema.get("format").and_then(Json::as_str) == Some("binary") => {
             "Blob".to_string()
         }
+        "string" if is_date_format(schema) => "Date".to_string(),
         "string" => "string".to_string(),
         "integer" | "number" => "number".to_string(),
         "boolean" => "boolean".to_string(),
@@ -241,6 +274,13 @@ fn render_primitive(type_name: &str, schema: &Json, indent: usize) -> String {
         "object" => render_object(schema, indent),
         _ => "unknown".to_string(),
     }
+}
+
+pub fn is_date_format(schema: &Json) -> bool {
+    matches!(
+        schema.get("format").and_then(Json::as_str),
+        Some("date-time" | "date")
+    )
 }
 
 fn render_array(schema: &Json, indent: usize) -> String {

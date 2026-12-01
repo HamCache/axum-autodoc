@@ -1,8 +1,8 @@
 use super::context::DocContext;
 use super::input::binary_schema;
 use super::responses::{Created, NoContent};
-use super::status::describe_moved;
-use crate::domain::Operation;
+use super::status::{describe_moved, describe_redirect};
+use crate::domain::{Json as Schema, Operation, ResponseHeader};
 use axum::body::{Body, Bytes};
 use axum::extract::Extension;
 use axum::http::{HeaderMap, StatusCode};
@@ -10,6 +10,7 @@ use axum::response::{AppendHeaders, Html, Redirect, Response};
 use axum::Json;
 use schemars::JsonSchema;
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 
 pub trait DocOutput {
@@ -26,7 +27,37 @@ pub trait DocError {
     }
 }
 
-pub trait DocPart {}
+pub trait DocPart {
+    fn add_headers(_headers: &mut BTreeMap<String, ResponseHeader>) {}
+}
+
+pub(crate) fn header(headers: &mut BTreeMap<String, ResponseHeader>, name: &str, required: bool) {
+    ResponseHeader {
+        description: None,
+        required,
+        schema: Schema::object([("type", Schema::string("string"))]),
+    }
+    .insert_into(headers, name);
+}
+
+pub(crate) fn describe_with_headers<T: DocOutput>(
+    cx: &mut DocContext<'_>,
+    target: Option<u16>,
+    add: impl Fn(&mut BTreeMap<String, ResponseHeader>),
+) {
+    let saved = std::mem::take(&mut cx.operation().responses);
+    match target {
+        Some(target) => describe_moved::<T>(cx, target),
+        None => T::describe(cx),
+    }
+    let added = std::mem::replace(&mut cx.operation().responses, saved);
+    for (status, mut response) in added {
+        if (200..400).contains(&status) || Some(status) == target {
+            add(&mut response.headers);
+        }
+        cx.operation().add_response(status, response);
+    }
+}
 
 impl DocPart for HeaderMap {}
 impl<K, V, const N: usize> DocPart for [(K, V); N] {}
@@ -183,13 +214,17 @@ macro_rules! impl_part_tuples {
     ($($part:ident),+) => {
         impl<$($part: DocPart,)+ T: DocOutput> DocOutput for ($($part,)+ T) {
             fn describe(cx: &mut DocContext<'_>) {
-                T::describe(cx);
+                describe_with_headers::<T>(cx, None, |headers| {
+                    $($part::add_headers(headers);)+
+                });
             }
         }
 
         impl<$($part: DocPart,)+ T: DocOutput> DocOutput for (StatusCode, $($part,)+ T) {
             fn describe(cx: &mut DocContext<'_>) {
-                describe_moved::<T>(cx, Operation::DEFAULT_STATUS);
+                describe_with_headers::<T>(cx, Some(Operation::DEFAULT_STATUS), |headers| {
+                    $($part::add_headers(headers);)+
+                });
             }
         }
     };
@@ -237,6 +272,10 @@ impl DocError for Redirect {
     fn responses() -> Vec<(u16, &'static str)> {
         vec![(303, "Redirect"), (307, "Redirect"), (308, "Redirect")]
     }
+
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_redirect(cx);
+    }
 }
 
 impl DocError for Response {
@@ -246,5 +285,17 @@ impl DocError for Response {
 
     fn describe(cx: &mut DocContext<'_>) {
         cx.response(Operation::DEFAULT_STATUS, "");
+    }
+}
+
+impl DocOutput for bytes::BytesMut {
+    fn describe(cx: &mut DocContext<'_>) {
+        octet_stream(cx);
+    }
+}
+
+impl<T: JsonSchema> DocOutput for axum::Form<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.content_response::<T>(200, "application/x-www-form-urlencoded");
     }
 }

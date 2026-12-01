@@ -59,7 +59,7 @@ impl<T: Serialize + 'static> IntoResponse for EventStream<T> {
 mod docs {
     use super::EventStream;
     use crate::adapters::inbound::http::context::DocContext;
-    use crate::adapters::inbound::http::output::DocOutput;
+    use crate::adapters::inbound::http::output::{header, DocOutput};
     use crate::domain::{Json, MediaType, Response};
     use axum::response::Sse;
     use schemars::JsonSchema;
@@ -89,8 +89,12 @@ mod docs {
         if let Some(item) = item {
             media = media.with_item_schema(item);
         }
+        let mut headers = BTreeMap::new();
+        header(&mut headers, "Cache-Control", true);
         let response = Response {
+            summary: None,
             description: "OK".to_string(),
+            headers,
             content: BTreeMap::from([(EVENT_STREAM.to_string(), media)]),
         };
         cx.operation().add_response(200, response);

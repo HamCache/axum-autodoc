@@ -3,12 +3,16 @@ use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use axum_autodoc::error::AuthenticateError;
 use axum_autodoc::openapi::ParameterLocation;
+use axum_autodoc::routing;
 use axum_autodoc::{
-    api, ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput, JwtKeys,
-    NoContent, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme,
+    api, api_impl, ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput,
+    DocsPage, DocsRenderer, JwtKeys, NoContent, OpenApi, Provider, Query, ScalarRenderer,
+    SecurityScheme,
 };
 use garde::Validate;
+use schemars::generate::SchemaSettings;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::future::{ready, Future};
@@ -35,7 +39,7 @@ struct Search {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Claims {
+pub(crate) struct Claims {
     sub: String,
     exp: u64,
 }
@@ -46,7 +50,7 @@ struct ErrorResponse {
 }
 
 #[derive(Clone)]
-struct AppState {
+pub(crate) struct AppState {
     jwt: JwtKeys,
     api_key: ExpectedApiKey,
 }
@@ -87,6 +91,44 @@ impl DocError for FindUserError {
 
     fn describe(cx: &mut DocContext<'_>) {
         cx.error_responses::<ErrorResponse>(&Self::responses());
+    }
+}
+
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct Profile {
+    id: String,
+    display_name: String,
+}
+
+#[derive(DocError)]
+#[doc_error(body = ErrorResponse)]
+#[allow(dead_code)]
+pub(crate) enum ProfileError {
+    /// Missing or expired access token
+    #[doc_error(status = 401)]
+    Unauthorized,
+    /// Profile not found
+    #[doc_error(status = 404)]
+    NotFound,
+    /// Profile store unavailable
+    #[doc_error(status = 500)]
+    StoreUnavailable,
+}
+
+impl IntoResponse for ProfileError {
+    fn into_response(self) -> Response {
+        let (status, message) = match self {
+            Self::Unauthorized => (StatusCode::UNAUTHORIZED, "Missing or expired access token"),
+            Self::NotFound => (StatusCode::NOT_FOUND, "Profile not found"),
+            Self::StoreUnavailable => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Profile store unavailable",
+            ),
+        };
+        let body = ErrorResponse {
+            message: message.to_string(),
+        };
+        (status, Json(body)).into_response()
     }
 }
 
@@ -194,6 +236,33 @@ async fn find_user(Path(id): Path<u32>) -> Result<Json<User>, FindUserError> {
     }
 }
 
+#[api(summary = "Read your profile")]
+pub(crate) async fn profile(
+    auth: Result<Auth<Claims>, AuthenticateError>,
+) -> Result<Json<Profile>, ProfileError> {
+    let Auth(claims) = auth.map_err(|_| ProfileError::Unauthorized)?;
+    match claims.sub.as_str() {
+        "" => Err(ProfileError::NotFound),
+        sub => Ok(Json(Profile {
+            id: sub.to_string(),
+            display_name: "Ann".to_string(),
+        })),
+    }
+}
+
+#[api(
+    summary = "Read your profile settings",
+    response(
+        401,
+        "Missing or expired access token",
+        body = Json<ErrorResponse>
+    ),
+    response(500, "Profile store unavailable", body = Json<ErrorResponse>)
+)]
+pub(crate) async fn profile_settings(Auth(claims): Auth<Claims>) -> Json<Vec<String>> {
+    Json(vec![claims.sub])
+}
+
 #[api(summary = "Create a user")]
 async fn create_user(Auth(_claims): Auth<Claims>, Body(body): Body<NewUser>) -> Created<User> {
     Created(User {
@@ -234,6 +303,183 @@ async fn tenant(TenantId(id): TenantId) -> String {
 #[api(hide)]
 async fn health() -> &'static str {
     "ok"
+}
+
+#[allow(
+    dead_code,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl,
+    clippy::wildcard_imports
+)]
+mod composition {
+    use super::*;
+
+    fn users_v1() -> ApiRouter<AppState> {
+        ApiRouter::new()
+            .tag("Users")
+            .get("/", list_users)
+            .get("/{id}", find_user)
+    }
+
+    async fn status() -> &'static str {
+        "up"
+    }
+
+    fn status_routes() -> ApiRouter<AppState> {
+        ApiRouter::new().get("/status", status)
+    }
+
+    fn composed() -> ApiRouter<AppState> {
+        ApiRouter::new()
+            .schema_settings(|settings: &mut SchemaSettings| {
+                settings.untagged_enum_variant_titles = true;
+            })
+            .openapi(openapi())
+            .model::<Profile>()
+            .route("/people", routing::get(list_users).post(create_user))
+            .nest("/v1/users", users_v1())
+            .merge(status_routes())
+    }
+}
+
+#[allow(
+    dead_code,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl,
+    clippy::wildcard_imports
+)]
+mod responses {
+    use super::*;
+
+    #[api(
+        summary = "Invite a user",
+        example(
+            "ann",
+            "{\"name\": \"Ann\", \"email\": \"ann@example.com\"}"
+        ),
+        response(
+            201,
+            "The invited user",
+            body = Json<User>,
+            header("location", String, "Where the user can be read"),
+            example(
+                "ann",
+                "{\"id\": 1, \"name\": \"Ann\", \"nickname\": null}"
+            )
+        ),
+        response(409, "The email is already invited", body = Json<ErrorResponse>)
+    )]
+    async fn invite(Body(body): Body<NewUser>) -> impl IntoResponse {
+        let user = User {
+            id: 1,
+            name: body.name,
+            nickname: None,
+        };
+        (StatusCode::CREATED, [("location", "/users/1")], Json(user))
+    }
+
+    fn rate_limit_detail() -> Detail {
+        Detail::new()
+            .response_with::<Json<ErrorResponse>>(429, "Too many requests")
+            .response_header::<u32>(429, "retry-after", "Seconds until the limit resets")
+            .response_summary(429, "Rate limited")
+            .request_example(
+                "ann",
+                serde_json::json!({ "name": "Ann", "email": "ann@example.com" }),
+            )
+            .response_example(
+                429,
+                "busy",
+                serde_json::json!({ "message": "Try again in a minute" }),
+            )
+            .security_scopes("oauth", ["users:write"])
+    }
+
+    struct Accounts;
+
+    #[api_impl]
+    impl Accounts {
+        /// List the accounts
+        #[api(tag = "Accounts", response(200, "All accounts"))]
+        async fn list() -> Json<Vec<User>> {
+            Json(Vec::new())
+        }
+    }
+
+    fn accounts() -> ApiRouter<AppState> {
+        ApiRouter::new().get("/accounts", Accounts::list)
+    }
+}
+
+#[allow(dead_code, clippy::wildcard_imports)]
+mod hooks {
+    use super::*;
+
+    struct Redoc;
+
+    impl DocsRenderer for Redoc {
+        fn render(&self, page: &DocsPage) -> String {
+            format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+        }
+    }
+
+    fn openapi_hooks() -> OpenApi {
+        OpenApi::new()
+            .security_scheme(
+                "bearer",
+                SecurityScheme::Http {
+                    scheme: "bearer".to_string(),
+                    bearer_format: Some("JWT".to_string()),
+                },
+            )
+            .security_scheme_description("bearer", "A signed access token")
+            .transform(|document| document["x-audience"] = serde_json::json!("public"))
+            .export_spec("web/openapi.json")
+            .export_in_release(false)
+            .provider(Provider::custom(Redoc))
+    }
+
+    fn protect_docs<S: Clone + Send + Sync + 'static>(router: ApiRouter<S>) -> ApiRouter<S> {
+        router.map_docs(|docs| docs.layer(axum::middleware::from_fn(require_key)))
+    }
+
+    async fn require_key(
+        request: axum::extract::Request,
+        next: axum::middleware::Next,
+    ) -> Response {
+        if request.headers().contains_key("x-api-key") {
+            next.run(request).await
+        } else {
+            StatusCode::UNAUTHORIZED.into_response()
+        }
+    }
+
+    fn oauth() -> OpenApi {
+        use axum_autodoc::openapi::{OAuthFlow, OAuthFlows};
+
+        let flow = OAuthFlow {
+            authorization_url: Some("https://auth.example.com/authorize".to_string()),
+            token_url: Some("https://auth.example.com/token".to_string()),
+            scopes: [(
+                "users:write".to_string(),
+                "Create and edit users".to_string(),
+            )]
+            .into(),
+            ..OAuthFlow::default()
+        };
+        OpenApi::new().security_scheme(
+            "oauth",
+            SecurityScheme::OAuth2 {
+                flows: OAuthFlows {
+                    authorization_code: Some(flow),
+                    ..OAuthFlows::default()
+                },
+                description: None,
+                deprecated: false,
+                oauth2_metadata_url: None,
+            },
+        )
+    }
 }
 
 fn openapi() -> OpenApi {
@@ -296,6 +542,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .guard(Detail::new().tag("Admin"))
                 .delete("/users", purge)
         })
+        .get("/profile", profile)
+        .get("/profile/settings", profile_settings)
         .try_finish(state)?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3001").await?;

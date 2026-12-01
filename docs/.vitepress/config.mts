@@ -26,6 +26,8 @@ const sidebar = [
     items: [
       { text: "What gets inferred", link: "/guide/inference" },
       { text: "Route details", link: "/guide/route-details" },
+      { text: "Error responses", link: "/guide/error-responses" },
+      { text: "Composing routers", link: "/guide/composition" },
       { text: "Validation", link: "/guide/validation" },
       { text: "Authentication", link: "/guide/auth" },
     ],
@@ -272,7 +274,7 @@ export default defineConfig({
       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
       {
-        text: "0.2",
+        text: "0.3",
         items: [
           { text: "Changelog", link: `${repo}/blob/main/CHANGELOG.md` },
           { text: "crates.io", link: "https://crates.io/crates/axum-autodoc" },

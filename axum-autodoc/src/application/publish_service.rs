@@ -73,6 +73,10 @@ impl PublishService {
         Ok(renderer.render(document))
     }
 
+    pub fn export_spec(&self, spec: &str, target: &str) -> Result<(), ArtifactWriteError> {
+        self.writer.write(target, spec)
+    }
+
     pub fn export_client(
         &self,
         document: &Document,
@@ -203,6 +207,30 @@ mod tests {
             files,
             vec![("web/api.ts".to_string(), "paths=0".to_string())]
         );
+    }
+
+    #[test]
+    fn exports_spec_through_writer() {
+        let writer = Arc::new(MemoryWriter::default());
+        let s = service(Arc::clone(&writer), false);
+        assert_eq!(s.export_spec("{}", "api/openapi.json"), Ok(()));
+        let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
+        assert_eq!(
+            files,
+            vec![("api/openapi.json".to_string(), "{}".to_string())]
+        );
+    }
+
+    #[test]
+    fn export_spec_reports_write_errors() {
+        let failing = Arc::new(MemoryWriter {
+            fail: true,
+            ..MemoryWriter::default()
+        });
+        assert!(matches!(
+            service(failing, false).export_spec("{}", "a.json"),
+            Err(ArtifactWriteError { .. })
+        ));
     }
 
     #[test]

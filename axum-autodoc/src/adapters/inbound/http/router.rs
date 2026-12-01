@@ -1,21 +1,29 @@
-use super::config::{Detail, OpenApi};
-use super::context::DocContext;
+use super::config::{Detail, OpenApi, Transform};
+use super::context::{describe_status, DocContext};
 use super::handler::DocHandler;
-use super::routing::method_router;
+use super::routing::{on, ApiMethodRouter, MethodFilter, PendingEndpoint};
 use crate::adapters::outbound::{FsArtifactWriter, JsonSpecSerializer, Schemas};
 use crate::application::{DocumentService, ExportClientError, PublishService};
 use crate::domain::{
-    ClientRenderer, Document, Endpoint, EndpointMeta, Method, RoutePath, SerializeError,
+    ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, RoutePath, SerializeError,
+    SpecSerializer,
 };
 use axum::body::Bytes;
+use axum::extract::Request;
 use axum::handler::Handler;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
-use axum::routing::{self, MethodRouter};
+use axum::routing::{self, MethodRouter, Route};
 use axum::Router;
-use std::any::type_name;
+use schemars::generate::SchemaSettings;
+use schemars::JsonSchema;
+use std::collections::HashSet;
+use std::convert::Infallible;
+use std::ops::Range;
 use std::sync::Arc;
 use thiserror::Error;
+use tower_layer::Layer;
+use tower_service::Service;
 
 #[derive(Debug, Error)]
 #[non_exhaustive]
@@ -24,22 +32,165 @@ pub enum FinishError {
     Serialize(#[from] SerializeError),
     #[error(transparent)]
     Export(#[from] ExportClientError),
+    #[error("route {path} is used by both the documentation and your routes")]
+    RouteConflict { path: String },
 }
 
 #[derive(Debug, Clone, Default)]
-struct Scope {
-    prefix: String,
+pub(super) struct Scope {
+    pub(super) prefix: String,
+    pub(super) meta: EndpointMeta,
+    entries: Vec<ScopeEntry>,
+}
+
+#[derive(Debug, Clone)]
+enum ScopeEntry {
+    Tag(String),
+    Guard(Detail),
+}
+
+impl Scope {
+    fn resolve(&self, schemas: &mut Schemas) -> EndpointMeta {
+        let mut meta = EndpointMeta::default();
+        for entry in &self.entries {
+            meta.merge(match entry {
+                ScopeEntry::Tag(tag) => EndpointMeta {
+                    tags: vec![tag.clone()],
+                    ..EndpointMeta::default()
+                },
+                ScopeEntry::Guard(detail) => detail.clone().resolve(schemas),
+            });
+        }
+        meta
+    }
+
+    fn guarded(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| matches!(entry, ScopeEntry::Guard(_)))
+    }
+}
+
+struct DocsHook<S>(Box<dyn FnOnce(Router<S>) -> Router<S> + Send>);
+
+impl<S> std::fmt::Debug for DocsHook<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DocsHook(..)")
+    }
+}
+
+struct TransformedSpec {
+    inner: Arc<dyn SpecSerializer>,
+    transforms: Vec<Transform>,
+}
+
+impl SpecSerializer for TransformedSpec {
+    fn serialize(&self, document: &Document) -> Result<String, SerializeError> {
+        let text = self.inner.serialize(document)?;
+        let mut value: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| SerializeError(e.to_string()))?;
+        for transform in &self.transforms {
+            transform(&mut value);
+        }
+        serde_json::to_string_pretty(&value).map_err(|e| SerializeError(e.to_string()))
+    }
+}
+
+#[derive(Debug)]
+struct Part {
+    schemas: Schemas,
+    endpoints: Range<usize>,
+    models: Vec<Json>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Placement {
+    Under,
+    Over,
+}
+
+impl Placement {
+    fn apply(self, target: &mut EndpointMeta, meta: EndpointMeta) {
+        match self {
+            Self::Under => {
+                let own = std::mem::replace(target, meta);
+                target.merge(own);
+            }
+            Self::Over => target.merge(meta),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Overlay {
+    part: usize,
+    endpoints: Vec<usize>,
     meta: EndpointMeta,
+    placement: Placement,
+}
+
+impl Overlay {
+    fn shifted(mut self, parts: usize, endpoints: usize) -> Self {
+        self.part += parts;
+        for index in &mut self.endpoints {
+            *index += endpoints;
+        }
+        self
+    }
+}
+
+#[derive(Debug)]
+struct Absorbed {
+    parts: Vec<Part>,
+    endpoints: Vec<Endpoint>,
+    overlays: Vec<Overlay>,
+    served: Vec<Served>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Served {
+    Path(RoutePath),
+    Subtree(RoutePath),
+}
+
+impl Served {
+    fn under(self, prefix: &RoutePath) -> Self {
+        match self {
+            Self::Path(path) => Self::Path(RoutePath::nested(prefix.raw(), path.raw())),
+            Self::Subtree(path) => Self::Subtree(RoutePath::nested(prefix.raw(), path.raw())),
+        }
+    }
+
+    fn exact(&self) -> Option<String> {
+        match self {
+            Self::Path(path) => Some(path.raw().to_string()),
+            Self::Subtree(_) => None,
+        }
+    }
+
+    fn covers(&self, docs_path: &str) -> bool {
+        match self {
+            Self::Path(_) => false,
+            Self::Subtree(prefix) => docs_path
+                .strip_prefix(prefix.raw())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
+        }
+    }
 }
 
 #[derive(Debug)]
 pub struct ApiRouter<S = ()> {
-    router: Router<S>,
-    schemas: Schemas,
-    endpoints: Vec<Endpoint>,
-    last: Vec<usize>,
+    pub(super) router: Router<S>,
+    pub(super) schemas: Schemas,
+    pub(super) endpoints: Vec<Endpoint>,
+    models: Vec<Json>,
+    parts: Vec<Part>,
+    overlays: Vec<Overlay>,
+    docs_hooks: Vec<DocsHook<S>>,
+    pub(super) last: Vec<usize>,
+    pub(super) served: Vec<Served>,
     openapi: OpenApi,
-    scope: Scope,
+    pub(super) scope: Scope,
 }
 
 impl<S: Clone + Send + Sync + 'static> Default for ApiRouter<S> {
@@ -49,15 +200,16 @@ impl<S: Clone + Send + Sync + 'static> Default for ApiRouter<S> {
 }
 
 macro_rules! method_fns {
-    ($($name:ident => $method:ident),* $(,)?) => {
+    ($($name:ident),* $(,)?) => {
         $(
             #[must_use]
+            #[track_caller]
             pub fn $name<H, T, D>(self, path: &str, handler: H) -> Self
             where
                 H: Handler<T, S> + DocHandler<D>,
                 T: 'static,
             {
-                self.route(Method::$method, path, handler)
+                self.route(path, super::routing::$name(handler))
             }
         )*
     };
@@ -69,7 +221,12 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             router: Router::new(),
             schemas: Schemas::new(),
             endpoints: Vec::new(),
+            models: Vec::new(),
+            parts: Vec::new(),
+            overlays: Vec::new(),
+            docs_hooks: Vec::new(),
             last: Vec::new(),
+            served: Vec::new(),
             openapi: OpenApi::default(),
             scope: Scope::default(),
         }
@@ -82,68 +239,92 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     method_fns! {
-        get => Get,
-        post => Post,
-        put => Put,
-        patch => Patch,
-        delete => Delete,
-        head => Head,
-        options => Options,
-        trace => Trace,
+        get,
+        post,
+        put,
+        patch,
+        delete,
+        head,
+        options,
+        trace,
+        connect,
     }
 
     #[must_use]
-    pub fn route<H, T, D>(mut self, method: Method, path: &str, handler: H) -> Self
+    #[track_caller]
+    pub fn route(mut self, path: &str, method_router: ApiMethodRouter<S>) -> Self {
+        let route = RoutePath::nested(&self.scope.prefix, path);
+        let start = self.endpoints.len();
+        for pending in method_router.endpoints {
+            let endpoint = self.document_endpoint(&route, pending);
+            self.endpoints.push(endpoint);
+        }
+        self.last = (start..self.endpoints.len()).collect();
+        if self.endpoints.len() == start {
+            self.served.push(Served::Path(route.clone()));
+        }
+        self.router = self.router.route(route.raw(), method_router.router);
+        self
+    }
+
+    #[must_use]
+    #[track_caller]
+    pub fn route_method<H, T, D>(self, method: Method, path: &str, handler: H) -> Self
     where
         H: Handler<T, S> + DocHandler<D>,
         T: 'static,
     {
-        let route = RoutePath::nested(&self.scope.prefix, path);
-        let mut cx = DocContext::new(method, &route, &mut self.schemas);
-        H::describe(&mut cx);
+        self.route(path, on(MethodFilter::of(method), handler))
+    }
+
+    fn document_endpoint(&mut self, route: &RoutePath, pending: PendingEndpoint) -> Endpoint {
+        let mut cx = DocContext::new(pending.method, route, &mut self.schemas);
+        (pending.describe)(&mut cx);
         let (operation, security_schemes) = cx.finish();
 
-        let handler_name = type_name::<H>();
-        let mut endpoint = Endpoint::new(method, route.clone(), operation);
-        endpoint.handler = Some(handler_name.to_string());
+        let mut endpoint = Endpoint::new(pending.method, route.clone(), operation);
+        endpoint.handler = Some(pending.operation_handler());
         endpoint.security_schemes = security_schemes;
         endpoint.meta = self.scope.meta.clone();
         #[cfg(feature = "macros")]
-        if let Some(meta) = super::meta::lookup(handler_name) {
+        if let Some(meta) = super::meta::lookup(pending.handler, &mut self.schemas) {
             endpoint.meta.merge(meta);
         }
-
-        self.last = vec![self.endpoints.len()];
-        self.endpoints.push(endpoint);
-        self.router = self
-            .router
-            .route(route.raw(), method_router(method, handler));
-        self
+        endpoint
     }
 
     #[must_use]
     pub fn detail(mut self, detail: &Detail) -> Self {
-        for index in &self.last {
-            if let Some(endpoint) = self.endpoints.get_mut(*index) {
-                endpoint.meta.merge(detail.0.clone());
-            }
-        }
+        let meta = detail.clone().resolve(&mut self.schemas);
+        self.overlay(self.last.clone(), meta, Placement::Over);
         self
+    }
+
+    fn overlay(&mut self, endpoints: Vec<usize>, meta: EndpointMeta, placement: Placement) {
+        self.overlays.push(Overlay {
+            part: self.parts.len(),
+            endpoints,
+            meta,
+            placement,
+        });
     }
 
     #[must_use]
     pub fn tag(mut self, tag: &str) -> Self {
-        self.scope.meta.merge(EndpointMeta {
-            tags: vec![tag.to_string()],
-            ..EndpointMeta::default()
-        });
+        self.scope.entries.push(ScopeEntry::Tag(tag.to_string()));
+        self.rescope();
         self
     }
 
     #[must_use]
     pub fn guard(mut self, detail: Detail) -> Self {
-        self.scope.meta.merge(detail.0);
+        self.scope.entries.push(ScopeEntry::Guard(detail));
+        self.rescope();
         self
+    }
+
+    fn rescope(&mut self) {
+        self.scope.meta = self.scope.resolve(&mut self.schemas);
     }
 
     #[must_use]
@@ -153,8 +334,101 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let start = self.endpoints.len();
         let mut inner = build(self);
         inner.scope = outer;
+        inner.rescope();
         inner.last = (start..inner.endpoints.len()).collect();
         inner
+    }
+
+    #[must_use]
+    #[track_caller]
+    pub fn fallback<H, T>(mut self, handler: H) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        self.router = self.router.fallback(handler);
+        self
+    }
+
+    #[must_use]
+    pub fn method_not_allowed_fallback<H, T>(mut self, handler: H) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        self.router = self.router.method_not_allowed_fallback(handler);
+        self
+    }
+
+    #[must_use]
+    pub fn reset_fallback(mut self) -> Self {
+        self.router = self.router.reset_fallback();
+        self
+    }
+
+    #[must_use]
+    pub fn route_service<T>(mut self, path: &str, service: T) -> Self
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse,
+        T::Future: Send + 'static,
+    {
+        let route = RoutePath::nested(&self.scope.prefix, path);
+        self.served.push(Served::Path(route.clone()));
+        self.router = self.router.route_service(route.raw(), service);
+        self
+    }
+
+    #[must_use]
+    #[track_caller]
+    pub fn nest_service<T>(mut self, path: &str, service: T) -> Self
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse,
+        T::Future: Send + 'static,
+    {
+        let prefix = RoutePath::nested(&self.scope.prefix, path);
+        self.served.push(Served::Subtree(prefix.clone()));
+        self.router = self.router.nest_service(prefix.raw(), service);
+        self
+    }
+
+    #[must_use]
+    pub fn fallback_service<T>(mut self, service: T) -> Self
+    where
+        T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
+        T::Response: IntoResponse,
+        T::Future: Send + 'static,
+    {
+        self.router = self.router.fallback_service(service);
+        self
+    }
+
+    #[must_use]
+    pub fn layer<L>(mut self, layer: L) -> Self
+    where
+        L: Layer<Route> + Clone + Send + Sync + 'static,
+        L::Service: Service<Request> + Clone + Send + Sync + 'static,
+        <L::Service as Service<Request>>::Response: IntoResponse + 'static,
+        <L::Service as Service<Request>>::Error: Into<Infallible> + 'static,
+        <L::Service as Service<Request>>::Future: Send + 'static,
+    {
+        self.router = self.router.layer(layer);
+        self
+    }
+
+    #[must_use]
+    #[track_caller]
+    pub fn route_layer<L>(mut self, layer: L) -> Self
+    where
+        L: Layer<Route> + Clone + Send + Sync + 'static,
+        L::Service: Service<Request> + Clone + Send + Sync + 'static,
+        <L::Service as Service<Request>>::Response: IntoResponse + 'static,
+        <L::Service as Service<Request>>::Error: Into<Infallible> + 'static,
+        <L::Service as Service<Request>>::Future: Send + 'static,
+    {
+        self.router = self.router.route_layer(layer);
+        self
     }
 
     #[must_use]
@@ -163,16 +437,189 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
-    pub fn document(&self) -> Document {
-        let registry = self.schemas.registry();
-        let mut endpoints = self.endpoints.clone();
-        for endpoint in &mut endpoints {
-            endpoint
-                .operation
-                .for_each_schema_mut(|schema| registry.rewrite(schema));
+    /// Serves `router` under `path` and documents its routes under that prefix, as one router
+    /// built with [`group`](Self::group) would.
+    ///
+    /// This router's [`OpenApi`] config wins: the inner router's `openapi(..)` and `map_docs(..)`
+    /// are ignored. The inner router keeps its own `schema_settings(..)`, and this router's
+    /// settings do not reach it. This router's scope (`tag`, `guard` and an enclosing `group`
+    /// prefix) applies to the nested routes; a guard's body schema on them is generated under this
+    /// router's settings and shares its component with this router's own routes. A `detail(..)`
+    /// right after `nest` applies to every nested route, its schemas generated the same way.
+    ///
+    /// # Panics
+    ///
+    /// Panics where axum's `Router::nest` does: nesting at `/` ("Nesting at the root is no
+    /// longer supported") or a nested route that overlaps one already added.
+    #[must_use]
+    #[track_caller]
+    pub fn nest(mut self, path: &str, router: ApiRouter<S>) -> Self {
+        let prefix = RoutePath::nested(&self.scope.prefix, path);
+        let (inner, absorbed) = router.split();
+        self.router = self.router.nest(prefix.raw(), inner);
+        self.absorb(absorbed, Some(&prefix));
+        self
+    }
+
+    /// Serves `router`'s routes beside this router's and documents them as one router would.
+    ///
+    /// This router's [`OpenApi`] config wins: the inner router's `openapi(..)` and `map_docs(..)`
+    /// are ignored. The inner router keeps its own `schema_settings(..)`, and this router's
+    /// settings do not reach it. This router's `tag` and `guard` scope applies to the merged
+    /// routes, and an enclosing `group` prefix does not, as axum's merge takes none; a guard's
+    /// body schema on them is generated under this router's settings and shares its component
+    /// with this router's own routes. A `detail(..)` right after `merge` applies to every merged
+    /// route, its schemas generated the same way.
+    ///
+    /// # Panics
+    ///
+    /// Panics where axum's `Router::merge` does, for example on a route that overlaps one
+    /// already added.
+    #[must_use]
+    #[track_caller]
+    pub fn merge(mut self, router: ApiRouter<S>) -> Self {
+        let (inner, absorbed) = router.split();
+        self.router = self.router.merge(inner);
+        self.absorb(absorbed, None);
+        self
+    }
+
+    #[must_use]
+    pub fn map_docs(mut self, map: impl FnOnce(Router<S>) -> Router<S> + Send + 'static) -> Self {
+        self.docs_hooks.push(DocsHook(Box::new(map)));
+        self
+    }
+
+    #[must_use]
+    pub fn model<T: JsonSchema>(mut self) -> Self {
+        let model = self.schemas.output::<T>();
+        self.models.push(model);
+        self
+    }
+
+    /// Configures the schemars settings of this router's request and response schema generators.
+    ///
+    /// Call it before the first route, guard, detail or model. The settings reach this router's
+    /// registry only: a router passed to [`nest`](Self::nest) or [`merge`](Self::merge) keeps its
+    /// own, so call `schema_settings` on it too.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a route, guard or model was added before it, or a detail already generated a
+    /// schema.
+    #[must_use]
+    #[track_caller]
+    pub fn schema_settings(mut self, configure: impl Fn(&mut SchemaSettings)) -> Self {
+        assert!(
+            self.endpoints.is_empty()
+                && self.parts.is_empty()
+                && self.models.is_empty()
+                && !self.scope.guarded()
+                && self.schemas.is_empty(),
+            "ApiRouter::schema_settings must be called before the first route, guard, detail or model"
+        );
+        self.schemas.configure(&configure);
+        self
+    }
+
+    fn own_start(&self) -> usize {
+        self.parts.last().map_or(0, |part| part.endpoints.end)
+    }
+
+    fn seal(&mut self) {
+        let start = self.own_start();
+        if self.endpoints.len() == start && self.models.is_empty() && self.schemas.is_empty() {
+            return;
         }
-        DocumentService::new(self.openapi.document.clone())
-            .assemble(endpoints, registry.into_components())
+        let fresh = self.schemas.fresh();
+        self.parts.push(Part {
+            schemas: std::mem::replace(&mut self.schemas, fresh),
+            endpoints: start..self.endpoints.len(),
+            models: std::mem::take(&mut self.models),
+        });
+        self.rescope();
+    }
+
+    fn split(mut self) -> (Router<S>, Absorbed) {
+        self.seal();
+        let absorbed = Absorbed {
+            parts: self.parts,
+            endpoints: self.endpoints,
+            overlays: self.overlays,
+            served: self.served,
+        };
+        (self.router, absorbed)
+    }
+
+    fn absorb(&mut self, absorbed: Absorbed, prefix: Option<&RoutePath>) {
+        let Absorbed {
+            parts,
+            mut endpoints,
+            overlays,
+            served,
+        } = absorbed;
+        self.seal();
+        let offset = self.endpoints.len();
+        let base = self.parts.len();
+        if let Some(prefix) = prefix {
+            for endpoint in &mut endpoints {
+                endpoint.path = RoutePath::nested(prefix.raw(), endpoint.path.raw());
+            }
+        }
+        for mut part in parts {
+            part.endpoints = part.endpoints.start + offset..part.endpoints.end + offset;
+            self.parts.push(part);
+        }
+        self.overlays.extend(
+            overlays
+                .into_iter()
+                .map(|overlay| overlay.shifted(base, offset)),
+        );
+        self.served
+            .extend(served.into_iter().map(|claim| match prefix {
+                Some(prefix) => claim.under(prefix),
+                None => claim,
+            }));
+        self.endpoints.extend(endpoints);
+        self.last = (offset..self.endpoints.len()).collect();
+        self.overlay(self.last.clone(), self.scope.meta.clone(), Placement::Under);
+    }
+
+    pub fn document(&self) -> Document {
+        let own = (
+            &self.schemas,
+            &self.endpoints[self.own_start()..],
+            self.models.as_slice(),
+        );
+        let parts = self
+            .parts
+            .iter()
+            .map(|part| {
+                (
+                    &part.schemas,
+                    &self.endpoints[part.endpoints.clone()],
+                    part.models.as_slice(),
+                )
+            })
+            .chain(std::iter::once(own));
+        let mut composition = Schemas::compose(parts);
+        for overlay in &self.overlays {
+            let mut meta = overlay.meta.clone();
+            composition.localize(overlay.part, &mut meta);
+            for index in &overlay.endpoints {
+                if let Some(endpoint) = composition.endpoints.get_mut(*index) {
+                    overlay.placement.apply(&mut endpoint.meta, meta.clone());
+                }
+            }
+        }
+        for endpoint in &mut composition.endpoints {
+            describe_new_responses(endpoint);
+        }
+        DocumentService::new(self.openapi.document.clone()).assemble_with_models(
+            composition.endpoints,
+            composition.components,
+            &composition.pinned,
+        )
     }
 
     pub fn finish(self, state: S) -> Router {
@@ -209,38 +656,88 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             return (self.router.with_state(state), Ok(()));
         }
         let document = self.document();
+        let mut serializer: Arc<dyn SpecSerializer> = Arc::new(JsonSpecSerializer);
+        if !self.openapi.transforms.is_empty() {
+            serializer = Arc::new(TransformedSpec {
+                inner: serializer,
+                transforms: self.openapi.transforms.clone(),
+            });
+        }
         let publish = PublishService::new(
-            Arc::new(JsonSpecSerializer),
+            serializer,
             self.openapi.provider.renderer(),
             client_renderer(),
             Arc::new(FsArtifactWriter),
         );
-        let mut router = self.router;
         let spec_path = self.openapi.resolved_spec_path();
         let spec = match publish.spec(&document) {
             Ok(spec) => spec,
-            Err(error) => return (router.with_state(state), Err(error.into())),
+            Err(error) => return (self.router.with_state(state), Err(error.into())),
         };
-        router = router.route(&spec_path, static_text(spec, "application/json"));
 
+        let mut docs = vec![(
+            spec_path.clone(),
+            static_text(spec.clone(), "application/json"),
+        )];
         if let Some(page) = publish.docs_page(&document, &spec_path, self.openapi.embed_spec) {
-            router = router.route(
-                &self.openapi.path,
+            docs.push((
+                self.openapi.path.clone(),
                 static_text(page, "text/html; charset=utf-8"),
-            );
+            ));
         }
-
         if let (Some(path), Ok(client)) = (&self.openapi.client_path, publish.client(&document)) {
-            router = router.route(path, static_text(client, "text/plain; charset=utf-8"));
+            docs.push((
+                path.clone(),
+                static_text(client, "text/plain; charset=utf-8"),
+            ));
         }
 
-        let outcome = match &self.openapi.export_ts {
-            Some(target) if cfg!(debug_assertions) => publish
+        let mut taken: HashSet<String> = self
+            .endpoints
+            .iter()
+            .map(|endpoint| endpoint.path.raw().to_string())
+            .chain(self.served.iter().filter_map(Served::exact))
+            .collect();
+        let mut conflict = None;
+        let mut docs_router = Router::new();
+        for (path, route) in docs {
+            let nested = self.served.iter().any(|claim| claim.covers(&path));
+            if !nested && taken.insert(path.clone()) {
+                docs_router = docs_router.route(&path, route);
+            } else {
+                conflict.get_or_insert(FinishError::RouteConflict { path });
+            }
+        }
+        for hook in self.docs_hooks {
+            docs_router = (hook.0)(docs_router);
+        }
+        let router = self.router.merge(docs_router);
+
+        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
+        let client_export = match &self.openapi.export_ts {
+            Some(target) if exports => publish
                 .export_client(&document, target)
                 .map_err(FinishError::from),
             Some(_) | None => Ok(()),
         };
+        let spec_export = match &self.openapi.export_spec {
+            Some(target) if exports => publish
+                .export_spec(&spec, target)
+                .map_err(|error| FinishError::from(ExportClientError::from(error))),
+            Some(_) | None => Ok(()),
+        };
+        let outcome = conflict.map_or_else(|| client_export.and(spec_export), Err);
         (router.with_state(state), outcome)
+    }
+}
+
+fn describe_new_responses(endpoint: &mut Endpoint) {
+    for declared in &mut endpoint.meta.responses {
+        if declared.description.is_none()
+            && !endpoint.operation.responses.contains_key(&declared.status)
+        {
+            declared.description = Some(describe_status(declared.status, ""));
+        }
     }
 }
 

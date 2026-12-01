@@ -29,7 +29,7 @@ Accepted values are `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`; the defa
 With `false`, these are not compiled:
 
 - the spec builder and the schema generator,
-- the Scalar and Swagger UI pages,
+- the docs routes that serve the Scalar and Swagger UI pages (`ScalarRenderer` and `SwaggerRenderer` are still compiled and render nothing unless called),
 - the TypeScript client,
 - `#[api]` registration.
 
@@ -39,11 +39,13 @@ With `false`, these are not compiled:
 
 Your code compiles unchanged:
 
-- the builders, `DocError`, `DocContext` and `Detail` are still there and do nothing,
+- every builder is still there and does nothing: `OpenApi` (`transform`, `export_spec` and the rest), `Detail`, `nest`, `merge`, `model`, `schema_settings`, `map_docs`, the `routing` method routers, `Provider::custom`, `#[api]` options, `#[api_impl]` and `Documented`, with `DocError`, `#[derive(DocError)]` and `DocContext`,
+- `nest`, `merge` and the method routers still route; services, fallbacks and layers pass straight to axum as always,
+- `ScalarRenderer` and `SwaggerRenderer` are the same types as with docs on (same builders and public fields, `DocsRenderer`), so `Provider::custom(..)` and a renderer wrapping one compile in both builds,
 - `Body`, `Query` and `Params` still validate,
 - `Auth` still authenticates.
 
-Only the APIs that read the generated document are unavailable: `ApiRouter::document`, `typescript_client`, `DocContext::operation` and the `openapi` module's document types.
+Only the APIs that read the generated document or export it are unavailable: `ApiRouter::document`, `typescript_client`, `DocContext::operation`, the `error` types `ClientDisabled`, `ExportClientError`, `ArtifactWriteError` and `SerializeError`, the `Serialize` and `Export` variants of `FinishError` (it keeps only `RouteConflict`), and the `openapi` module's document types (`Document`, `Operation`, `Json` and the rest; `Method`, `ParameterLocation`, `SecurityScheme`, `OAuthFlows` and `OAuthFlow` stay). `examples/api_surface.rs` calls every other public builder, macro and extractor and runs in both builds.
 
 ## Which mode am I in?
 

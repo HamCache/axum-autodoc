@@ -1,0 +1,5 @@
+error: a method takes one #[api]; merge the options into the first
+ --> tests/ui/api_twice.rs:8:5
+  |
+8 |     #[api(summary = "two")]
+  |     ^

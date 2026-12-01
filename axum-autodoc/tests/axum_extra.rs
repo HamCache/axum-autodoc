@@ -292,7 +292,6 @@ async fn lines_in(_lines: JsonLines<Login>) -> &'static str {
     "ok"
 }
 
-#[cfg(any(feature = "sse", feature = "ws"))]
 async fn lines_out() -> JsonLines<
     futures_util::stream::Iter<std::vec::IntoIter<Result<User, std::convert::Infallible>>>,
     axum_extra::json_lines::AsResponse,
@@ -391,7 +390,6 @@ fn app() -> axum::Router {
         .get("/either-json", either_json)
         .get("/either-out", either_out)
         .get("/either3-out", either3_out);
-    #[cfg(any(feature = "sse", feature = "ws"))]
     let router = router.get("/lines-out", lines_out);
     router.finish(AppState {
         key: Key::from(&[7u8; 64]),
@@ -866,7 +864,6 @@ async fn json_lines_extractor_never_rejects_a_body() {
     assert_eq!(reply.status, StatusCode::OK);
 }
 
-#[cfg(any(feature = "sse", feature = "ws"))]
 #[tokio::test]
 async fn json_lines_response_streams_one_object_per_line_and_sets_no_content_type() {
     let reply = call("/lines-out", &[]).await;
@@ -986,19 +983,19 @@ async fn json_lines_input_is_a_sequence_of_json_values_under_3_2_and_no_rejectio
     let op = &s["paths"]["/lines-in"]["post"];
     assert_eq!(
         op["requestBody"]["content"]["application/jsonl"],
-        serde_json::json!({"itemSchema": {}})
+        serde_json::json!({"itemSchema": {"$ref": "#/components/schemas/Login"}})
     );
     assert_eq!(status_codes(op), vec!["200"]);
 }
 
-#[cfg(all(not(autodoc_disabled), any(feature = "sse", feature = "ws")))]
+#[cfg(not(autodoc_disabled))]
 #[tokio::test]
 async fn json_lines_output_is_a_sequence_of_json_values_under_3_2() {
     let s = spec(&app()).await;
     let op = &s["paths"]["/lines-out"]["get"];
     assert_eq!(
         op["responses"]["200"]["content"]["application/jsonl"],
-        serde_json::json!({"itemSchema": {}})
+        serde_json::json!({"itemSchema": {"$ref": "#/components/schemas/User"}})
     );
 }
 
@@ -1012,7 +1009,7 @@ async fn json_lines_keep_a_jsonl_string_under_3_1() {
     let s = spec(&app).await;
     assert_eq!(
         s["paths"]["/lines-in"]["post"]["requestBody"]["content"]["application/jsonl"],
-        serde_json::json!({"schema": {"type": "string"}, "x-autodoc-item-schema": {}})
+        serde_json::json!({"schema": {"type": "string"}, "x-autodoc-item-schema": {"$ref": "#/components/schemas/Login"}})
     );
 }
 
@@ -1041,4 +1038,93 @@ async fn attachment_documents_the_wrapped_responses_content() {
     assert!(bytes["responses"]["200"]["content"]["application/octet-stream"].is_object());
     let text = &s["paths"]["/attachment-text"]["get"];
     assert!(text["responses"]["200"]["content"]["text/plain"].is_object());
+}
+
+#[cfg(not(autodoc_disabled))]
+mod form_method_and_either_headers {
+    use super::*;
+    use axum_autodoc::routing::options;
+
+    #[derive(Deserialize, JsonSchema)]
+    struct Probe {
+        name: String,
+    }
+
+    async fn probe(Form(probe): Form<Probe>) -> String {
+        probe.name
+    }
+
+    fn download(json: bool) -> Either<Attachment<String>, Json<u8>> {
+        if json {
+            Either::E2(Json(1))
+        } else {
+            Either::E1(Attachment::new("x".to_string()).filename("x.txt"))
+        }
+    }
+
+    async fn attachment_first() -> Either<Attachment<String>, Json<u8>> {
+        download(true)
+    }
+
+    async fn json_first() -> Either<Json<u8>, Attachment<String>> {
+        match download(false) {
+            Either::E1(a) => Either::E2(a),
+            Either::E2(j) => Either::E1(j),
+        }
+    }
+
+    #[tokio::test]
+    async fn extra_form_on_options_is_documented_where_axum_extra_reads_it() {
+        let app = ApiRouter::new().route("/probe", options(probe)).finish(());
+        let request = Request::builder()
+            .method("OPTIONS")
+            .uri("/probe")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from("name=body"))
+            .unwrap();
+        let reply = send(&app, request).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::OK,
+            "axum-extra reads the form from the OPTIONS body"
+        );
+
+        let operation = &spec(&app).await["paths"]["/probe"]["options"];
+        assert!(
+            operation["requestBody"]["content"]["application/x-www-form-urlencoded"].is_object(),
+            "documented as {operation}"
+        );
+        assert!(
+            operation.get("parameters").is_none(),
+            "documented as {operation}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_header_only_one_side_sends_is_not_required_when_the_attachment_side_is_first() {
+        let app = ApiRouter::new().get("/dl", attachment_first).finish(());
+        let reply = get(&app, "/dl").await;
+        assert_eq!(reply.status, StatusCode::OK);
+        assert!(
+            reply.headers.get("content-disposition").is_none(),
+            "the Json side sends none"
+        );
+
+        let response = &spec(&app).await["paths"]["/dl"]["get"]["responses"]["200"];
+        let header = &response["headers"]["Content-Disposition"];
+        assert!(header.is_object(), "documented as {response}");
+        assert_ne!(header["required"], true, "documented as {response}");
+    }
+
+    #[tokio::test]
+    async fn a_header_only_one_side_sends_is_documented_when_the_attachment_side_is_last() {
+        let app = ApiRouter::new().get("/dl", json_first).finish(());
+        let reply = get(&app, "/dl").await;
+        assert!(reply.headers.get("content-disposition").is_some());
+
+        let response = &spec(&app).await["paths"]["/dl"]["get"]["responses"]["200"];
+        let header = &response["headers"]["Content-Disposition"];
+        assert!(header.is_object(), "documented as {response}");
+        assert_ne!(header["required"], true, "documented as {response}");
+    }
 }

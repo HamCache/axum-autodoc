@@ -1,0 +1,11 @@
+error: the status must be between 100 and 599
+ --> tests/ui/status_out_of_range.rs:3:16
+  |
+3 | #[api(response(700, "nope"))]
+  |                ^^^
+
+error: the status must be between 100 and 599
+  --> tests/ui/status_out_of_range.rs:10:26
+   |
+10 |     #[doc_error(status = 99)]
+   |                          ^^

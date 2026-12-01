@@ -1,9 +1,10 @@
-use super::document::Operation;
+use super::document::{Example, MediaType, Operation, ResponseHeader, SecurityRequirement};
+use super::json::Json;
 use super::primitives::{Method, SecurityScheme};
 use super::route_path::RoutePath;
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct EndpointMeta {
     pub summary: Option<String>,
     pub description: Option<String>,
@@ -11,8 +12,44 @@ pub struct EndpointMeta {
     pub operation_id: Option<String>,
     pub deprecated: bool,
     pub hidden: bool,
-    pub security: Vec<String>,
-    pub responses: Vec<(u16, String)>,
+    pub security: SecurityRequirement,
+    pub responses: Vec<ResponseMeta>,
+    pub request_examples: BTreeMap<String, Example>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResponseMeta {
+    pub status: u16,
+    pub description: Option<String>,
+    pub summary: Option<String>,
+    pub content: BTreeMap<String, MediaType>,
+    pub headers: BTreeMap<String, ResponseHeader>,
+    pub examples: BTreeMap<String, Example>,
+}
+
+impl ResponseMeta {
+    pub fn new(status: u16) -> Self {
+        Self {
+            status,
+            description: None,
+            summary: None,
+            content: BTreeMap::new(),
+            headers: BTreeMap::new(),
+            examples: BTreeMap::new(),
+        }
+    }
+
+    fn merge(&mut self, other: ResponseMeta) {
+        self.description = other.description.or(self.description.take());
+        self.summary = other.summary.or(self.summary.take());
+        if !other.content.is_empty() {
+            self.content = other.content;
+        }
+        for (name, header) in other.headers {
+            header.insert_into(&mut self.headers, &name);
+        }
+        self.examples.extend(other.examples);
+    }
 }
 
 impl EndpointMeta {
@@ -27,14 +64,43 @@ impl EndpointMeta {
                 self.tags.push(tag);
             }
         }
-        for scheme in other.security {
-            if !self.security.contains(&scheme) {
-                self.security.push(scheme);
+        for (scheme, scopes) in other.security {
+            let merged = self.security.entry(scheme).or_default();
+            for scope in scopes {
+                if !merged.contains(&scope) {
+                    merged.push(scope);
+                }
             }
         }
-        for (status, description) in other.responses {
-            self.responses.retain(|(s, _)| *s != status);
-            self.responses.push((status, description));
+        for response in other.responses {
+            self.response_mut(response.status).merge(response);
+        }
+        self.request_examples.extend(other.request_examples);
+    }
+
+    pub fn response_mut(&mut self, status: u16) -> &mut ResponseMeta {
+        let index = self
+            .responses
+            .iter()
+            .position(|r| r.status == status)
+            .unwrap_or_else(|| {
+                self.responses.push(ResponseMeta::new(status));
+                self.responses.len() - 1
+            });
+        &mut self.responses[index]
+    }
+
+    pub fn for_each_schema_mut(&mut self, mut visit: impl FnMut(&mut Json)) {
+        for response in &mut self.responses {
+            for header in response.headers.values_mut() {
+                visit(&mut header.schema);
+            }
+            for media in response.content.values_mut() {
+                visit(&mut media.schema);
+                if let Some(item) = media.item_schema.as_mut() {
+                    visit(item);
+                }
+            }
         }
     }
 }

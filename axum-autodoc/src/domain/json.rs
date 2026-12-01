@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum Json {
     Null,
     Bool(bool),
@@ -129,6 +130,255 @@ impl Json {
             .and_then(Json::as_array)
             .map(|names| names.iter().filter_map(Json::as_str).collect())
             .unwrap_or_default()
+    }
+}
+
+const OPENAPI_3_0_DROPPED: [&str; 22] = [
+    "$schema",
+    "$id",
+    "$anchor",
+    "$dynamicRef",
+    "$dynamicAnchor",
+    "$vocabulary",
+    "$comment",
+    "$defs",
+    "definitions",
+    "prefixItems",
+    "contains",
+    "minContains",
+    "maxContains",
+    "patternProperties",
+    "propertyNames",
+    "unevaluatedProperties",
+    "unevaluatedItems",
+    "dependentRequired",
+    "dependentSchemas",
+    "dependencies",
+    "contentSchema",
+    "contentMediaType",
+];
+
+const OPENAPI_3_0_CONDITIONALS: [&str; 3] = ["if", "then", "else"];
+
+const OCTET_STREAM: &str = "application/octet-stream";
+
+fn is_null_schema(schema: &Json) -> bool {
+    schema
+        .as_object()
+        .is_some_and(|map| map.len() == 1 && schema.type_names() == ["null"])
+}
+
+fn number(value: &Json) -> Option<f64> {
+    match value {
+        #[expect(clippy::cast_precision_loss, reason = "bounds are compared as doubles")]
+        Json::Int(n) => Some(*n as f64),
+        #[expect(clippy::cast_precision_loss, reason = "bounds are compared as doubles")]
+        Json::UInt(n) => Some(*n as f64),
+        Json::Float(n) => Some(*n),
+        _ => None,
+    }
+}
+
+fn downgrade_bound(
+    map: &mut BTreeMap<String, Json>,
+    inclusive: &str,
+    exclusive: &str,
+    upper: bool,
+) {
+    let Some(bound) = map.get(exclusive).filter(|v| number(v).is_some()).cloned() else {
+        return;
+    };
+    let limit = number(&bound).unwrap_or_default();
+    let kept = map.get(inclusive).and_then(number).is_some_and(|own| {
+        if upper {
+            own < limit
+        } else {
+            own > limit
+        }
+    });
+    if kept {
+        map.remove(exclusive);
+    } else {
+        map.insert(inclusive.to_string(), bound);
+        map.insert(exclusive.to_string(), Json::Bool(true));
+    }
+}
+
+fn downgrade_type(map: &mut BTreeMap<String, Json>) {
+    let Some(declared) = map.remove("type") else {
+        return;
+    };
+    let names: Vec<String> = match &declared {
+        Json::String(name) => vec![name.clone()],
+        Json::Array(items) => items
+            .iter()
+            .filter_map(Json::as_str)
+            .map(String::from)
+            .collect(),
+        _ => {
+            map.insert("type".to_string(), declared);
+            return;
+        }
+    };
+    let nullable = names.iter().any(|name| name == "null");
+    let mut others: Vec<String> = Vec::new();
+    for name in names.into_iter().filter(|name| name != "null") {
+        if !others.contains(&name) {
+            others.push(name);
+        }
+    }
+    if nullable {
+        map.insert("nullable".to_string(), Json::Bool(true));
+    }
+    match others.as_slice() {
+        [] => {
+            map.entry("enum".to_string())
+                .or_insert_with(|| Json::Array(vec![Json::Null]));
+        }
+        [single] => {
+            map.insert("type".to_string(), Json::string(single.as_str()));
+        }
+        _ => {
+            if nullable {
+                map.remove("nullable");
+            }
+            let branches = others
+                .iter()
+                .map(|name| {
+                    let mut branch = vec![("type", Json::string(name.as_str()))];
+                    if nullable {
+                        branch.push(("nullable", Json::Bool(true)));
+                    }
+                    Json::object(branch)
+                })
+                .collect();
+            let union = Json::object([("anyOf", Json::Array(branches))]);
+            if map.contains_key("anyOf") {
+                match map
+                    .entry("allOf".to_string())
+                    .or_insert_with(|| Json::Array(Vec::new()))
+                {
+                    Json::Array(all) => all.push(union),
+                    other => *other = Json::Array(vec![union]),
+                }
+            } else if let Json::Object(inner) = union {
+                map.extend(inner);
+            }
+        }
+    }
+}
+
+fn downgrade_null_branches(map: &mut BTreeMap<String, Json>) {
+    for keyword in ["anyOf", "oneOf"] {
+        let Some(Json::Array(branches)) = map.get_mut(keyword) else {
+            continue;
+        };
+        let before = branches.len();
+        branches.retain(|branch| !is_null_schema(branch));
+        if branches.len() == before {
+            continue;
+        }
+        let emptied = branches.is_empty();
+        map.insert("nullable".to_string(), Json::Bool(true));
+        if emptied {
+            map.remove(keyword);
+            map.entry("enum".to_string())
+                .or_insert_with(|| Json::Array(vec![Json::Null]));
+        }
+    }
+}
+
+fn downgrade_content(map: &mut BTreeMap<String, Json>) {
+    let encoding = map.remove("contentEncoding");
+    let media = map.get("contentMediaType").and_then(Json::as_str);
+    let format = match (encoding.as_ref().and_then(Json::as_str), media) {
+        (Some("base64"), _) => Some("byte"),
+        (None, Some(OCTET_STREAM)) => Some("binary"),
+        _ => None,
+    };
+    if let Some(format) = format {
+        map.entry("format".to_string())
+            .or_insert_with(|| Json::string(format));
+    }
+}
+
+impl Json {
+    pub(crate) fn downgraded_to_openapi_3_0(&self) -> Json {
+        match self {
+            Self::Bool(true) => Self::Object(BTreeMap::new()),
+            Self::Bool(false) => Self::object([("not", Self::Object(BTreeMap::new()))]),
+            Self::Object(map) => Self::Object(downgrade_object(map)),
+            other => other.clone(),
+        }
+    }
+}
+
+fn downgrade_object(source: &BTreeMap<String, Json>) -> BTreeMap<String, Json> {
+    let mut map = source.clone();
+    for keyword in OPENAPI_3_0_CONDITIONALS {
+        map.remove(keyword);
+    }
+    downgrade_content(&mut map);
+    for keyword in OPENAPI_3_0_DROPPED {
+        map.remove(keyword);
+    }
+    downgrade_null_branches(&mut map);
+    downgrade_children(&mut map);
+    if let Some(constant) = map.remove("const") {
+        map.insert("enum".to_string(), Json::Array(vec![constant]));
+    }
+    if let Some(Json::Array(examples)) = map.remove("examples") {
+        if let Some(first) = examples.into_iter().next() {
+            map.entry("example".to_string()).or_insert(first);
+        }
+    }
+    downgrade_bound(&mut map, "minimum", "exclusiveMinimum", false);
+    downgrade_bound(&mut map, "maximum", "exclusiveMaximum", true);
+    downgrade_type(&mut map);
+    if map.get("type").and_then(Json::as_str) == Some("array") {
+        map.entry("items".to_string())
+            .or_insert_with(|| Json::Object(BTreeMap::new()));
+    }
+    if map.len() > 1 {
+        if let Some(reference) = map.remove("$ref") {
+            let target = Json::object([("$ref", reference)]);
+            match map
+                .entry("allOf".to_string())
+                .or_insert_with(|| Json::Array(Vec::new()))
+            {
+                Json::Array(all) => all.insert(0, target),
+                other => *other = Json::Array(vec![target]),
+            }
+        }
+    }
+    map
+}
+
+fn downgrade_children(map: &mut BTreeMap<String, Json>) {
+    if let Some(Json::Object(properties)) = map.get_mut("properties") {
+        for value in properties.values_mut() {
+            *value = value.downgraded_to_openapi_3_0();
+        }
+    }
+    if let Some(value) = map.get_mut("additionalProperties") {
+        if matches!(value, Json::Object(_)) {
+            *value = value.downgraded_to_openapi_3_0();
+        }
+    }
+    if matches!(map.get("items"), Some(Json::Array(_))) {
+        map.remove("items");
+    }
+    for keyword in ["items", "not"] {
+        if let Some(value) = map.get_mut(keyword) {
+            *value = value.downgraded_to_openapi_3_0();
+        }
+    }
+    for keyword in ["allOf", "anyOf", "oneOf"] {
+        if let Some(Json::Array(branches)) = map.get_mut(keyword) {
+            for branch in branches {
+                *branch = branch.downgraded_to_openapi_3_0();
+            }
+        }
     }
 }
 

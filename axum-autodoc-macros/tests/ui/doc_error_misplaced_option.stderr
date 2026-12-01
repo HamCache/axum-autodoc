@@ -1,0 +1,11 @@
+error: status goes on a variant: #[doc_error(status = ..)] above the variant
+ --> tests/ui/doc_error_misplaced_option.rs:6:13
+  |
+6 | #[doc_error(status = 400)]
+  |             ^^^^^^
+
+error: body goes on the enum: #[doc_error(body = ..)] above `enum`
+  --> tests/ui/doc_error_misplaced_option.rs:14:31
+   |
+14 |     #[doc_error(status = 400, body = Body)]
+   |                               ^^^^

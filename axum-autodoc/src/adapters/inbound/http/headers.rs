@@ -10,11 +10,15 @@ use axum::extract::FromRequestParts;
 use axum::http::header::COOKIE;
 use axum::http::request::Parts;
 use garde::Validate;
+use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::JsonSchema;
 use serde::de::{self, DeserializeOwned, Deserializer, Visitor};
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::any::TypeId;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Write};
 use std::future::{ready, Future};
+use std::sync::{Arc, LazyLock, RwLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Headers<T>(pub T);
@@ -25,7 +29,7 @@ pub struct Cookies<T>(pub T);
 struct FieldNames(&'static [&'static str]);
 
 #[derive(Debug)]
-struct Discovered;
+struct Discovered(Option<&'static str>);
 
 impl fmt::Display for Discovered {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -37,7 +41,11 @@ impl std::error::Error for Discovered {}
 
 impl de::Error for Discovered {
     fn custom<M: fmt::Display>(_message: M) -> Self {
-        Self
+        Self(None)
+    }
+
+    fn missing_field(field: &'static str) -> Self {
+        Self(Some(field))
     }
 }
 
@@ -47,7 +55,7 @@ impl<'de> Deserializer<'de> for Probe<'_> {
     type Error = Discovered;
 
     fn deserialize_any<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Self::Error> {
-        Err(Discovered)
+        Err(Discovered(None))
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
@@ -57,7 +65,7 @@ impl<'de> Deserializer<'de> for Probe<'_> {
         _visitor: V,
     ) -> Result<V::Value, Self::Error> {
         self.0 .0 = fields;
-        Err(Discovered)
+        Err(Discovered(None))
     }
 
     serde::forward_to_deserialize_any! {
@@ -71,6 +79,164 @@ fn field_names<T: DeserializeOwned>() -> &'static [&'static str] {
     let mut names = FieldNames(&[]);
     let _ = T::deserialize(Probe(&mut names));
     names.0
+}
+
+const MAX_FLATTENED_NAMES: usize = 64;
+
+struct MapProbe<'a>(&'a [&'static str]);
+
+struct KnownEntries<'a> {
+    names: std::slice::Iter<'a, &'static str>,
+}
+
+struct Placeholder;
+
+impl<'de> de::MapAccess<'de> for KnownEntries<'_> {
+    type Error = Discovered;
+
+    fn next_key_seed<K: de::DeserializeSeed<'de>>(
+        &mut self,
+        seed: K,
+    ) -> Result<Option<K::Value>, Self::Error> {
+        match self.names.next() {
+            Some(name) => seed
+                .deserialize(de::value::StrDeserializer::<Discovered>::new(name))
+                .map(Some),
+            None => Ok(None),
+        }
+    }
+
+    fn next_value_seed<V: de::DeserializeSeed<'de>>(
+        &mut self,
+        seed: V,
+    ) -> Result<V::Value, Self::Error> {
+        seed.deserialize(Placeholder)
+    }
+}
+
+impl<'de> Deserializer<'de> for MapProbe<'_> {
+    type Error = Discovered;
+
+    fn deserialize_any<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Self::Error> {
+        Err(Discovered(None))
+    }
+
+    fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+        visitor.visit_map(KnownEntries {
+            names: self.0.iter(),
+        })
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
+        option unit unit_struct newtype_struct seq tuple tuple_struct struct enum identifier
+        ignored_any
+    }
+}
+
+impl<'de> Deserializer<'de> for Placeholder {
+    type Error = Discovered;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+        visitor.visit_str("")
+    }
+
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+        visitor.visit_some(self)
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
+        unit unit_struct newtype_struct seq tuple tuple_struct map struct enum identifier
+        ignored_any
+    }
+}
+
+fn flattened_names<T: DeserializeOwned>() -> Vec<&'static str> {
+    let mut known = Vec::new();
+    for _ in 0..MAX_FLATTENED_NAMES {
+        match T::deserialize(MapProbe(&known)) {
+            Err(Discovered(Some(name))) if !known.contains(&name) => known.push(name),
+            _ => break,
+        }
+    }
+    known
+}
+
+const MAX_SCHEMA_DEPTH: usize = 16;
+const DEFINITIONS_PREFIX: &str = "#/$defs/";
+
+fn collect_property_names(
+    generator: &SchemaGenerator,
+    schema: &Value,
+    depth: usize,
+    out: &mut Vec<String>,
+) {
+    if depth >= MAX_SCHEMA_DEPTH {
+        return;
+    }
+    if let Some(target) = schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|reference| reference.strip_prefix(DEFINITIONS_PREFIX))
+        .and_then(|name| generator.definitions().get(name))
+    {
+        collect_property_names(generator, target, depth + 1, out);
+    }
+    if let Some(properties) = schema.get("properties").and_then(Value::as_object) {
+        for name in properties.keys() {
+            if !out.contains(name) {
+                out.push(name.clone());
+            }
+        }
+    }
+    for key in ["allOf", "anyOf", "oneOf"] {
+        if let Some(members) = schema.get(key).and_then(Value::as_array) {
+            for member in members {
+                collect_property_names(generator, member, depth + 1, out);
+            }
+        }
+    }
+}
+
+fn schema_names<T: JsonSchema>() -> Vec<String> {
+    let mut generator = SchemaSettings::draft2020_12()
+        .for_deserialize()
+        .into_generator();
+    let schema = T::json_schema(&mut generator).to_value();
+    let mut names = Vec::new();
+    collect_property_names(&generator, &schema, 0, &mut names);
+    names
+}
+
+type NameCache = RwLock<HashMap<TypeId, Arc<[String]>>>;
+
+static FLATTENED_NAMES: LazyLock<NameCache> = LazyLock::new(NameCache::default);
+
+fn discovered_names<T: DeserializeOwned + JsonSchema + 'static>() -> Arc<[String]> {
+    let id = TypeId::of::<T>();
+    let cached = FLATTENED_NAMES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&id)
+        .cloned();
+    cached.unwrap_or_else(|| {
+        let documented = schema_names::<T>();
+        let names: Arc<[String]> = if documented.is_empty() {
+            flattened_names::<T>()
+                .into_iter()
+                .map(str::to_string)
+                .collect()
+        } else {
+            documented.into()
+        };
+        FLATTENED_NAMES
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(id)
+            .or_insert(names)
+            .clone()
+    })
 }
 
 fn encode(raw: &str, out: &mut String) {
@@ -108,18 +274,24 @@ where
 
 fn read_headers<T>(parts: &Parts) -> Result<Headers<T>, InputRejection>
 where
-    T: DeserializeOwned + Validate,
+    T: DeserializeOwned + Validate + JsonSchema + 'static,
     T::Context: Default,
 {
-    let names = field_names::<T>();
+    let declared = field_names::<T>();
+    let exhaustive = !declared.is_empty();
+    let names: Arc<[String]> = if exhaustive {
+        declared.iter().map(|name| (*name).to_string()).collect()
+    } else {
+        discovered_names::<T>()
+    };
     let canonical: BTreeMap<String, &str> = names
         .iter()
-        .map(|name| (name.to_ascii_lowercase(), *name))
+        .map(|name| (name.to_ascii_lowercase(), name.as_str()))
         .collect();
     let mut pairs = Vec::new();
     for (name, value) in &parts.headers {
         let canonical_name = canonical.get(name.as_str()).copied();
-        if canonical_name.is_none() && !names.is_empty() {
+        if canonical_name.is_none() && exhaustive {
             continue;
         }
         let Ok(value) = std::str::from_utf8(value.as_bytes()) else {
@@ -175,7 +347,7 @@ where
 impl<S, T> FromRequestParts<S> for Headers<T>
 where
     S: Send + Sync,
-    T: DeserializeOwned + Validate + Send,
+    T: DeserializeOwned + Validate + JsonSchema + Send + 'static,
     T::Context: Default,
 {
     type Rejection = InputRejection;

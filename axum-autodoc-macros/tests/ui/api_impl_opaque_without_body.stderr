@@ -1,0 +1,5 @@
+error: an `impl IntoResponse` return type cannot be documented; name the body with #[api(response(200, "..", body = Json<T>))] or return a concrete type
+  --> tests/ui/api_impl_opaque_without_body.rs:12:25
+   |
+12 |     async fn greet() -> impl IntoResponse {
+   |                         ^^^^

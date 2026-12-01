@@ -23,6 +23,26 @@ impl Default for ScalarRenderer {
     }
 }
 
+impl ScalarRenderer {
+    #[must_use]
+    pub fn version(mut self, version: &str) -> Self {
+        self.version = version.to_string();
+        self
+    }
+
+    #[must_use]
+    pub fn cdn(mut self, url: &str) -> Self {
+        self.cdn = Some(url.to_string());
+        self
+    }
+
+    #[must_use]
+    pub fn config(mut self, key: &str, value: impl Into<Value>) -> Self {
+        self.configuration.insert(key.to_string(), value.into());
+        self
+    }
+}
+
 impl DocsRenderer for ScalarRenderer {
     fn render(&self, page: &DocsPage) -> String {
         let script = self.cdn.clone().unwrap_or_else(|| {
@@ -64,6 +84,38 @@ impl Default for SwaggerRenderer {
             theme: None,
             dark_theme: None,
         }
+    }
+}
+
+impl SwaggerRenderer {
+    #[must_use]
+    pub fn version(mut self, version: &str) -> Self {
+        self.version = version.to_string();
+        self
+    }
+
+    #[must_use]
+    pub fn cdn(mut self, url: &str) -> Self {
+        self.cdn = Some(url.to_string());
+        self
+    }
+
+    #[must_use]
+    pub fn option(mut self, key: &str, value: impl Into<Value>) -> Self {
+        self.options.insert(key.to_string(), value.into());
+        self
+    }
+
+    #[must_use]
+    pub fn theme(mut self, stylesheet: &str) -> Self {
+        self.theme = Some(stylesheet.to_string());
+        self
+    }
+
+    #[must_use]
+    pub fn dark_theme(mut self, stylesheet: &str) -> Self {
+        self.dark_theme = Some(stylesheet.to_string());
+        self
     }
 }
 

@@ -68,7 +68,7 @@ const fetch = async (url: string, init: RequestInit) => {
   seen[url] = `${new Headers(init.headers).get("content-type")} ${String(init.body)}`;
   return new Response("{}", { headers: { "content-type": "application/json" } });
 };
-const api = createClient("http://x", { fetch: fetch as typeof globalThis.fetch });
+const api = createClient("http://x", { fetcher: fetch as typeof globalThis.fetch });
 await api.login.post({ name: "ann" });
 await api.notes.post("hello");
 console.log(JSON.stringify(seen));
@@ -198,14 +198,7 @@ fn array_of_nullable_inline_object_type_checks() {
     let router = ApiRouter::<()>::new().get("/tags", tags);
     let d = dir("wrap");
     let client = typescript_client(&router.document());
-    let (ok, out) = bun(
-        &d,
-        &client,
-        r#"import type { Client } from "./api.ts";
-type R = Awaited<ReturnType<Client["tags"]["get"]>>;
-const ok: R extends { data: infer D } ? D : never = [null] as never;
-"#,
-    );
+    std::fs::write(d.join("api.ts"), &client).unwrap();
     let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
     std::fs::write(d.join("check.ts"), "import type { Client } from \"./api.ts\";\nexport const v: Extract<Awaited<ReturnType<Client[\"tags\"][\"get\"]>>, { status: 200 }>[\"data\"] = [null];\n").unwrap();
     let out2 = Command::new(tsc)
@@ -227,7 +220,6 @@ const ok: R extends { data: infer D } ? D : never = [null] as never;
         .output()
         .unwrap();
     std::fs::remove_dir_all(d).unwrap();
-    let _ = (ok, out);
     let line = client
         .lines()
         .find(|l| l.contains("Ok<200"))
@@ -514,7 +506,7 @@ const fetchStub = async (url: string | URL | Request, init?: RequestInit) => {
   if (path === "/raw") return streamOf(["data: a\ndata: b\n\n", "data: c\n\ndata:\n\ndata: d\n\n"]);
   return new Response("[]", { status: 401, headers: { "content-type": "application/json" } });
 };
-const api = createClient("http://x", { fetch: fetchStub as typeof fetch });
+const api = createClient("http://x", { fetcher: fetchStub as typeof fetch });
 
 await api.upload.post({
   title: "t",
@@ -564,6 +556,1115 @@ socket.close();
 server.stop(true);
 if (echoed !== "hello") throw new Error(echoed);
 "#,
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+fn timestamp() -> Value {
+    Value::object([
+        ("type", Value::string("string")),
+        ("format", Value::string("date-time")),
+    ])
+}
+
+fn calendar_day() -> Value {
+    Value::object([
+        ("type", Value::string("string")),
+        ("format", Value::string("date")),
+    ])
+}
+
+fn reference(name: &str) -> Value {
+    Value::object([(
+        "$ref",
+        Value::string(format!("#/components/schemas/{name}")),
+    )])
+}
+
+fn required(names: &[&str]) -> Value {
+    Value::Array(names.iter().map(|n| Value::string(*n)).collect())
+}
+
+fn eden_document() -> Document {
+    let mut doc = Document::new(Info::default());
+    doc.components.schemas.insert(
+        "Entry".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([("at", timestamp()), ("note", schema("string"))]),
+            ),
+            ("required", required(&["at"])),
+        ]),
+    );
+    doc.components.schemas.insert(
+        "Account".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([
+                    ("id", schema("integer")),
+                    ("created_at", timestamp()),
+                    ("ends_on", calendar_day()),
+                    (
+                        "history",
+                        Value::object([
+                            ("type", Value::string("array")),
+                            ("items", reference("Entry")),
+                        ]),
+                    ),
+                ]),
+            ),
+            ("required", required(&["id", "created_at", "history"])),
+        ]),
+    );
+    doc.components.schemas.insert(
+        "Signup".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([("name", schema("string")), ("starts_at", timestamp())]),
+            ),
+            ("required", required(&["name", "starts_at"])),
+        ]),
+    );
+    doc.components.schemas.insert(
+        "Problem".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([("message", schema("string")), ("at", timestamp())]),
+            ),
+            ("required", required(&["message", "at"])),
+        ]),
+    );
+
+    let mut list = Operation::default();
+    list.add_response(
+        200,
+        Response::with_content("ok", "application/json", reference("Account")),
+    );
+    list.add_response(
+        404,
+        Response::with_content("missing", "application/json", reference("Problem")),
+    );
+    doc.paths
+        .entry("/users".into())
+        .or_default()
+        .insert(Method::Get, list);
+
+    let mut create = Operation::default();
+    create.add_parameter(Parameter::query("dry", schema("boolean"), false));
+    create.set_request_body("application/json", reference("Signup"), true);
+    create.add_response(
+        201,
+        Response::with_content("created", "application/json", reference("Account")),
+    );
+    create.add_response(
+        400,
+        Response::with_content("bad", "application/json", reference("Problem")),
+    );
+    doc.paths
+        .entry("/users".into())
+        .or_default()
+        .insert(Method::Post, create);
+    doc
+}
+
+const PRELUDE: &str = r#"import { createClient } from "./api.ts";
+import type { Data, ErrorOf } from "./api.ts";
+
+type Seen = { url: string; init: RequestInit };
+const seen: Seen[] = [];
+const reply = (body: unknown, status = 200, extra: Record<string, string> = {}): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...extra },
+  });
+const account = {
+  id: 1,
+  created_at: "2026-11-30T10:00:00+07:00",
+  ends_on: "2026-12-01",
+  history: [{ at: "2026-11-30T03:00:00Z", note: "made" }],
+};
+const stub =
+  (answer: () => Response = () => reply(account)) =>
+  async (url: string, init?: RequestInit): Promise<Response> => {
+    seen.push({ url, init: init ?? {} });
+    return answer();
+  };
+const expect = (condition: boolean, message: string): void => {
+  if (!condition) throw new Error(message);
+};
+const signup = { name: "ann", starts_at: new Date("2026-11-30T10:00:00+07:00") };
+const last = (): Seen => {
+  const call = seen.at(-1);
+  if (call === undefined) throw new Error("no request was made");
+  return call;
+};
+"#;
+
+const STRICT: [&str; 14] = [
+    "--strict",
+    "--exactOptionalPropertyTypes",
+    "--noUncheckedIndexedAccess",
+    "--noEmit",
+    "--target",
+    "ESNext",
+    "--module",
+    "esnext",
+    "--moduleResolution",
+    "bundler",
+    "--allowImportingTsExtensions",
+    "--lib",
+    "ESNext,DOM,DOM.AsyncIterable",
+    "run.ts",
+];
+
+fn exercise(name: &str, script: &str) {
+    let d = dir(name);
+    let (ran, output) = bun(
+        &d,
+        &typescript_client(&eden_document()),
+        &format!("{PRELUDE}{script}"),
+    );
+    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+    let typed = Command::new(tsc)
+        .args(STRICT)
+        .current_dir(&d)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ran, "bun: {output}");
+    assert!(
+        typed.status.success(),
+        "tsc: {}",
+        String::from_utf8_lossy(&typed.stdout)
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn client_sends_typed_query_from_options() {
+    exercise(
+        "eden-query",
+        r#"const api = createClient("http://x", { fetcher: stub(() => reply(account, 201)) });
+await api.users.post(signup, { query: { dry: true } });
+expect(last().url === "http://x/users?dry=true", last().url);
+await api.users.post(signup);
+expect(last().url === "http://x/users", last().url);
+// @ts-expect-error dry is a boolean
+await api.users.post(signup, { query: { dry: "yes" } });
+// @ts-expect-error unknown query keys are rejected
+await api.users.post(signup, { query: { wet: true } });
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn client_passes_per_call_fetch_options() {
+    exercise(
+        "eden-signal",
+        r#"const aborting = async (_url: string, init?: RequestInit): Promise<Response> =>
+  new Promise<Response>((_resolve, reject) => {
+    const abort = () => reject(new DOMException("aborted", "AbortError"));
+    if (init?.signal?.aborted) abort();
+    init?.signal?.addEventListener("abort", abort);
+  });
+const api = createClient("http://x", { fetcher: aborting });
+const controller = new AbortController();
+const pending = api.users.get({ fetch: { signal: controller.signal } });
+controller.abort();
+const failure: unknown = await pending.then(
+  () => undefined,
+  (error: unknown) => error,
+);
+expect(failure instanceof DOMException && failure.name === "AbortError", `got ${String(failure)}`);
+
+const recording = createClient("http://x", { fetcher: stub(), fetch: { cache: "no-store", credentials: "omit" } });
+await recording.users.get({ fetch: { credentials: "include" } });
+expect(last().init.credentials === "include", "per-call fetch wins over config fetch");
+expect(last().init.cache === "no-store", "config fetch still applies");
+expect(last().init.method === "GET", "method survives the merge");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn client_runs_on_request_and_on_response() {
+    exercise(
+        "eden-hooks",
+        r#"const order: string[] = [];
+const fetcher = async (url: string, init?: RequestInit): Promise<Response> => {
+  order.push("fetch");
+  return stub()(url, init);
+};
+const api = createClient("http://x", {
+  fetcher,
+  onRequest: (path, init) => {
+    order.push(`request ${path} ${init.method}`);
+    return { headers: { "x-hooked": "yes" } };
+  },
+  onResponse: async (response) => {
+    order.push(`response ${response.status} ${(await response.json()).id}`);
+  },
+});
+const result = await api.users.get();
+expect(order.join("|") === "request /users GET|fetch|response 200 1", order.join("|"));
+expect(new Headers(last().init.headers).get("x-hooked") === "yes", "onRequest headers merge into the request");
+expect(result.status === 200 && result.data?.id === 1, "the body is still readable after onResponse");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn on_response_value_becomes_data_and_stops_later_hooks() {
+    exercise(
+        "eden-hook-value",
+        r#"const order: string[] = [];
+const unreadable = () =>
+  new Response("not json", { status: 200, headers: { "content-type": "application/json" } });
+const api = createClient("http://x", {
+  fetcher: stub(unreadable),
+  onResponse: [
+    () => {
+      order.push("silent");
+    },
+    () => {
+      order.push("supplier");
+      return { id: 7, created_at: "2026-11-30T10:00:00+07:00" };
+    },
+    () => {
+      order.push("late");
+      return { id: 9 };
+    },
+  ],
+});
+const result = await api.users.get();
+expect(order.join("|") === "silent|supplier", order.join("|"));
+expect(result.error === null && result.status === 200, "the supplied value is a success");
+expect(JSON.stringify(result.data) === '{"id":7,"created_at":"2026-11-30T10:00:00+07:00"}', JSON.stringify(result.data));
+expect(typeof result.data === "object" && result.data !== null && typeof result.data.created_at === "string", "a supplied value is not date-revived");
+expect(result.response.bodyUsed === false, "the body is not parsed");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn on_response_hooks_returning_undefined_all_run_and_data_is_parsed() {
+    exercise(
+        "eden-hook-undefined",
+        r#"const order: string[] = [];
+const api = createClient("http://x", {
+  fetcher: stub(),
+  onResponse: [
+    async (response) => {
+      order.push(`first ${response.status}`);
+    },
+    (response) => {
+      order.push(`second ${response.status}`);
+      return undefined;
+    },
+  ],
+});
+const result = await api.users.get();
+expect(order.join("|") === "first 200|second 200", order.join("|"));
+if (result.error !== null) throw new Error("expected data");
+expect(result.data.id === 1, "data is the parsed body");
+expect(result.data.created_at instanceof Date, "data is still date-revived");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn on_response_value_on_error_status_is_data_even_with_throw_http_error() {
+    exercise(
+        "eden-hook-value-error",
+        r#"const missing = stub(() => reply({ message: "gone" }, 404));
+const api = createClient("http://x", {
+  fetcher: missing,
+  throwHttpError: true,
+  onResponse: () => ({ id: 3 }),
+});
+const result = await api.users.get();
+expect(result.status === 404, `status ${result.status}`);
+expect(result.error === null, "no error is reported");
+expect(JSON.stringify(result.data) === '{"id":3}', JSON.stringify(result.data));
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn throw_http_error_throws_on_error_status() {
+    exercise(
+        "eden-throw",
+        r#"const missing = stub(() => reply({ message: "gone", at: "2026-11-30T03:00:00Z" }, 404));
+const strict = createClient("http://x", { fetcher: missing, throwHttpError: true });
+const thrown: unknown = await strict.users.get().then(
+  () => undefined,
+  (error: unknown) => error,
+);
+expect(thrown instanceof Error, "an Error is thrown");
+const fields = thrown as { status?: number; value?: { message?: string } };
+expect(fields.status === 404 && fields.value?.message === "gone", JSON.stringify(thrown));
+
+const lenient = createClient("http://x", { fetcher: missing });
+const result = await lenient.users.get();
+expect(result.status === 404 && result.error?.value.message === "gone", "default returns the error");
+
+const fine = createClient("http://x", { fetcher: stub(), throwHttpError: true });
+expect((await fine.users.get()).status === 200, "a 2xx does not throw");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn header_priority_follows_eden() {
+    exercise(
+        "eden-headers",
+        r#"const api = createClient("http://x", {
+  fetcher: stub(),
+  fetch: { headers: { "x-a": "fetch", "x-b": "fetch", "x-c": "fetch", "x-d": "fetch" } },
+  headers: [
+    { "x-b": "config", "x-c": "config" },
+    (path) => ({ "x-c": "config-fn", "x-path": path }),
+  ],
+});
+await api.users.post(signup, { headers: { "X-C": "call" } });
+const headers = new Headers(last().init.headers);
+expect(headers.get("x-a") === "fetch", `a ${headers.get("x-a")}`);
+expect(headers.get("x-b") === "config", `b ${headers.get("x-b")}`);
+expect(headers.get("x-c") === "call", `c ${headers.get("x-c")}`);
+expect(headers.get("x-d") === "fetch", `d ${headers.get("x-d")}`);
+expect(headers.get("x-path") === "/users", `path ${headers.get("x-path")}`);
+expect(headers.get("content-type") === "application/json", "content type is still set");
+
+const single = createClient("http://x", { fetcher: stub(), headers: async () => ({ "x-token": "t" }) });
+await single.users.get();
+expect(new Headers(last().init.headers).get("x-token") === "t", "an async function works");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn results_carry_headers_and_response_data_and_error_of_types_work() {
+    exercise(
+        "eden-results",
+        r#"type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const same = <A, B>(_: Equal<A, B>) => {};
+
+const api = createClient("http://x", { fetcher: stub(() => reply(account, 200, { "x-trace": "abc" })) });
+const result = await api.users.get();
+expect(result.headers instanceof Headers, "headers is a Headers");
+expect(result.headers.get("x-trace") === "abc", "headers carry the response headers");
+expect(result.response.status === 200 && result.response.headers === result.headers, "response is the raw Response");
+
+same<Data<typeof api.users.get>["id"], number>(true);
+same<ErrorOf<typeof api.users.get>["status"], 404>(true);
+same<ErrorOf<typeof api.users.get>["value"]["message"], string>(true);
+same<ErrorOf<typeof api.users.post>["status"], 400>(true);
+same<Data<typeof api.users.post>["history"][number]["note"], string | undefined>(true);
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn dates_revived_as_date_unless_parse_date_is_false() {
+    exercise(
+        "eden-dates",
+        r#"type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const same = <A, B>(_: Equal<A, B>) => {};
+
+const problem = { message: "gone", at: "2026-11-30T03:00:00Z" };
+const answer = () => (seen.length % 2 === 1 ? reply(account) : reply(problem, 404));
+const api = createClient("http://x", { fetcher: stub(answer) });
+const ok = await api.users.get();
+if (ok.error !== null) throw new Error("expected data");
+expect(ok.data.created_at instanceof Date, "created_at is a Date");
+expect(ok.data.ends_on instanceof Date, "ends_on is a Date");
+expect(ok.data.history[0]?.at instanceof Date, "nested array entries are revived");
+expect(ok.data.history[0]?.note === "made", "other strings stay strings");
+expect(typeof ok.data.id === "number", "numbers are untouched");
+const bad = await api.users.get();
+if (bad.error === null) throw new Error("expected an error");
+expect(bad.error.value.at instanceof Date, "error values are revived too");
+expect(bad.error.value.message === "gone", "error text is untouched");
+same<typeof ok.data.created_at, Date>(true);
+same<typeof ok.data.history[number]["at"], Date>(true);
+
+const raw = createClient("http://x", { fetcher: stub(), parseDate: false });
+const plain = await raw.users.get();
+if (plain.error !== null) throw new Error("expected data");
+expect(plain.data.created_at === "2026-11-30T10:00:00+07:00", "parseDate false keeps the string");
+expect(plain.data.history[0]?.at === "2026-11-30T03:00:00Z", "nested strings stay too");
+same<typeof plain.data.created_at, string>(true);
+same<typeof plain.data.history[number]["at"], string>(true);
+same<typeof plain.data.ends_on, string | undefined>(true);
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn bare_host_gets_edens_protocol() {
+    exercise(
+        "eden-protocol",
+        r#"const urlFor = async (host: string): Promise<string> => {
+  await createClient(host, { fetcher: stub() }).users.get();
+  return last().url;
+};
+expect((await urlFor("localhost:3000")) === "http://localhost:3000/users", await urlFor("localhost:3000"));
+expect((await urlFor("127.0.0.1:8080")) === "http://127.0.0.1:8080/users", await urlFor("127.0.0.1:8080"));
+expect((await urlFor("api.example.com")) === "https://api.example.com/users", await urlFor("api.example.com"));
+expect((await urlFor("http://api.example.com/")) === "http://api.example.com/users", "a scheme is kept");
+expect((await urlFor("https://localhost:3000")) === "https://localhost:3000/users", "a scheme is kept for localhost");
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn request_dates_sent_as_iso_strings() {
+    exercise(
+        "eden-request-dates",
+        r#"const api = createClient("http://x", { fetcher: stub() });
+await api.users.post(signup);
+const sent = JSON.parse(String(last().init.body));
+expect(sent.starts_at === "2026-11-30T03:00:00.000Z", `sent ${sent.starts_at}`);
+await api.users.post({ name: "bo", starts_at: "2026-12-01T00:00:00Z" });
+expect(JSON.parse(String(last().init.body)).starts_at === "2026-12-01T00:00:00Z", "a string passes through");
+// @ts-expect-error a number is neither a Date nor a string
+await api.users.post({ name: "bo", starts_at: 5 });
+"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn revives_offset_date_times_to_the_same_instant() {
+    exercise(
+        "eden-offset",
+        r#"const api = createClient("http://x", { fetcher: stub() });
+const result = await api.users.get();
+if (result.error !== null) throw new Error("expected data");
+const instant = Date.UTC(2026, 10, 30, 3, 0, 0);
+expect(result.data.created_at.getTime() === instant, `got ${result.data.created_at.getTime()}`);
+expect(result.data.history[0]?.at.getTime() === instant, "a Z time is the same instant");
+"#,
+    );
+}
+
+fn stamp() -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([(
+                "at",
+                Value::object([
+                    ("type", Value::string("string")),
+                    ("format", Value::string("date-time")),
+                ]),
+            )]),
+        ),
+        ("required", Value::Array(vec![Value::string("at")])),
+    ])
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn socket_message_typed_date_is_revived() {
+    let mut doc = Document::new(Info::default());
+    let mut socket = Operation::default();
+    socket.add_response(101, Response::empty("Switching Protocols"));
+    socket.set_extension(
+        "x-autodoc-websocket",
+        Value::object([("send", stamp()), ("receive", stamp())]),
+    );
+    doc.paths
+        .entry("/chat".into())
+        .or_default()
+        .insert(Method::Get, socket);
+    let d = dir("socket-dates");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        r#"import { createClient } from "./api.ts";
+const server = Bun.serve({
+  port: 0,
+  fetch(request, srv) {
+    return srv.upgrade(request) ? undefined : new Response("no", { status: 400 });
+  },
+  websocket: {
+    open(ws) {
+      ws.send(JSON.stringify({ at: "2026-11-30T10:00:00Z" }));
+    },
+    message() {},
+  },
+});
+const socket = createClient(`http://127.0.0.1:${server.port}`).chat.subscribe();
+const year = await new Promise<number>((resolve, reject) => {
+  socket.on("message", (m) => {
+    try {
+      resolve(m.at.getUTCFullYear());
+    } catch (error) {
+      reject(error);
+    }
+  });
+});
+socket.close();
+server.stop(true);
+if (year !== 2026) throw new Error(String(year));
+"#,
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn union_variant_without_date_keeps_its_string() {
+    let variant = |kind: &str, at: Value| {
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([
+                    ("kind", Value::object([("const", Value::string(kind))])),
+                    ("at", at),
+                ]),
+            ),
+            (
+                "required",
+                Value::Array(vec![Value::string("kind"), Value::string("at")]),
+            ),
+        ])
+    };
+    let dated = variant(
+        "a",
+        Value::object([
+            ("type", Value::string("string")),
+            ("format", Value::string("date-time")),
+        ]),
+    );
+    let plain = variant("b", Value::object([("type", Value::string("string"))]));
+    let mut doc = Document::new(Info::default());
+    let mut op = Operation::default();
+    op.add_response(
+        200,
+        Response::with_content(
+            "ok",
+            "application/json",
+            Value::object([("oneOf", Value::Array(vec![dated, plain]))]),
+        ),
+    );
+    doc.paths
+        .entry("/event".into())
+        .or_default()
+        .insert(Method::Get, op);
+    let d = dir("union-dates");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        r#"import { createClient } from "./api.ts";
+const fetcher = async (): Promise<Response> =>
+  new Response(JSON.stringify({ kind: "b", at: "room 1" }), {
+    headers: { "content-type": "application/json" },
+  });
+const { data } = await createClient("http://x", { fetcher }).event.get();
+if (data === null) throw new Error("no data");
+if (data.kind === "b" && typeof data.at !== "string") throw new Error(`at became ${Object.prototype.toString.call(data.at)}`);
+"#,
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn socket_message_date_stays_a_string_when_parse_date_is_off() {
+    let mut doc = Document::new(Info::default());
+    let mut socket = Operation::default();
+    socket.add_response(101, Response::empty("Switching Protocols"));
+    socket.set_extension(
+        "x-autodoc-websocket",
+        Value::object([("send", stamp()), ("receive", stamp())]),
+    );
+    doc.paths
+        .entry("/chat".into())
+        .or_default()
+        .insert(Method::Get, socket);
+    let d = dir("socket-dates-off");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        r#"import { createClient } from "./api.ts";
+const server = Bun.serve({
+  port: 0,
+  fetch(request, srv) {
+    return srv.upgrade(request) ? undefined : new Response("no", { status: 400 });
+  },
+  websocket: {
+    open(ws) {
+      ws.send(JSON.stringify({ at: "2026-11-30T10:00:00Z" }));
+    },
+    message() {},
+  },
+});
+const socket = createClient(`http://127.0.0.1:${server.port}`, { parseDate: false }).chat.subscribe();
+const at = await new Promise<string>((resolve) => socket.on("message", (m) => resolve(m.at)));
+socket.close();
+server.stop(true);
+if (at !== "2026-11-30T10:00:00Z") throw new Error(`at became ${Object.prototype.toString.call(at)}`);
+"#,
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+fn tagged(kind: &str, at: Value) -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([
+                ("kind", Value::object([("const", Value::string(kind))])),
+                ("at", at),
+            ]),
+        ),
+        (
+            "required",
+            Value::Array(vec![Value::string("kind"), Value::string("at")]),
+        ),
+    ])
+}
+
+fn instant() -> Value {
+    Value::object([
+        ("type", Value::string("string")),
+        ("format", Value::string("date-time")),
+    ])
+}
+
+fn plain_text() -> Value {
+    Value::object([("type", Value::string("string"))])
+}
+
+fn event_document(schema: Value) -> Document {
+    let mut doc = Document::new(Info::default());
+    let mut op = Operation::default();
+    op.add_response(
+        200,
+        Response::with_content("ok", "application/json", schema),
+    );
+    doc.paths
+        .entry("/event".into())
+        .or_default()
+        .insert(Method::Get, op);
+    doc
+}
+
+fn event_script(payload: &str, check: &str) -> String {
+    format!(
+        r#"import {{ createClient }} from "./api.ts";
+const fetcher = async (): Promise<Response> =>
+  new Response(JSON.stringify({payload}), {{
+    headers: {{ "content-type": "application/json" }},
+  }});
+const {{ data }} = await createClient("http://x", {{ fetcher }}).event.get();
+if (data === null) throw new Error("no data");
+{check}
+"#
+    )
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn union_variant_with_date_revives_its_date() {
+    let doc = event_document(Value::object([(
+        "oneOf",
+        Value::Array(vec![tagged("a", instant()), tagged("b", plain_text())]),
+    )]));
+    let d = dir("union-dated-variant");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#"{ kind: "a", at: "2026-11-30T10:00:00Z" }"#,
+            r#"if (data.kind === "a" && data.at.getUTCFullYear() !== 2026) throw new Error("not revived");"#,
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn untagged_variants_that_cannot_be_told_apart_revive_only_shared_dates() {
+    let doc = event_document(Value::object([(
+        "anyOf",
+        Value::Array(vec![
+            Value::object([
+                ("type", Value::string("object")),
+                (
+                    "properties",
+                    Value::object([("at", instant()), ("shared", instant())]),
+                ),
+            ]),
+            Value::object([
+                ("type", Value::string("object")),
+                (
+                    "properties",
+                    Value::object([("at", plain_text()), ("shared", instant())]),
+                ),
+            ]),
+        ]),
+    )]));
+    let d = dir("union-ambiguous");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#"{ at: "room 1", shared: "2026-11-30T10:00:00Z" }"#,
+            r#"if (typeof data.at !== "string") throw new Error(`at became ${Object.prototype.toString.call(data.at)}`);
+if (!(data.shared instanceof Date)) throw new Error("shared not revived");"#,
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn one_of_beside_all_of_revives_both() {
+    let base = Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object([("created", instant())])),
+    ]);
+    let doc = event_document(Value::object([
+        ("allOf", Value::Array(vec![base])),
+        (
+            "oneOf",
+            Value::Array(vec![tagged("a", instant()), tagged("b", plain_text())]),
+        ),
+    ]));
+    let d = dir("union-all-of");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#"{ kind: "b", at: "room 1", created: "2026-11-30T10:00:00Z" }"#,
+            r#"if (!(data.created instanceof Date)) throw new Error("created not revived");
+if (typeof data.at !== "string") throw new Error("at became a date");"#,
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn socket_message_type_follows_parse_date() {
+    let mut doc = Document::new(Info::default());
+    let mut socket = Operation::default();
+    socket.add_response(101, Response::empty("Switching Protocols"));
+    socket.set_extension(
+        "x-autodoc-websocket",
+        Value::object([("send", stamp()), ("receive", stamp())]),
+    );
+    doc.paths
+        .entry("/chat".into())
+        .or_default()
+        .insert(Method::Get, socket);
+    let d = dir("socket-dates-types");
+    std::fs::write(d.join("api.ts"), typescript_client(&doc)).unwrap();
+    std::fs::write(
+        d.join("run.ts"),
+        r#"import { createClient } from "./api.ts";
+createClient("http://x").chat.subscribe().on("message", (m) => {
+  const at: Date = m.at;
+  void at;
+});
+createClient("http://x", { parseDate: false }).chat.subscribe().on("message", (m) => {
+  const at: string = m.at;
+  void at;
+});
+"#,
+    )
+    .unwrap();
+    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+    let typed = Command::new(tsc)
+        .args(STRICT)
+        .current_dir(&d)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(
+        typed.status.success(),
+        "tsc: {}",
+        String::from_utf8_lossy(&typed.stdout)
+    );
+}
+
+fn assert_no_unused_declarations(name: &str, source: &str) {
+    let d = dir(name);
+    std::fs::write(d.join("api.ts"), source).unwrap();
+    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+    let out = Command::new(tsc)
+        .args([
+            "--strict",
+            "--noUnusedLocals",
+            "--noUnusedParameters",
+            "--noEmit",
+            "--target",
+            "ESNext",
+            "--module",
+            "esnext",
+            "--moduleResolution",
+            "bundler",
+            "--allowImportingTsExtensions",
+            "--lib",
+            "ESNext,DOM,DOM.AsyncIterable",
+            "api.ts",
+        ])
+        .current_dir(&d)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
+
+#[test]
+#[ignore = "needs e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn runtime_alone_has_no_unused_declarations() {
+    let runtime = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/adapters/outbound/typescript/runtime.ts"
+    ))
+    .unwrap();
+    assert_no_unused_declarations("unused-runtime", &runtime);
+}
+
+#[test]
+#[ignore = "needs e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn client_without_sockets_path_params_or_dates_has_no_unused_declarations() {
+    let router = ApiRouter::<()>::new().get("/tags", tags);
+    assert_no_unused_declarations("unused-plain", &typescript_client(&router.document()));
+}
+
+#[test]
+#[ignore = "needs e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn client_with_dates_only_in_a_request_body_has_no_unused_declarations() {
+    assert_no_unused_declarations("unused-dates", &typescript_client(&eden_document()));
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Meeting {
+    #[schemars(extend("format" = "date-time"))]
+    at: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Room {
+    at: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+#[serde(tag = "kind")]
+#[allow(dead_code)]
+enum Booking {
+    Meeting(Meeting),
+    Room(Room),
+}
+
+async fn booking() -> Json<Booking> {
+    Json(Booking::Room(Room { at: String::new() }))
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn internally_tagged_newtype_variant_revives_its_date() {
+    let router = ApiRouter::<()>::new().get("/booking", booking);
+    let script = r#"import { createClient } from "./api.ts";
+const call = async (body: unknown): Promise<{ at: unknown }> => {
+  const fetcher = async (): Promise<Response> =>
+    new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  const { data } = await createClient("http://x", { fetcher }).booking.get();
+  if (data === null) throw new Error("no data");
+  return data;
+};
+const meeting = await call({ kind: "Meeting", at: "2026-11-30T10:00:00Z" });
+if (!(meeting.at instanceof Date)) throw new Error(`Meeting.at typed Date arrived as ${typeof meeting.at}`);
+const room = await call({ kind: "Room", at: "2026-11-30T10:00:00Z" });
+if (room.at !== "2026-11-30T10:00:00Z") throw new Error(`Room.at typed string arrived as ${Object.prototype.toString.call(room.at)}`);
+"#;
+    let d = dir("tagged-newtype");
+    let (ok, out) = bun(&d, &typescript_client(&router.document()), script);
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn scalar_union_of_date_and_plain_string_keeps_a_plain_string() {
+    let doc = event_document(Value::object([(
+        "anyOf",
+        Value::Array(vec![instant(), plain_text()]),
+    )]));
+    let d = dir("scalar-union-string");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#""room 1""#,
+            r#"if (data !== "room 1") throw new Error(`plain string "room 1" became ${Object.prototype.toString.call(data)} ${String(data)}`);"#,
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn scalar_union_of_date_and_number_still_revives_the_date() {
+    let doc = event_document(Value::object([(
+        "anyOf",
+        Value::Array(vec![
+            instant(),
+            Value::object([("type", Value::string("number"))]),
+        ]),
+    )]));
+    let d = dir("scalar-union-number");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#""2026-11-30T10:00:00Z""#,
+            r"if (!(data instanceof Date)) throw new Error(`date arrived as ${typeof data}`);",
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn ref_with_sibling_dated_property_revives_target_and_sibling() {
+    let mut doc = event_document(Value::object([
+        ("$ref", Value::string("#/components/schemas/Base")),
+        ("properties", Value::object([("ends", instant())])),
+        ("required", required(&["ends"])),
+    ]));
+    doc.components.schemas.insert(
+        "Base".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            ("properties", Value::object([("at", instant())])),
+            ("required", required(&["at"])),
+        ]),
+    );
+    let d = dir("ref-siblings");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#"{ at: "2026-11-30T10:00:00Z", ends: "2026-12-01T10:00:00Z" }"#,
+            r"if (!(data.at instanceof Date)) throw new Error(`at arrived as ${typeof data.at}`);
+if (!(data.ends instanceof Date)) throw new Error(`ends arrived as ${typeof data.ends}`);",
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn scalar_union_of_date_and_numeric_constant_still_revives_the_date() {
+    let doc = event_document(Value::object([(
+        "oneOf",
+        Value::Array(vec![instant(), Value::object([("const", Value::UInt(7))])]),
+    )]));
+    let d = dir("scalar-union-const");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#""2026-11-30T10:00:00Z""#,
+            r"if (!(data instanceof Date)) throw new Error(`date arrived as ${typeof data}`);",
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn scalar_union_of_date_and_string_enum_still_revives_the_date() {
+    let doc = event_document(Value::object([(
+        "anyOf",
+        Value::Array(vec![
+            instant(),
+            Value::object([
+                ("type", Value::string("string")),
+                ("enum", Value::Array(vec![Value::string("never")])),
+            ]),
+        ]),
+    )]));
+    let d = dir("scalar-union-enum");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#""2026-11-30T10:00:00Z""#,
+            r"if (!(data instanceof Date)) throw new Error(`date beside enum arrived as ${typeof data}`);",
+        ),
+    );
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "{out}");
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn scalar_union_of_date_and_date_shaped_enum_literal_keeps_the_literal_a_string() {
+    let doc = event_document(Value::object([(
+        "anyOf",
+        Value::Array(vec![
+            instant(),
+            Value::object([
+                ("type", Value::string("string")),
+                (
+                    "enum",
+                    Value::Array(vec![Value::string("2000-01-01T00:00:00Z")]),
+                ),
+            ]),
+        ]),
+    )]));
+    let d = dir("scalar-union-enum-literal");
+    let (ok, out) = bun(
+        &d,
+        &typescript_client(&doc),
+        &event_script(
+            r#""2000-01-01T00:00:00Z""#,
+            r#"if (data !== "2000-01-01T00:00:00Z") throw new Error(`listed literal became ${Object.prototype.toString.call(data)}`);"#,
+        ),
     );
     std::fs::remove_dir_all(d).unwrap();
     assert!(ok, "{out}");

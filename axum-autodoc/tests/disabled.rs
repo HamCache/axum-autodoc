@@ -5,7 +5,10 @@ mod common;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::Json;
-use axum_autodoc::{ApiRouter, Created, Detail, DocContext, DocError, OpenApi, Provider};
+use axum_autodoc::{
+    ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, OpenApi, Provider,
+    ScalarRenderer, SwaggerRenderer,
+};
 use common::get;
 
 struct Missing;
@@ -111,9 +114,33 @@ async fn every_builder_compiles_as_a_no_op() {
         .extension("logo", "logo.svg")
         .embed_spec(true)
         .provider(Provider::SwaggerUi(
-            axum_autodoc::SwaggerRenderer::default()
+            SwaggerRenderer::default()
                 .theme("a.css")
                 .dark_theme("b.css"),
         ));
     let _detail = Detail::new().response(429, "Slow down");
+}
+
+#[test]
+#[allow(clippy::no_effect_underscore_binding)]
+fn raw_schema_builders_have_disabled_twins() {
+    let _body = |cx: &mut DocContext<'_>| cx.raw_body("application/json", ());
+    let _response = |cx: &mut DocContext<'_>| cx.raw_response(200, "application/json", ());
+}
+
+struct Branded(ScalarRenderer);
+
+impl DocsRenderer for Branded {
+    fn render(&self, page: &DocsPage) -> String {
+        format!("<!-- brand -->{}", self.0.render(page))
+    }
+}
+
+#[test]
+fn a_built_in_renderer_serves_as_a_custom_renderer_in_both_builds() {
+    let _ = OpenApi::new()
+        .provider(Provider::custom(Branded(ScalarRenderer::default())))
+        .provider(Provider::custom(
+            SwaggerRenderer::default().version("5.0.0"),
+        ));
 }
