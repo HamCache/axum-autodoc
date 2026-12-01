@@ -1,0 +1,48 @@
+name: Bug report
+description: Something is documented wrong, missing from the document, or does not compile when it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! A small handler that shows the problem is the fastest way to a fix.
+        For a security problem, please use the [private reporting form](https://github.com/HamCache/axum-autodoc/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: axum-autodoc version
+      placeholder: "0.3.1"
+    validations:
+      required: true
+  - type: input
+    id: features
+    attributes:
+      label: Enabled features
+      placeholder: 'macros, ts, garde, jwt'
+  - type: textarea
+    id: code
+    attributes:
+      label: Handler or router
+      description: The smallest code that shows the problem.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For example the OpenAPI operation, status or schema you expected to see.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: The document you got (from `/openapi/json`), the generated client, or the compiler error.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Rust and axum versions
+      placeholder: "rustc 1.100.0, axum 0.8.6"

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/HamCache/axum-autodoc/discussions
+    about: Ask how to do something or share an idea in Discussions.
+  - name: Documentation
+    url: https://axum-autodoc.hamcache.work/
+    about: The guide covers every feature with examples that CI compiles.
+  - name: Security vulnerability
+    url: https://github.com/HamCache/axum-autodoc/security/advisories/new
+    about: Report security problems privately, not in a public issue.
