@@ -1,0 +1,36 @@
+name: Missing extractor or response type
+description: An axum, axum-extra or third-party type that axum-autodoc cannot document yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [coverage table](https://axum-autodoc.hamcache.work/guide/inference#axum-and-axum-extra-coverage) first.
+        Until a type is supported, you can document it yourself with `DocInput`, `DocOutput` or `DocError`: see [custom extractors](https://axum-autodoc.hamcache.work/guide/custom-extractors).
+  - type: input
+    id: type
+    attributes:
+      label: Type
+      placeholder: "axum_extra::extract::Multipart"
+    validations:
+      required: true
+  - type: input
+    id: crate
+    attributes:
+      label: Crate and version
+      placeholder: "axum-extra 0.12"
+    validations:
+      required: true
+  - type: textarea
+    id: document
+    attributes:
+      label: What it should add to the document
+      description: Parameters, request body, responses, headers or security it should produce.
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to open a pull request for this.
