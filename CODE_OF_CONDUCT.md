@@ -6,6 +6,6 @@ In short: be kind, assume good faith, and keep discussion about the work, not th
 
 ## Reporting
 
-If someone in this project's issues, pull requests or discussions makes you or others feel unsafe or unwelcome, contact the maintainer, [@jirapat-su](https://github.com/jirapat-su), through a private message or by using GitHub's **Report content** option on the comment. Reports are kept confidential.
+If someone in this project's issues, pull requests or discussions makes you or others feel unsafe or unwelcome, open the **⋯** menu on the comment and choose **Report content**, then **Report to repository admins**. The report goes privately to the maintainer, [@jirapat-su](https://github.com/jirapat-su), and is kept confidential. For something serious, you can also use **Report to GitHub support**.
 
 The maintainer may edit, hide or delete comments, and may block people who repeatedly break the code of conduct.
