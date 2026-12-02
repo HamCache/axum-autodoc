@@ -80,6 +80,12 @@ struct TypedItem {
 }
 ```
 
+The complete program is [`examples/typed_paths.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/typed_paths.rs). It serves two typed paths and their document on port 3005:
+
+```sh
+cargo run -p axum-autodoc --example typed_paths --features extra
+```
+
 `route_with_tsr(path, method_router)` documents the canonical path and serves the trailing-slash twin as an undocumented `308` redirect that keeps the query string and the group prefix. The twin counts as a route of yours: one on a docs path (`route_with_tsr("/openapi/json/", ..)`) is a `FinishError::RouteConflict`, as for a documented route.
 
 ## Models
