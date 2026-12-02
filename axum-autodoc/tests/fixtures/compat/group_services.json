@@ -1,0 +1,18 @@
+{
+  "nest_service_in_group_takes_the_group_prefix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "route_service_in_group_takes_the_group_prefix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  }
+}

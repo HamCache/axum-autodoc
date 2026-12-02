@@ -1,0 +1,1090 @@
+{
+  "extra.attachment_documents_content_disposition.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/attachment": {
+        "get": {
+          "summary": "Attachment",
+          "operationId": "attachment",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Content-Disposition": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/octet-stream": {
+                  "schema": {
+                    "contentMediaType": "application/octet-stream",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "extra.cookie_jar_response_part_documents_set_cookie.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/jar": {
+        "get": {
+          "summary": "Jar",
+          "operationId": "jar",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.cookie_jar_response_part_documents_set_cookie.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/signed": {
+        "get": {
+          "summary": "Signed",
+          "operationId": "signed",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.cookie_jar_response_part_documents_set_cookie.served.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/private": {
+        "get": {
+          "summary": "Private",
+          "operationId": "private",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.cookie_jar_response_part_documents_set_cookie.served.3": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/jar-redirect": {
+        "get": {
+          "summary": "Jar redirect",
+          "operationId": "jar_redirect",
+          "responses": {
+            "303": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "307": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "308": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                "Set-Cookie": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "extra.empty_placeholder_keeps_required_headers.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/user": {
+        "get": {
+          "summary": "User or retry later",
+          "operationId": "user_or_retry_later",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "retry-after": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiError"
+                  }
+                }
+              }
+            },
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "ApiError": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.empty_placeholder_keeps_required_headers.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/retry": {
+        "get": {
+          "summary": "Retry later",
+          "operationId": "retry_later",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "retry-after": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "ApiError": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.merges_both_sides_of_a_result_on_default.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/shared": {
+        "get": {
+          "summary": "Shared default",
+          "operationId": "shared_default",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "retry-after": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/User"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ApiError"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "ApiError": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.repeated_status_lists_a_header_once_ignoring_case.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/retry": {
+        "get": {
+          "summary": "Shouted then lowercase",
+          "operationId": "shouted_then_lowercase",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "Retry-After": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/User"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ApiError"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "ApiError": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.typed_header_response_part_documents_its_name.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/etag": {
+        "get": {
+          "summary": "Etag",
+          "operationId": "etag",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "etag": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.typed_header_response_part_documents_its_name.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/age": {
+        "get": {
+          "summary": "Age",
+          "operationId": "age",
+          "responses": {
+            "default": {
+              "description": "OK",
+              "headers": {
+                "age": {
+                  "required": true,
+                  "schema": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "extra.typed_header_response_part_documents_its_name.served.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/cache": {
+        "get": {
+          "summary": "Cache alone",
+          "operationId": "cache_alone",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "cache-control": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "header_arrays_stay_silent.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/array": {
+        "get": {
+          "summary": "Header array",
+          "operationId": "header_array",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "macro_and_detail.macro_header_and_detail_header_differing_in_case_list_once.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/traced": {
+        "get": {
+          "summary": "Traced",
+          "operationId": "traced",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "headers": {
+                "X-Trace": {
+                  "description": "trace id",
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "redirect_documents_location.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/moved": {
+        "get": {
+          "summary": "Moved",
+          "operationId": "moved",
+          "responses": {
+            "303": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "307": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "308": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "redirect_documents_location.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/login": {
+        "get": {
+          "summary": "Login redirect",
+          "operationId": "login_redirect",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            },
+            "303": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "307": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "308": {
+              "description": "Redirect",
+              "headers": {
+                "Location": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "same_header_two_sources.detail_header_and_built_in_differ_only_in_case_list_once.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ticks": {
+        "get": {
+          "summary": "Ticks",
+          "operationId": "ticks",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Cache-Control": {
+                  "description": "stream caching",
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "text/event-stream": {
+                  "itemSchema": {
+                    "properties": {
+                      "data": {
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "string"
+                        },
+                        "type": "string"
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "retry": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "same_header_two_sources.either_sides_with_case_differing_header_list_it_once_required.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/e": {
+        "get": {
+          "summary": "Either cached",
+          "operationId": "either_cached",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "cache-control": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint8",
+                    "maximum": 255,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "text/event-stream": {
+                  "itemSchema": {
+                    "properties": {
+                      "data": {
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "string"
+                        },
+                        "type": "string"
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "retry": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "same_header_two_sources.typed_and_built_in_cache_control_list_once.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/cached": {
+        "get": {
+          "summary": "Cached stream",
+          "operationId": "cached_stream",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Cache-Control": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "text/event-stream": {
+                  "itemSchema": {
+                    "properties": {
+                      "data": {
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "string"
+                        },
+                        "type": "string"
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "retry": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "sse.event_stream_documents_cache_control.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ticks": {
+        "get": {
+          "summary": "Ticks",
+          "operationId": "ticks",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "headers": {
+                "Cache-Control": {
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "content": {
+                "text/event-stream": {
+                  "itemSchema": {
+                    "properties": {
+                      "data": {
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "string"
+                        },
+                        "type": "string"
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "retry": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

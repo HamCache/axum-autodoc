@@ -1,0 +1,4228 @@
+{
+  "a_distinct_type_keeps_its_own_name_when_merged.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/long": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha256"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Get short",
+          "operationId": "getShort",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha256": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_name_another_type_of_the_same_router_already_holds_is_skipped_when_renaming.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "active"
+          ],
+          "type": "object"
+        },
+        "User2": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "User3": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_name_ending_in_one_is_not_a_schemars_suffix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/bits": {
+        "get": {
+          "summary": "Get bits",
+          "operationId": "getBits",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/one": {
+        "get": {
+          "summary": "Get one",
+          "operationId": "getOne",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha1"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha1": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_name_ending_in_zero_then_two_is_not_a_schemars_suffix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/bits": {
+        "get": {
+          "summary": "Get bits",
+          "operationId": "getBits",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/zero": {
+        "get": {
+          "summary": "Get zero",
+          "operationId": "getZero",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha02"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha02": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_name_whose_lower_suffixes_are_missing_is_not_a_schemars_suffix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/bits": {
+        "get": {
+          "summary": "Get bits",
+          "operationId": "getBits",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/three": {
+        "get": {
+          "summary": "Get three",
+          "operationId": "getThree",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        },
+        "Sha3": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_numbered_name_is_not_a_schemars_suffix_when_its_base_is_not_in_its_router.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/hex": {
+        "get": {
+          "summary": "Get hex",
+          "operationId": "getHex",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_router_holding_both_sha_and_sha256_keeps_its_own_sha256_beside_a_united_sha.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/bits": {
+        "get": {
+          "summary": "Get bits",
+          "operationId": "getBits",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/long": {
+        "get": {
+          "summary": "Get long",
+          "operationId": "getLong",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha256"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        },
+        "Sha256": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_third_router_reuses_a_renamed_self_referencing_schema.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Tree"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Tree2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Tree2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Tree": {
+          "properties": {
+            "kids": {
+              "items": {
+                "$ref": "#/components/schemas/Tree"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "kids"
+          ],
+          "type": "object"
+        },
+        "Tree2": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kids": {
+              "items": {
+                "$ref": "#/components/schemas/Tree2"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "kids"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_third_router_reuses_an_already_renamed_schema.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "User2": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_type_is_not_folded_into_a_name_minted_from_another_type.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha22"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        },
+        "Sha22": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_type_named_with_digits_is_not_folded_into_an_identical_base_named_type.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "User2": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "a_user_sha2_beside_its_routers_sha_keeps_its_name.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/bits": {
+        "get": {
+          "summary": "Get bits",
+          "operationId": "getBits",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/short": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/two": {
+        "get": {
+          "summary": "Get two",
+          "operationId": "getTwo",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Sha2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Sha": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha2": {
+          "properties": {
+            "hex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hex"
+          ],
+          "type": "object"
+        },
+        "Sha3": {
+          "properties": {
+            "bits": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bits"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "an_outer_type_introduced_only_after_the_nest_is_named_after_the_inner_one.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "detail_after_group_with_nest_covers_the_group.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/c": {
+        "get": {
+          "summary": "group summary",
+          "operationId": "getGC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/d": {
+        "get": {
+          "summary": "group summary",
+          "operationId": "getGD",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/e": {
+        "get": {
+          "summary": "group summary",
+          "operationId": "getGE",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/n/x": {
+        "get": {
+          "summary": "group summary",
+          "operationId": "getGNX",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "detail_after_merge_covers_the_merged_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/x": {
+        "get": {
+          "summary": "merged",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "detail_after_nest_covers_the_nested_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/x": {
+        "get": {
+          "summary": "nested",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/y": {
+        "get": {
+          "summary": "nested",
+          "operationId": "getV1Y",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "detail_after_nest_overrides_the_nested_routes_own_detail.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/x": {
+        "get": {
+          "summary": "outer",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "detail_body_after_a_route_following_a_nest_resolves.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/after": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/x": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "detail_body_named_like_an_inner_type_publishes_once_after_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/outer": {
+        "get": {
+          "summary": "Outer problem route",
+          "operationId": "outer_problem_route",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "group_guard_body_resolves_on_nested_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/g/after": {
+        "get": {
+          "summary": "Get g after",
+          "operationId": "getGAfter",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/n/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "guard_body_named_like_an_inner_type_publishes_once_after_merge.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/outer": {
+        "get": {
+          "summary": "Outer problem route",
+          "operationId": "outer_problem_route",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "guard_body_named_like_an_inner_type_publishes_once_after_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/outer": {
+        "get": {
+          "summary": "Outer problem route",
+          "operationId": "outer_problem_route",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "guards_two_routers_deep_resolve_each_body_in_its_own_router.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a/b/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/outer": {
+        "get": {
+          "summary": "Outer problem route",
+          "operationId": "outer_problem_route",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "ignores_the_inner_routers_openapi_config.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Outer",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "keeps_one_schema_when_both_routers_define_it_identically.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "List notes",
+          "operationId": "list_notes",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Note"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "merged_routers_document_like_one_router.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/one": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/two": {
+        "post": {
+          "summary": "Echo draft",
+          "operationId": "echo_draft",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Payload Too Large",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "415": {
+              "description": "Unsupported Media Type",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Draft": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "merged_routers_document_like_one_router.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/one": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/two": {
+        "post": {
+          "summary": "Echo draft",
+          "operationId": "echo_draft",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Payload Too Large",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "415": {
+              "description": "Unsupported Media Type",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Draft": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "merging_an_empty_router_changes_nothing.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "merging_an_empty_router_changes_nothing.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "model_publishes_an_unreferenced_schema.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Event": {
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "model_publishes_an_unreferenced_schema.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Event": {
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "nested_router_documents_its_routes_under_the_prefix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1": {
+        "get": {
+          "summary": "List notes",
+          "operationId": "list_notes",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Note"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/{id}": {
+        "get": {
+          "summary": "Find note",
+          "operationId": "find_note",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "nested_routers_and_a_group_give_one_document_for_an_outer_type_introduced_after_the_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "nested_routers_and_a_group_give_one_document_for_an_outer_type_introduced_after_the_nest.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/inner": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Problem": {
+          "properties": {
+            "code": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        },
+        "Problem2": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "nested_routes_keep_their_own_details_beside_the_outer_scope.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "V1"
+      },
+      {
+        "name": "Inner"
+      }
+    ],
+    "paths": {
+      "/v1/note": {
+        "get": {
+          "tags": [
+            "V1",
+            "Inner"
+          ],
+          "summary": "Own summary",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "outer_guard_applies_to_merged_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Guarded"
+      }
+    ],
+    "paths": {
+      "/note": {
+        "get": {
+          "tags": [
+            "Guarded"
+          ],
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "outer_guard_body_on_nested_routes_follows_the_outer_routers_schema_settings.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object",
+          "x-marked": true
+        }
+      }
+    }
+  },
+  "outer_guard_body_resolves_on_nested_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "outer_guard_body_resolves_on_routes_added_after_a_group_with_a_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/after": {
+        "get": {
+          "summary": "Get after",
+          "operationId": "getAfter",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/g/n/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "outer_guard_body_resolves_on_routes_added_after_a_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/after": {
+        "get": {
+          "summary": "Get after",
+          "operationId": "getAfter",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "outer_scope_applies_to_nested_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "V1"
+      }
+    ],
+    "paths": {
+      "/v1/note": {
+        "get": {
+          "tags": [
+            "V1"
+          ],
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "prefix_parameter_documented_as_string.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/orgs/{org}/note": {
+        "get": {
+          "summary": "Note in org",
+          "operationId": "note_in_org",
+          "parameters": [
+            {
+              "name": "org",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "renames_a_colliding_schema_name_and_rewrites_that_routers_refs.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "User2": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "renames_a_parent_schema_whose_child_was_renamed.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Show",
+          "operationId": "show",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Wrapper"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Wrapper2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Inner": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "Inner2": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "Wrapper": {
+          "properties": {
+            "inner": {
+              "$ref": "#/components/schemas/Inner"
+            }
+          },
+          "required": [
+            "inner"
+          ],
+          "type": "object"
+        },
+        "Wrapper2": {
+          "properties": {
+            "inner": {
+              "$ref": "#/components/schemas/Inner2"
+            }
+          },
+          "required": [
+            "inner"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "routes_added_after_a_merge_keep_registration_order.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "routes_added_after_a_merge_keep_registration_order.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/a": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "summary": "Get b",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/c": {
+        "get": {
+          "summary": "Get c",
+          "operationId": "getC",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "schema_settings_after_a_tag_is_allowed.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Notes"
+      }
+    ],
+    "paths": {
+      "/note": {
+        "get": {
+          "tags": [
+            "Notes"
+          ],
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object",
+          "x-marked": true
+        }
+      }
+    }
+  },
+  "schema_settings_apply_to_both_generators.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/echo": {
+        "post": {
+          "summary": "Echo draft",
+          "operationId": "echo_draft",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Payload Too Large",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "415": {
+              "description": "Unsupported Media Type",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/payload": {
+        "post": {
+          "summary": "Take payload",
+          "operationId": "take_payload",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payload"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Payload Too Large",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "415": {
+              "description": "Unsupported Media Type",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Draft": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object",
+          "x-marked": true
+        },
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object",
+          "x-marked": true
+        },
+        "Payload": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object",
+          "x-marked": true
+        }
+      }
+    }
+  },
+  "typed.detail_after_a_typed_route_leaves_the_nested_routes_alone.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/typed/{id}": {
+        "get": {
+          "summary": "typed only",
+          "operationId": "typed",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/x": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "typed.outer_guard_body_resolves_on_typed_routes_added_after_a_nest.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/typed/{id}": {
+        "get": {
+          "summary": "Typed",
+          "operationId": "typed",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Bad Request",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/x": {
+        "get": {
+          "summary": "Read note",
+          "operationId": "read_note",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "denied",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Problem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  }
+}

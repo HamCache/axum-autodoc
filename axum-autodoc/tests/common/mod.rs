@@ -114,10 +114,14 @@ pub fn status_codes(operation: &Value) -> Vec<String> {
 mod compat {
     use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
     use serde::ser::Serialize;
+    use serde_json::value::RawValue;
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::fmt::{self, Write as _};
+    use std::fs::OpenOptions;
+    use std::io::{Read, Seek, SeekFrom, Write as _};
     use std::path::PathBuf;
+    use std::sync::OnceLock;
 
     const CAPTURE: &str = "AXUM_AUTODOC_CAPTURE_COMPAT";
     const RECAPTURE: &str = "AXUM_AUTODOC_RECAPTURE_COMPAT";
@@ -297,7 +301,7 @@ mod compat {
         static COUNTS: RefCell<HashMap<&'static str, u32>> = RefCell::new(HashMap::new());
     }
 
-    fn fixture_path(kind: &'static str) -> PathBuf {
+    fn entry_name(kind: &'static str) -> String {
         let thread = std::thread::current();
         let name = match thread.name() {
             None => panic!(
@@ -317,12 +321,143 @@ mod compat {
             *count += 1;
             current
         });
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/compat")
-            .join(format!(
-                "{}.{name}.{kind}.{count}.json",
-                env!("CARGO_CRATE_NAME")
-            ))
+        format!("{name}.{kind}.{count}")
+    }
+
+    fn fixture_file() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(shown_file())
+    }
+
+    fn shown_file() -> String {
+        format!("tests/fixtures/compat/{}.json", env!("CARGO_CRATE_NAME"))
+    }
+
+    struct Entries(Vec<(String, Box<RawValue>)>);
+
+    struct EntriesVisitor;
+
+    impl<'de> Visitor<'de> for EntriesVisitor {
+        type Value = Entries;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("an object of pinned documents")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Entries, A::Error> {
+            let mut entries: Vec<(String, Box<RawValue>)> = Vec::new();
+            while let Some((name, value)) = map.next_entry::<String, Box<RawValue>>()? {
+                if entries.iter().any(|(known, _)| *known == name) {
+                    return Err(de::Error::custom(format!("entry `{name}` appears twice")));
+                }
+                entries.push((name, value));
+            }
+            Ok(Entries(entries))
+        }
+    }
+
+    impl<'de> Deserialize<'de> for Entries {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Entries, D::Error> {
+            deserializer.deserialize_map(EntriesVisitor)
+        }
+    }
+
+    impl Entries {
+        fn parse(text: &str) -> Entries {
+            serde_json::from_str(text).unwrap_or_else(|error| {
+                panic!(
+                    "document compat: fixture {} is not valid: {error}",
+                    shown_file()
+                )
+            })
+        }
+
+        fn get(&self, name: &str) -> Option<&str> {
+            self.0
+                .iter()
+                .find(|(known, _)| known == name)
+                .map(|(_, value)| value.get())
+        }
+
+        fn set(&mut self, name: String, nested: &str) {
+            let value = RawValue::from_string(nested.to_string()).unwrap();
+            match self.0.iter_mut().find(|(known, _)| *known == name) {
+                Some(entry) => entry.1 = value,
+                None => self.0.push((name, value)),
+            }
+        }
+
+        fn render(&mut self) -> String {
+            self.0.sort_by(|a, b| order(&a.0).cmp(&order(&b.0)));
+            let mut out = String::from("{\n");
+            for (index, (name, value)) in self.0.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(",\n");
+                }
+                let _ = write!(
+                    out,
+                    "  {}: {}",
+                    serde_json::to_string(name).unwrap(),
+                    value.get()
+                );
+            }
+            out.push_str("\n}\n");
+            out
+        }
+    }
+
+    fn order(name: &str) -> (&str, &str, u64) {
+        let mut parts = name.rsplitn(3, '.');
+        let count = parts.next().unwrap_or_default();
+        let kind = parts.next().unwrap_or_default();
+        let test = parts.next().unwrap_or_default();
+        (test, kind, count.parse().unwrap_or(u64::MAX))
+    }
+
+    fn nested(rendered: &str) -> String {
+        rendered
+            .strip_suffix('\n')
+            .unwrap_or(rendered)
+            .replace('\n', "\n  ")
+    }
+
+    fn stored() -> Option<&'static Entries> {
+        static STORED: OnceLock<Option<Entries>> = OnceLock::new();
+        STORED
+            .get_or_init(|| {
+                std::fs::read_to_string(fixture_file())
+                    .ok()
+                    .map(|text| Entries::parse(&text))
+            })
+            .as_ref()
+    }
+
+    fn capture(name: &str, nested: &str, overwrite: bool) -> Option<String> {
+        let path = fixture_file();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .unwrap();
+        file.lock().unwrap();
+        let mut text = String::new();
+        file.read_to_string(&mut text).unwrap();
+        let mut entries = if text.is_empty() {
+            Entries(Vec::new())
+        } else {
+            Entries::parse(&text)
+        };
+        if !overwrite && let Some(stored) = entries.get(name) {
+            return Some(stored.to_string());
+        }
+        entries.set(name.to_string(), nested);
+        let rendered = entries.render();
+        file.set_len(0).unwrap();
+        file.seek(SeekFrom::Start(0)).unwrap();
+        file.write_all(rendered.as_bytes()).unwrap();
+        None
     }
 
     pub fn pin_document(text: &str) {
@@ -334,33 +469,35 @@ mod compat {
     }
 
     fn pin(kind: &'static str, text: &str) {
-        let rendered = Node::parse(text).render();
-        let path = fixture_path(kind);
-        if std::env::var_os(RECAPTURE).is_some()
-            || (std::env::var_os(CAPTURE).is_some() && !path.exists())
-        {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, rendered).unwrap();
-            return;
-        }
-        let shown = path
-            .strip_prefix(env!("CARGO_MANIFEST_DIR"))
-            .unwrap()
-            .display();
-        let Ok(stored) = std::fs::read_to_string(&path) else {
-            panic!(
-                "document compat: fixture {shown} is missing; write it with {CAPTURE}=1 cargo test \
-                 -p axum-autodoc --all-features --test {}, which writes only missing fixtures and \
-                 leaves every existing one as it is",
-                env!("CARGO_CRATE_NAME")
-            );
+        let rendered = nested(&Node::parse(text).render());
+        let name = entry_name(kind);
+        let recapture = std::env::var_os(RECAPTURE).is_some();
+        let stored = if recapture || std::env::var_os(CAPTURE).is_some() {
+            match capture(&name, &rendered, recapture) {
+                None => return,
+                Some(stored) => stored,
+            }
+        } else {
+            match stored().and_then(|entries| entries.get(&name)) {
+                Some(stored) => stored.to_string(),
+                None => panic!(
+                    "document compat: fixture {} entry {name} is missing; write it with \
+                     {CAPTURE}=1 cargo test -p axum-autodoc --all-features --test {}, which \
+                     writes only missing fixtures and leaves every existing one as it is",
+                    shown_file(),
+                    env!("CARGO_CRATE_NAME")
+                ),
+            }
         };
         if stored == rendered {
             return;
         }
         let difference = first_difference(&Node::parse(&stored), &Node::parse(&rendered), "")
             .unwrap_or_else(|| "same values, different key order or formatting".to_string());
-        panic!("document compat: fixture {shown} differs at JSON pointer {difference}");
+        panic!(
+            "document compat: fixture {} entry {name} differs at JSON pointer {difference}",
+            shown_file()
+        );
     }
 
     pub fn pin_served(body: &str) {

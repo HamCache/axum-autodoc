@@ -10,7 +10,7 @@ rust-version.workspace = true
 readme = "README.md"
 keywords = ["axum", "openapi", "swagger", "typescript", "codegen"]
 categories = ["web-programming::http-server", "development-tools"]
-exclude = ["tests/"]
+exclude = ["/tests/"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -54,6 +54,7 @@ garde = { version = "0.23", features = ["derive", "email"] }
 http-body-util = "0.1"
 proptest = "1.12"
 schemars = { version = "1", features = ["chrono04", "uuid1"] }
+serde_json = { version = "1", features = ["raw_value"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }

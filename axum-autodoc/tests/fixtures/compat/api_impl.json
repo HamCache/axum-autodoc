@@ -1,0 +1,874 @@
+{
+  "documented.api_impl_attaches_meta_to_an_inherent_method.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Users"
+      }
+    ],
+    "paths": {
+      "/u": {
+        "get": {
+          "tags": [
+            "Users"
+          ],
+          "summary": "List",
+          "operationId": "list",
+          "responses": {
+            "200": {
+              "description": "All users",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_meta_found_for_generic_impls.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Repo"
+      }
+    ],
+    "paths": {
+      "/a": {
+        "get": {
+          "tags": [
+            "Repo"
+          ],
+          "summary": "Fetch",
+          "operationId": "Repo",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/b": {
+        "get": {
+          "tags": [
+            "Repo"
+          ],
+          "summary": "Fetch",
+          "operationId": "getB",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_method_returning_impl_into_response_is_documented.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/u": {
+        "get": {
+          "summary": "One",
+          "operationId": "one",
+          "responses": {
+            "200": {
+              "description": "One user",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_a_body_naming_self.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/note": {
+        "get": {
+          "summary": "Latest",
+          "operationId": "latest",
+          "responses": {
+            "200": {
+              "description": "note",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_a_body_naming_the_impl_generic.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Store",
+          "operationId": "Store",
+          "responses": {
+            "200": {
+              "description": "stored",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "stored",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_for_an_unsized_param_bounded_in_the_where_clause.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/str": {
+        "get": {
+          "summary": "Boxed",
+          "operationId": "Boxed",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_headers_naming_the_impl_generic_per_instantiation.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Label",
+          "operationId": "Label",
+          "responses": {
+            "200": {
+              "description": "labelled",
+              "headers": {
+                "x-item": {
+                  "description": "the item",
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "x-label": {
+                  "description": "",
+                  "schema": {
+                    "$ref": "#/components/schemas/Label"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "labelled",
+              "headers": {
+                "x-item": {
+                  "description": "the item",
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                "x-label": {
+                  "description": "",
+                  "schema": {
+                    "$ref": "#/components/schemas/Label2"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Label": {
+          "properties": {
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        "Label2": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_under_a_where_predicate_naming_self.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/g": {
+        "get": {
+          "summary": "Gated",
+          "operationId": "Gated",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_method_documents_under_an_inline_bound_naming_self.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/g": {
+        "get": {
+          "summary": "Pinned",
+          "operationId": "Pinned",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_opaque_methods_of_two_concrete_impls_of_one_type_both_compile.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Cache",
+          "operationId": "Cache",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "s",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.api_impl_trait_method_documents_a_body_naming_an_associated_type_of_self.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/r": {
+        "get": {
+          "summary": "Get r",
+          "operationId": "getR",
+          "responses": {
+            "200": {
+              "description": "read",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_keeps_lifetime_const_and_where_clause_generics_serving.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/w": {
+        "get": {
+          "summary": "Window",
+          "operationId": "Window",
+          "responses": {
+            "200": {
+              "description": "window",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "format": "uint8",
+                      "maximum": 255,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_serves_for_an_unsized_param_bounded_in_the_where_clause.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/slice": {
+        "get": {
+          "summary": "Get slice",
+          "operationId": "getSlice",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/str": {
+        "get": {
+          "summary": "Boxed",
+          "operationId": "Boxed",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_serves_under_a_where_predicate_naming_self.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/g": {
+        "get": {
+          "summary": "Gated",
+          "operationId": "Gated",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_serves_under_an_inline_bound_naming_self.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/g": {
+        "get": {
+          "summary": "Pinned",
+          "operationId": "Pinned",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_with_a_generic_body_serves_with_documentation_disabled.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Store",
+          "operationId": "Store",
+          "responses": {
+            "200": {
+              "description": "stored",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "stored",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_method_with_headers_naming_the_impl_generic_serves_with_documentation_disabled.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Label",
+          "operationId": "Label",
+          "responses": {
+            "200": {
+              "description": "labelled",
+              "headers": {
+                "x-item": {
+                  "description": "the item",
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "x-label": {
+                  "description": "",
+                  "schema": {
+                    "$ref": "#/components/schemas/Label"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "labelled",
+              "headers": {
+                "x-item": {
+                  "description": "the item",
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                "x-label": {
+                  "description": "",
+                  "schema": {
+                    "$ref": "#/components/schemas/Label2"
+                  }
+                }
+              },
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Label": {
+          "properties": {
+            "value": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        "Label2": {
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "served.api_impl_opaque_methods_of_two_concrete_impls_and_a_self_body_serve_with_documentation_disabled.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/n": {
+        "get": {
+          "summary": "Cache",
+          "operationId": "Cache",
+          "responses": {
+            "200": {
+              "description": "n",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/note": {
+        "get": {
+          "summary": "Latest",
+          "operationId": "latest",
+          "responses": {
+            "200": {
+              "description": "note",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/s": {
+        "get": {
+          "summary": "Get s",
+          "operationId": "getS",
+          "responses": {
+            "200": {
+              "description": "s",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Note": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "served.api_impl_trait_method_serves_a_body_naming_an_associated_type_of_self.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/r": {
+        "get": {
+          "summary": "Get r",
+          "operationId": "getR",
+          "responses": {
+            "200": {
+              "description": "read",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

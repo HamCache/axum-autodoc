@@ -1,0 +1,749 @@
+{
+  "a_fallback_service_only_method_router_on_a_docs_path_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_fallback_service_only_method_router_on_a_docs_path_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_method_service_on_a_docs_path_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_method_service_on_a_docs_path_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_nested_service_claims_every_docs_path_under_its_prefix.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_nested_service_claims_every_docs_path_under_its_prefix.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_nested_service_claims_every_docs_path_under_its_prefix.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a_nested_service_on_a_longer_name_leaves_the_docs_paths_alone.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_served_only_on_route_on_a_docs_path_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_served_only_on_route_on_a_docs_path_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_service_route_on_a_docs_path_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a_service_route_on_a_docs_path_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_service_route_on_a_docs_path_returns_route_conflict.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {}
+  },
+  "a_service_route_on_a_docs_path_returns_route_conflict.document.3": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "custom_renderer_serves_its_page.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "docs_route_conflict_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "docs_route_conflict_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "docs_route_conflict_returns_route_conflict.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "docs_routes_of_a_disabled_openapi_never_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "export_in_release_enables_exports_in_release_builds.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "export_in_release_enables_exports_in_release_builds.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "export_spec_failure_is_returned_or_printed.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "export_spec_failure_is_returned_or_printed.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "export_spec_writes_the_served_json.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "map_docs_layers_only_the_docs_routes.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "trailing_slash_twin_on_a_docs_path_returns_route_conflict.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json/": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "trailing_slash_twin_on_a_docs_path_returns_route_conflict.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json/": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "trailing_slash_twin_on_a_docs_path_returns_route_conflict.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/openapi/json/": {
+        "get": {
+          "summary": "Mine",
+          "operationId": "mine",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "transform_runs_before_serve_export_and_client.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "transform_runs_before_serve_export_and_client.served.0": {
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "openapi": "3.2.0",
+    "paths": {
+      "/ping": {
+        "get": {
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "description": "OK"
+            }
+          },
+          "summary": "Ping"
+        }
+      }
+    },
+    "webhooks": {
+      "pinged": {
+        "post": {
+          "summary": "Pinged"
+        }
+      }
+    }
+  },
+  "transform_runs_in_order_and_reaches_the_embedded_spec.served.0": {
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "openapi": "3.2.0",
+    "paths": {
+      "/ping": {
+        "get": {
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              },
+              "description": "OK"
+            }
+          },
+          "summary": "Ping"
+        }
+      }
+    },
+    "x-first": 1,
+    "x-second": 2
+  },
+  "version_3_2_fields_written_under_3_2_and_dropped_below.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "tags": [
+      {
+        "name": "Pets",
+        "description": "Pets"
+      }
+    ],
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
