@@ -70,6 +70,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-features --all-targets
 
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run -p axum-autodoc --example api_surface --all-features
+      - name: api_surface with the documentation switched off
+        run: cargo run -p axum-autodoc --example api_surface --all-features
+        env:
+          AXUM_AUTODOC_ENABLED: "false"
+      - name: jwt_keys issues and verifies a token
+        run: cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
+        env:
+          JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
+          JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
+
   rust-1-100-0:
     runs-on: ubuntu-latest
     env:
