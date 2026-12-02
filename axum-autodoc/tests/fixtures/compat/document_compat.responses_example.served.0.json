@@ -25,6 +25,98 @@
     }
   ],
   "paths": {
+    "/bodies/boxed-bytes": {
+      "get": {
+        "tags": [
+          "Bodies"
+        ],
+        "summary": "Bytes in a boxed slice",
+        "operationId": "boxed_bytes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bodies/byte-array": {
+      "get": {
+        "tags": [
+          "Bodies"
+        ],
+        "summary": "Bytes in an array",
+        "operationId": "byte_array",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bodies/byte-vec": {
+      "get": {
+        "tags": [
+          "Bodies"
+        ],
+        "summary": "Bytes in a vector",
+        "operationId": "byte_vec",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bodies/bytes-mut": {
+      "get": {
+        "tags": [
+          "Bodies"
+        ],
+        "summary": "Bytes in a growable buffer",
+        "operationId": "bytes_mut",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bodies/chain": {
       "get": {
         "tags": [
@@ -32,6 +124,29 @@
         ],
         "summary": "Two buffers read as one",
         "operationId": "chained",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bodies/cow-bytes": {
+      "get": {
+        "tags": [
+          "Bodies"
+        ],
+        "summary": "Bytes that are borrowed or owned",
+        "operationId": "cow_bytes",
         "responses": {
           "200": {
             "description": "OK",
@@ -415,6 +530,41 @@
         }
       }
     },
+    "/parts/append-headers": {
+      "get": {
+        "tags": [
+          "Parts"
+        ],
+        "summary": "Headers appended before the body",
+        "operationId": "append_headers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/parts/append-headers-alone": {
+      "get": {
+        "tags": [
+          "Parts"
+        ],
+        "summary": "Appended headers alone",
+        "operationId": "bare_append_headers",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/parts/extension": {
       "get": {
         "tags": [
@@ -457,6 +607,34 @@
         ],
         "summary": "Extensions alone",
         "operationId": "bare_extensions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/parts/header-array": {
+      "get": {
+        "tags": [
+          "Parts"
+        ],
+        "summary": "A header array alone",
+        "operationId": "bare_header_array",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/parts/header-map": {
+      "get": {
+        "tags": [
+          "Parts"
+        ],
+        "summary": "A header map alone",
+        "operationId": "bare_header_map",
         "responses": {
           "200": {
             "description": "OK"

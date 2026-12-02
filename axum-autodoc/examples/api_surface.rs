@@ -147,10 +147,14 @@ impl<S: Send + Sync> axum::extract::FromRequestParts<S> for ApiKey {
 
     #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(
-        _parts: &mut axum::http::request::Parts,
+        parts: &mut axum::http::request::Parts,
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
-        Ok(Self)
+        parts
+            .headers
+            .contains_key("x-api-key")
+            .then_some(Self)
+            .ok_or(StatusCode::UNAUTHORIZED)
     }
 }
 

@@ -56,7 +56,7 @@ pub async fn upload_avatar(
 
 ### Response parts
 
-A tuple puts parts before the body, one to sixteen of them: `HeaderMap`, header arrays, `AppendHeaders`, `Option<P>`, `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, and with the `extra` feature `TypedHeader` and the cookie jars. A part whose header name is known (`TypedHeader`, a cookie jar) is documented as a response header, and `Option<P>` makes it optional. [`examples/responses.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/responses.rs) serves every form on this page:
+A tuple puts parts before the body, one to sixteen of them: `HeaderMap`, header arrays, `AppendHeaders`, `Option<P>`, `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, and with the `extra` feature `TypedHeader` and the cookie jars. A part whose header name is known (`TypedHeader`, a cookie jar) is documented as a response header, and `Option<P>` makes it optional. [`examples/responses.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/responses.rs) serves every response form on this page except `Sse` (in [`event_stream.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/event_stream.rs)) and the error types of the table below; the request forms are in `inputs.rs` and the errors in `errors.rs`:
 
 ```rust
 async fn optional_header() -> (Option<TypedHeader<CacheControl>>, Json<User>) {
@@ -81,6 +81,13 @@ async fn many_parts() -> (
             HeaderMap::new(),
             [(HeaderName::from_static("x-region"), "eu")],
         ),
+        Json(ann()),
+    )
+}
+
+async fn append_headers() -> (AppendHeaders<[(HeaderName, &'static str); 2]>, Json<User>) {
+    (
+        AppendHeaders([(SET_COOKIE, "a=1"), (SET_COOKIE, "b=2")]),
         Json(ann()),
     )
 }

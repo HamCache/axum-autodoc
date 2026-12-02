@@ -2,11 +2,13 @@ use axum::Form;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::Extension;
+use axum::http::header::SET_COOKIE;
 use axum::http::response::Parts;
 use axum::http::{Extensions, HeaderMap, HeaderName, HeaderValue, Response as HttpResponse};
 use axum::http::{StatusCode, header};
 use axum::response::{
-    Html, IntoResponse, IntoResponseParts, NoContent, Redirect, Response, ResponseParts,
+    AppendHeaders, Html, IntoResponse, IntoResponseParts, NoContent, Redirect, Response,
+    ResponseParts,
 };
 use axum_autodoc::{ApiRouter, DocContext, DocOutput, Documented, OpenApi, api};
 use axum_extra::TypedHeader;
@@ -15,11 +17,12 @@ use axum_extra::extract::cookie::{Cookie, CookieJar};
 use axum_extra::headers::CacheControl;
 use axum_extra::json_lines::{AsResponse, JsonLines};
 use axum_extra::response::{Attachment, Css, ErasedJson, JavaScript, Wasm};
-use bytes::Buf;
 use bytes::buf::Chain;
+use bytes::{Buf, BytesMut};
 use http_body_util::Full;
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::convert::Infallible;
 
 #[derive(Clone, Serialize, JsonSchema)]
@@ -115,6 +118,54 @@ async fn bare_extensions() -> Extensions {
 #[api(tag = "Parts", summary = "An extension alone")]
 async fn bare_extension() -> Extension<RequestId> {
     Extension(RequestId)
+}
+
+#[api(tag = "Parts", summary = "Headers appended before the body")]
+async fn append_headers() -> (AppendHeaders<[(HeaderName, &'static str); 2]>, Json<User>) {
+    (
+        AppendHeaders([(SET_COOKIE, "a=1"), (SET_COOKIE, "b=2")]),
+        Json(ann()),
+    )
+}
+
+#[api(tag = "Parts", summary = "A header map alone")]
+async fn bare_header_map() -> HeaderMap {
+    HeaderMap::new()
+}
+
+#[api(tag = "Parts", summary = "A header array alone")]
+async fn bare_header_array() -> [(HeaderName, &'static str); 1] {
+    [(HeaderName::from_static("x-region"), "eu")]
+}
+
+#[api(tag = "Parts", summary = "Appended headers alone")]
+async fn bare_append_headers() -> AppendHeaders<[(HeaderName, &'static str); 1]> {
+    AppendHeaders([(SET_COOKIE, "a=1")])
+}
+
+#[api(tag = "Bodies", summary = "Bytes in a growable buffer")]
+async fn bytes_mut() -> BytesMut {
+    BytesMut::from(&b"user-api"[..])
+}
+
+#[api(tag = "Bodies", summary = "Bytes in a vector")]
+async fn byte_vec() -> Vec<u8> {
+    b"user-api".to_vec()
+}
+
+#[api(tag = "Bodies", summary = "Bytes in a boxed slice")]
+async fn boxed_bytes() -> Box<[u8]> {
+    Box::from(&b"user-api"[..])
+}
+
+#[api(tag = "Bodies", summary = "Bytes that are borrowed or owned")]
+async fn cow_bytes() -> Cow<'static, [u8]> {
+    Cow::Borrowed(b"user-api")
+}
+
+#[api(tag = "Bodies", summary = "Bytes in an array")]
+async fn byte_array() -> [u8; 4] {
+    *b"user"
 }
 
 #[api(tag = "Bodies", summary = "No content, axum's own")]
@@ -306,7 +357,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get("/parts/one-element", one_element)
         .get("/parts/extensions", bare_extensions)
         .get("/parts/extension-alone", bare_extension)
+        .get("/parts/append-headers", append_headers)
+        .get("/parts/header-map", bare_header_map)
+        .get("/parts/header-array", bare_header_array)
+        .get("/parts/append-headers-alone", bare_append_headers)
         .get("/bodies/no-content", axum_no_content)
+        .get("/bodies/bytes-mut", bytes_mut)
+        .get("/bodies/byte-vec", byte_vec)
+        .get("/bodies/boxed-bytes", boxed_bytes)
+        .get("/bodies/cow-bytes", cow_bytes)
+        .get("/bodies/byte-array", byte_array)
         .get("/bodies/script.js", script)
         .get("/bodies/style.css", style)
         .get("/bodies/module.wasm", module)
