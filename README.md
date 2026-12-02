@@ -100,7 +100,7 @@ need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff
 | -------------------- | ----------------------------------------------------------------- |
 | axum                 | 0.8 (`axum = "0.8"`, so any 0.8.x)                                |
 | axum-extra           | 0.12, behind the `extra` feature                                  |
-| Rust                 | 1.89 or later (MSRV)                                              |
+| Rust                 | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
 | OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead, each a valid document (3.0 gets its own Schema Object) |
 
 The [coverage table](https://axum-autodoc.hamcache.work/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
@@ -623,7 +623,7 @@ cd e2e && bun install && bun run test
 
 ## Minimum supported Rust version
 
-Rust 1.89. The repository pins the toolchain used for development and CI in
+Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog. The repository pins the toolchain used for development and CI in
 `rust-toolchain.toml`; CI also builds the library, the tests and the examples on 1.89.
 
 ## License

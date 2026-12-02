@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The workspace is on Rust edition 2024 (internal: macro output compiles in the caller's edition, so a crate on edition 2021 is unaffected) and resolver 3.
+- CI has three new jobs: `rust-1-100-0` (clippy and tests on Rust 1.100.0), `stable` (the same on the latest stable, allowed to fail) and `downstream` (builds a crate on edition 2021 against the library).
+- The docs state the support as 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog.
+- The public API and the MSRV (1.89) are unchanged.
+
 ## [0.3.1] - 2026-12-01
 
 A patch release: response fixes, a client type change, four deprecations and the documented limits of 0.3.

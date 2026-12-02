@@ -57,7 +57,7 @@ cd docs && bun install && bun run check:snippets && bun run build
 - **Architecture.** The crate is hexagonal: `domain` depends only on serde and thiserror, `application` assembles the document, and `adapters` holds everything that touches axum, schemars, garde and the outside world. See the [architecture guide](https://axum-autodoc.hamcache.work/guide/architecture).
 - **Vocabulary.** [`CONTEXT.md`](CONTEXT.md) defines the terms used in the code and docs (documented route, hidden route, excluded route, ...). Please use them in names, comments and docs.
 - **Changelog.** Add a line under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for anything a user would notice.
-- **MSRV.** The minimum supported Rust version is 1.89. CI checks it, so avoid newer language or library features.
+- **MSRV.** Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. CI checks the minimum, so avoid newer language or library features.
 - **Public API.** Only the root items and the `openapi`, `routing` and `error` modules are public. If your change adds to them, say so in the pull request.
 
 ## License
