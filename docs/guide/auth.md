@@ -52,6 +52,14 @@ fn verifier_keys(public_pem: &[u8]) -> Result<JwtKeys, InvalidJwtSecret> {
 
 The `Algorithm` comes from `axum_autodoc::jsonwebtoken`, and an algorithm of another family than the key is refused with `InvalidJwtSecret`. `with_validation` works on every kind. Calling `sign` on a verifier-only value returns `SignTokenError`, and `Auth<C>` works the same whatever the keys are. The complete program is `examples/jwt_keys.rs`.
 
+Run it from the repository root with the test keys the repository ships:
+
+```bash
+JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem \
+JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem \
+cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
+```
+
 ## Check who the token is for
 
 The default `Validation` checks the signature and `exp`, but not who the token is for. Set the audience and issuer you expect:

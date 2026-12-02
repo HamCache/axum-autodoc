@@ -58,7 +58,11 @@ const corpus = await Promise.all(
   (await collect("**/*.rs", examplesDir)).map(async (file) => squash(await Bun.file(file).text())),
 );
 
-const pages = (await collect("**/*.md", docsDir)).filter((file) => !file.includes("node_modules"));
+const readme = join(docsDir, "..", "README.md");
+const pages = [
+  ...(await collect("**/*.md", docsDir)).filter((file) => !file.includes("node_modules")),
+  readme,
+];
 const snippets = (await Promise.all(pages.map(async (file) => extract(file, await Bun.file(file).text())))).flat();
 const failures = snippets.filter(
   (snippet) => !snippet.chunks.every((chunk) => corpus.some((source) => appearsInOrder(chunk, source))),

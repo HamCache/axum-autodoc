@@ -127,7 +127,13 @@ fn openapi() -> OpenApi {
 
 ## Open the docs
 
-Run the server and open `http://localhost:3001/openapi`. The raw document is at `/openapi/json` and the TypeScript client at `/client.ts`.
+Run the example from the repository root and open `http://localhost:3001/openapi`:
+
+```bash
+API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt
+```
+
+The raw document is at `/openapi/json` and the TypeScript client at `/client.ts`.
 
 ## Finishing the router
 
