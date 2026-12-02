@@ -76,24 +76,20 @@ fn openapi() -> OpenApi {
 
 Scalar is the default, pinned to `@scalar/api-reference` 1.79.0. Swagger UI uses `swagger-ui-dist` 5.35.0. Both versions are pinned so a new CDN release cannot break your page.
 
-<!-- unchecked -->
 ```rust
-OpenApi::new().provider(Provider::scalar());
-
-OpenApi::new().provider(Provider::Scalar(
-    ScalarRenderer::default()
-        .version("1.79.0")
-        .config("theme", "purple"),
-));
-
-OpenApi::new().provider(Provider::SwaggerUi(
-    SwaggerRenderer::default()
-        .theme("/static/swagger-light.css")
-        .dark_theme("/static/swagger-dark.css")
-        .option("docExpansion", "none"),
-));
-
-OpenApi::new().provider(Provider::None);
+vec![
+    Provider::scalar(),
+    Provider::swagger_ui(),
+    Provider::SwaggerUi(
+        SwaggerRenderer::default()
+            .version("5.0.0")
+            .cdn("https://cdn.example.com/swagger.js")
+            .option("deepLinking", true)
+            .theme("light.css")
+            .dark_theme("dark.css"),
+    ),
+    Provider::None,
+]
 ```
 
 | Renderer          | Methods                                                                 |
