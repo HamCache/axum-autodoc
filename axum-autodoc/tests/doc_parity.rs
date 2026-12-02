@@ -11,6 +11,7 @@ use axum::extract::{
     ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
     RawPathParams, RawQuery, Request, State,
 };
+use axum::http::Extensions;
 use axum::http::request::Parts as RequestParts;
 use axum::http::response::Parts;
 use axum::http::{HeaderMap, Method, Response, StatusCode, Uri, Version};
@@ -81,6 +82,8 @@ const ROWS: &[&str] = &[
     "[(K, V); N]",
     "AppendHeaders<I>",
     "Extension<T>",
+    "Extensions",
+    "Chain<T, U>",
     "(Extension<T>, U)",
     "U",
     "StatusCode",
@@ -284,6 +287,8 @@ fn bound_rows() -> Vec<&'static str> {
     bind!(n, all(), "[(K, V); N]", output [(&'static str, &'static str); 2]);
     bind!(n, all(), "AppendHeaders<I>", output AppendHeaders<[(&'static str, &'static str); 1]>);
     bind!(n, all(), "Extension<T>", output Extension<User>);
+    bind!(n, all(), "Extensions", output Extensions);
+    bind!(n, all(), "Chain<T, U>", output bytes::buf::Chain<Bytes, Bytes>);
     bind!(
         n,
         all(),

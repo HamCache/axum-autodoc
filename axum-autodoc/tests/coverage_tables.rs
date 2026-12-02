@@ -144,9 +144,9 @@ fn parity_rows_match_the_three_tables() {
 fn the_parsers_find_the_rows_that_exist_today() {
     let s = sources();
     assert_eq!(s.extractors.len(), 36, "extractors");
-    assert_eq!(s.responses.len(), 43, "responses");
+    assert_eq!(s.responses.len(), 45, "responses");
     assert_eq!(s.own_responses.len(), 21, "the crate's own responses");
     assert_eq!(s.errors.len(), 23, "errors");
-    assert_eq!(s.wire.len(), 80, "distinct wire names");
-    assert_eq!(s.rows.len(), 93, "ROWS entries");
+    assert_eq!(s.wire.len(), 82, "distinct wire names");
+    assert_eq!(s.rows.len(), 95, "ROWS entries");
 }

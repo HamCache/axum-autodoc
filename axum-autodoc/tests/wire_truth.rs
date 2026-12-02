@@ -163,6 +163,14 @@ async fn out_extension() -> Extension<Marker> {
     Extension(Marker)
 }
 
+async fn out_extensions() -> Extensions {
+    Extensions::new()
+}
+
+async fn out_chain() -> bytes::buf::Chain<Bytes, Bytes> {
+    bytes::Buf::chain(Bytes::from_static(b"ab"), Bytes::from_static(b"cd"))
+}
+
 async fn out_extension_body() -> (Extension<Marker>, Json<User>) {
     (Extension(Marker), user())
 }
@@ -766,6 +774,22 @@ fn core_rows() -> Vec<Row> {
             case: "extension-alone",
             status: 200,
             api: || ApiRouter::new().get("/x", out_extension),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Extensions",
+            case: "extensions-alone",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_extensions),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Chain<T, U>",
+            case: "chain",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_chain),
             request: || get("/x"),
             truth: Truth::Documented,
         },

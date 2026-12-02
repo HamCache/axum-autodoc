@@ -77,6 +77,8 @@ impl DocOutput for HeaderMap {}
 impl<K, V, const N: usize> DocOutput for [(K, V); N] {}
 impl<I> DocOutput for AppendHeaders<I> {}
 impl<E> DocOutput for Extension<E> {}
+impl DocOutput for axum::http::Extensions {}
+impl<T, U> DocOutput for bytes::buf::Chain<T, U> {}
 
 macro_rules! impl_tuples {
     ($($first:ident $(, $rest:ident)*;)+) => {

@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::body::Body;
 use axum::http::response::Parts;
-use axum::http::{HeaderMap, Response};
+use axum::http::{Extensions, HeaderMap, Response};
 use axum::response::NoContent;
 use axum_autodoc::ApiRouter;
 use schemars::JsonSchema;
@@ -28,6 +28,14 @@ async fn parts_alone() -> Parts {
     Response::new(()).into_parts().0
 }
 
+async fn bare_extensions() -> Extensions {
+    Extensions::new()
+}
+
+async fn chained_bytes() -> bytes::buf::Chain<bytes::Bytes, bytes::Bytes> {
+    bytes::Buf::chain(bytes::Bytes::new(), bytes::Bytes::new())
+}
+
 async fn one_element() -> (Json<User>,) {
     unimplemented!()
 }
@@ -50,6 +58,8 @@ fn main() {
         .get("/text_response", text_response)
         .get("/body_response", body_response)
         .get("/parts_alone", parts_alone)
+        .get("/bare_extensions", bare_extensions)
+        .get("/chained_bytes", chained_bytes)
         .get("/one_element", one_element)
         .get("/parts_lead", parts_lead)
         .get("/template_lead", template_lead)

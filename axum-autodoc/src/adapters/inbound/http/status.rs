@@ -109,24 +109,3 @@ impl DocOutput for AxumNoContent {
         cx.response(204, "");
     }
 }
-
-#[cfg(not(autodoc_disabled))]
-impl<T: DocOutput> DocOutput for (StatusCode, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        describe_moved::<T>(cx, crate::domain::Operation::DEFAULT_STATUS);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<T: DocOutput> DocOutput for (ResponseParts, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        <(StatusCode, T) as DocOutput>::describe(cx);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<T: DocOutput> DocOutput for (HttpResponse<()>, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        <(StatusCode, T) as DocOutput>::describe(cx);
-    }
-}

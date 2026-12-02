@@ -17,6 +17,7 @@ use axum::extract::rejection::{
 use axum::http::response::Parts as ResponseParts;
 use axum::http::{Extensions, HeaderMap, Response as HttpResponse, StatusCode};
 use axum::response::{AppendHeaders, ErrorResponse, Html, Redirect, Response};
+use bytes::buf::Chain;
 use schemars::JsonSchema;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -295,6 +296,18 @@ impl<E> DocOutput for Extension<E> {
     }
 }
 
+impl DocOutput for Extensions {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.response(200, "");
+    }
+}
+
+impl<T, U> DocOutput for Chain<T, U> {
+    fn describe(cx: &mut DocContext<'_>) {
+        octet_stream(cx);
+    }
+}
+
 fn describe_one_part<T: DocOutput>(
     cx: &mut DocContext<'_>,
     target: Option<u16>,
@@ -372,6 +385,24 @@ impl_part_tuples!(
 impl_part_tuples!(
     describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16
 );
+
+impl<T: DocOutput> DocOutput for (StatusCode, T) {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_moved::<T>(cx, Operation::DEFAULT_STATUS);
+    }
+}
+
+impl<T: DocOutput> DocOutput for (ResponseParts, T) {
+    fn describe(cx: &mut DocContext<'_>) {
+        <(StatusCode, T) as DocOutput>::describe(cx);
+    }
+}
+
+impl<T: DocOutput> DocOutput for (HttpResponse<()>, T) {
+    fn describe(cx: &mut DocContext<'_>) {
+        <(StatusCode, T) as DocOutput>::describe(cx);
+    }
+}
 
 impl<T: DocOutput> DocOutput for (T,) {
     fn describe(cx: &mut DocContext<'_>) {
