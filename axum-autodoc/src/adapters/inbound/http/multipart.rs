@@ -50,6 +50,33 @@ type DeError = de::value::Error;
 pub struct Upload<T>(pub T);
 
 /// A file part of an [`Upload`] form, documented as `{ "type": "string", "format": "binary" }`.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, File, Upload};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Gallery {
+///     #[garde(skip)]
+///     cover: Option<File>,
+///     #[garde(skip)]
+///     photos: Vec<File>,
+/// }
+///
+/// async fn publish(Upload(gallery): Upload<Gallery>) -> String {
+///     let cover = gallery.cover.map_or(0, |cover| cover.bytes.len());
+///     let names: Vec<_> = gallery
+///         .photos
+///         .iter()
+///         .map(|photo| photo.file_name.as_deref().unwrap_or("unnamed"))
+///         .collect();
+///     format!("cover {cover} bytes, photos {names:?}")
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/galleries", publish).finish(());
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct File {
     /// The file name the client sent, if any.

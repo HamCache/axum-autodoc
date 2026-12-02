@@ -99,6 +99,17 @@ pub struct Query<T>(pub T);
 pub struct Params<T>(pub T);
 
 /// How `Body` and `Upload` fail; each variant answers as its request rejection.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use axum::response::IntoResponse;
+/// use axum_autodoc::error::{BodyRejection, PayloadTooLarge};
+///
+/// let rejection = BodyRejection::from(PayloadTooLarge("body is over 1 MiB".to_string()));
+/// assert_eq!(rejection.to_string(), "payload too large: body is over 1 MiB");
+/// assert!(matches!(rejection, BodyRejection::PayloadTooLarge(_)));
+/// assert_eq!(rejection.into_response().status(), StatusCode::PAYLOAD_TOO_LARGE);
+/// ```
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum BodyRejection {
@@ -129,6 +140,17 @@ impl IntoResponse for BodyRejection {
 
 /// How `Query`, `Params`, `Headers` and `Cookies` fail; each variant answers as its request
 /// rejection.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use axum::response::IntoResponse;
+/// use axum_autodoc::error::{InputRejection, MalformedRequest};
+///
+/// let rejection = InputRejection::from(MalformedRequest("limit is not a number".to_string()));
+/// assert_eq!(rejection.to_string(), "malformed request: limit is not a number");
+/// assert!(matches!(rejection, InputRejection::Malformed(_)));
+/// assert_eq!(rejection.into_response().status(), StatusCode::BAD_REQUEST);
+/// ```
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum InputRejection {

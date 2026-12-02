@@ -73,6 +73,18 @@ pub struct Socket<In, Out> {
 
 impl<In, Out> Socket<In, Out> {
     /// Sets the subprotocols the server accepts, as axum's `WebSocketUpgrade::protocols`.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    ///
+    /// async fn chat(socket: Socket<String, String>) -> SocketUpgrade {
+    ///     socket
+    ///         .protocols(["chat.v2", "chat.v1"])
+    ///         .on_upgrade(|_connection| async {})
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/chat", chat).finish(());
+    /// ```
     #[must_use]
     pub fn protocols<I>(mut self, protocols: I) -> Self
     where
@@ -84,6 +96,18 @@ impl<In, Out> Socket<In, Out> {
     }
 
     /// Sets the largest message accepted, in bytes, as axum's `WebSocketUpgrade::max_message_size`.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    ///
+    /// async fn chat(socket: Socket<String, String>) -> SocketUpgrade {
+    ///     socket
+    ///         .max_message_size(64 * 1024)
+    ///         .on_upgrade(|_connection| async {})
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/chat", chat).finish(());
+    /// ```
     #[must_use]
     pub fn max_message_size(mut self, max: usize) -> Self {
         self.upgrade = self.upgrade.max_message_size(max);
@@ -129,12 +153,41 @@ pub struct SocketConnection<In, Out> {
 
 impl<In, Out> SocketConnection<In, Out> {
     /// Returns axum's untyped `WebSocket`.
+    ///
+    /// ```
+    /// use axum::extract::ws::Message;
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    ///
+    /// async fn raw(socket: Socket<String, String>) -> SocketUpgrade {
+    ///     socket.on_upgrade(|connection| async move {
+    ///         let mut socket = connection.into_inner();
+    ///         let _ = socket.send(Message::text("not JSON")).await;
+    ///     })
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/raw", raw).finish(());
+    /// ```
     #[must_use]
     pub fn into_inner(self) -> WebSocket {
         self.socket
     }
 
     /// Sends a close frame.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    ///
+    /// async fn once(socket: Socket<String, String>) -> SocketUpgrade {
+    ///     socket.on_upgrade(|mut connection| async move {
+    ///         if let Some(Ok(text)) = connection.recv().await {
+    ///             let _ = connection.send(&text).await;
+    ///         }
+    ///         let _ = connection.close().await;
+    ///     })
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/once", once).finish(());
+    /// ```
     pub async fn close(mut self) -> Result<(), SocketError> {
         Ok(self.socket.send(Message::Close(None)).await?)
     }

@@ -11,6 +11,55 @@ use std::collections::BTreeMap;
 ///
 /// Schemas added through it are registered in the router's registry, so a named type becomes a
 /// `$ref` to `#/components/schemas`.
+///
+/// ```
+/// use axum::extract::FromRequestParts;
+/// use axum::http::request::Parts;
+/// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+/// use schemars::JsonSchema;
+/// use std::convert::Infallible;
+///
+/// #[derive(JsonSchema)]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// #[derive(JsonSchema)]
+/// struct Rename {
+///     name: String,
+/// }
+///
+/// #[derive(JsonSchema)]
+/// struct ApiError {
+///     message: String,
+/// }
+///
+/// struct RenameUser;
+///
+/// impl<S: Send + Sync> FromRequestParts<S> for RenameUser {
+///     type Rejection = Infallible;
+///
+///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+///         Ok(Self)
+///     }
+/// }
+///
+/// impl DocInput for RenameUser {
+///     fn describe(cx: &mut DocContext<'_>) {
+///         cx.path_params_from::<UserPath>();
+///         cx.body::<Rename>("application/json");
+///         cx.json_response::<ApiError>(404, "No such user");
+///     }
+/// }
+///
+/// async fn rename(_input: RenameUser) {}
+///
+/// let document = ApiRouter::<()>::new().put("/users/{id}", rename).document();
+/// let (_, _, operation) = document.operations().next().unwrap();
+/// assert_eq!(operation.parameters[0].name, "id");
+/// assert!(operation.request_body.is_some());
+/// assert!(operation.responses.contains_key(&404));
+/// ```
 #[derive(Debug)]
 pub struct DocContext<'a> {
     method: Method,

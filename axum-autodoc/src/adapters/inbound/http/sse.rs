@@ -40,6 +40,20 @@ impl<T> EventStream<T> {
     }
 
     /// Sends keep-alive comments as axum's `KeepAlive` says, to hold idle connections open.
+    ///
+    /// ```
+    /// use axum::response::sse::KeepAlive;
+    /// use axum_autodoc::{ApiRouter, EventStream};
+    /// use futures_util::stream;
+    /// use std::time::Duration;
+    ///
+    /// async fn ticks() -> EventStream<u32> {
+    ///     let keep_alive = KeepAlive::new().interval(Duration::from_secs(15)).text("ping");
+    ///     EventStream::new(stream::iter([1, 2, 3])).keep_alive(keep_alive)
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/ticks", ticks).finish(());
+    /// ```
     #[must_use]
     pub fn keep_alive(mut self, keep_alive: KeepAlive) -> Self {
         self.keep_alive = Some(keep_alive);

@@ -110,6 +110,24 @@ impl TestClient {
     }
 
     /// Turns off the check of answered statuses against the document.
+    ///
+    /// ```
+    /// use axum::http::StatusCode;
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::{ApiRouter, Documented};
+    ///
+    /// async fn stale() -> Documented<Response, String> {
+    ///     Documented::new((StatusCode::SERVICE_UNAVAILABLE, "stale").into_response())
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let client = ApiRouter::new().get("/stale", stale).test_client(()).unchecked();
+    ///
+    /// let response = client.get("/stale").send().await;
+    /// assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    /// # }
+    /// ```
     #[must_use]
     pub fn unchecked(mut self) -> Self {
         self.checked = false;
@@ -201,6 +219,52 @@ impl TestClient {
 }
 
 /// A request being built by a [`TestClient`]; [`send`](Self::send) runs it.
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Query;
+/// use axum::http::HeaderMap;
+/// use axum_autodoc::ApiRouter;
+/// use schemars::JsonSchema;
+/// use serde::{Deserialize, Serialize};
+///
+/// #[derive(Serialize, Deserialize, JsonSchema)]
+/// struct Note {
+///     text: String,
+/// }
+///
+/// #[derive(Serialize, Deserialize, JsonSchema)]
+/// struct Draft {
+///     draft: bool,
+/// }
+///
+/// async fn save(
+///     headers: HeaderMap,
+///     Query(draft): Query<Draft>,
+///     Json(note): Json<Note>,
+/// ) -> String {
+///     format!(
+///         "{} draft={} {} {}",
+///         note.text, draft.draft, headers["authorization"].to_str().unwrap(),
+///         headers["x-request-id"].to_str().unwrap(),
+///     )
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// let client = ApiRouter::new().post("/notes", save).test_client(());
+///
+/// let response = client
+///     .post("/notes")
+///     .query(&Draft { draft: true })
+///     .bearer("token")
+///     .header("x-request-id", "r1")
+///     .json(&Note { text: "hello".to_string() })
+///     .send()
+///     .await;
+/// assert_eq!(response.text(), "hello draft=true Bearer token r1");
+/// # }
+/// ```
 #[derive(Debug)]
 pub struct TestRequest {
     client: TestClient,
@@ -344,6 +408,29 @@ impl TestRequest {
 }
 
 /// The response to a [`TestRequest`], with its body read.
+///
+/// ```
+/// use axum::Json;
+/// use axum::http::StatusCode;
+/// use axum::http::header::CONTENT_TYPE;
+/// use axum_autodoc::ApiRouter;
+///
+/// async fn names() -> Json<Vec<String>> {
+///     Json(vec!["Ann".to_string()])
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// let client = ApiRouter::new().get("/names", names).test_client(());
+///
+/// let response = client.get("/names").send().await;
+/// assert_eq!(response.status(), StatusCode::OK);
+/// assert_eq!(response.header("content-type"), Some("application/json"));
+/// assert!(response.headers().contains_key(CONTENT_TYPE));
+/// assert_eq!(response.json::<Vec<String>>(), ["Ann"]);
+/// assert_eq!(response.text(), r#"["Ann"]"#);
+/// # }
+/// ```
 #[derive(Debug)]
 pub struct TestResponse {
     status: StatusCode,
