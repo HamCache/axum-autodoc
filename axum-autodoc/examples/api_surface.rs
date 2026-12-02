@@ -129,6 +129,18 @@ impl DocOutput for SlowDown {
 
 struct ApiKey;
 
+const API_KEY: &str = "surface-key";
+
+fn same_bytes(left: &[u8], right: &[u8]) -> bool {
+    let mut difference = left.len() ^ right.len();
+    for index in 0..left.len().max(right.len()) {
+        let a = left.get(index).copied().unwrap_or(0);
+        let b = right.get(index).copied().unwrap_or(0);
+        difference |= usize::from(a ^ b);
+    }
+    difference == 0
+}
+
 impl DocInput for ApiKey {
     fn describe(cx: &mut DocContext<'_>) {
         cx.security_scheme(
@@ -152,8 +164,9 @@ impl<S: Send + Sync> axum::extract::FromRequestParts<S> for ApiKey {
     ) -> Result<Self, Self::Rejection> {
         parts
             .headers
-            .contains_key("x-api-key")
-            .then_some(Self)
+            .get("x-api-key")
+            .filter(|value| same_bytes(value.as_bytes(), API_KEY.as_bytes()))
+            .map(|_| Self)
             .ok_or(StatusCode::UNAUTHORIZED)
     }
 }

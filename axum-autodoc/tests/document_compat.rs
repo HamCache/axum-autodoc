@@ -112,7 +112,7 @@ served_example!(typed_paths_example, "typed_paths.rs", 3005);
 #[cfg(all(feature = "macros", feature = "extra"))]
 served_example!(responses_example, "responses.rs", 3006);
 
-#[cfg(feature = "macros")]
+#[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
 served_example!(errors_example, "errors.rs", 3007);
 
 #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
