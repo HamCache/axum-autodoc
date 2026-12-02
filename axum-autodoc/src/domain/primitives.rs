@@ -4,6 +4,14 @@ use std::collections::BTreeMap;
 /// An HTTP method an operation can be documented under.
 ///
 /// `Connect` is not a fixed `OpenAPI` field: it is written under `additionalOperations` in a 3.2 document and left out of older ones.
+///
+/// ```
+/// use axum_autodoc::Method;
+///
+/// assert_eq!(Method::parse("PATCH"), Some(Method::Patch));
+/// assert_eq!(Method::Patch.as_str(), "patch");
+/// assert_eq!(Method::ALL.len(), 9);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
@@ -43,6 +51,13 @@ impl Method {
     ];
 
     /// The method's lower-case name, which is its key in an `OpenAPI` path item: `"get"`, `"post"`, and so on.
+    ///
+    /// ```
+    /// use axum_autodoc::Method;
+    ///
+    /// assert_eq!(Method::Get.as_str(), "get");
+    /// assert_eq!(Method::Connect.as_str(), "connect");
+    /// ```
     pub fn as_str(self) -> &'static str {
         match self {
             Method::Get => "get",
@@ -58,6 +73,13 @@ impl Method {
     }
 
     /// Reads a method from its name, ignoring case. Returns `None` for a name that is not one of the nine.
+    ///
+    /// ```
+    /// use axum_autodoc::Method;
+    ///
+    /// assert_eq!(Method::parse("Delete"), Some(Method::Delete));
+    /// assert_eq!(Method::parse("fetch"), None);
+    /// ```
     pub fn parse(name: &str) -> Option<Method> {
         Method::ALL
             .into_iter()
@@ -90,6 +112,23 @@ pub enum ParameterLocation {
 }
 
 /// A way to authenticate, declared once under `components.securitySchemes` and named by security requirements.
+///
+/// Register one with `OpenApi::security_scheme` and name it on a route with `Detail::security`:
+///
+/// ```
+/// use axum_autodoc::openapi::ParameterLocation;
+/// use axum_autodoc::{OpenApi, SecurityScheme};
+///
+/// let config = OpenApi::new()
+///     .security_scheme("bearerAuth", SecurityScheme::bearer_jwt())
+///     .security_scheme(
+///         "apiKey",
+///         SecurityScheme::ApiKey {
+///             name: "X-Api-Key".to_string(),
+///             location: ParameterLocation::Header,
+///         },
+///     );
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[non_exhaustive]
@@ -148,6 +187,28 @@ pub enum SecurityScheme {
 }
 
 /// The OAuth 2.0 flows a scheme offers. Leave a flow `None` to not offer it.
+///
+/// ```
+/// use axum_autodoc::openapi::{OAuthFlow, OAuthFlows};
+/// use axum_autodoc::{OpenApi, SecurityScheme};
+/// use std::collections::BTreeMap;
+///
+/// let flows = OAuthFlows {
+///     client_credentials: Some(OAuthFlow {
+///         token_url: Some("https://auth.example.com/token".to_string()),
+///         scopes: BTreeMap::from([("read".to_string(), "Read users".to_string())]),
+///         ..OAuthFlow::default()
+///     }),
+///     ..OAuthFlows::default()
+/// };
+/// let scheme = SecurityScheme::OAuth2 {
+///     flows,
+///     description: None,
+///     deprecated: false,
+///     oauth2_metadata_url: None,
+/// };
+/// let config = OpenApi::new().security_scheme("oauth", scheme);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthFlows {
@@ -169,6 +230,19 @@ pub struct OAuthFlows {
 }
 
 /// One OAuth 2.0 flow: its URLs and scopes.
+///
+/// ```
+/// use axum_autodoc::openapi::OAuthFlow;
+/// use std::collections::BTreeMap;
+///
+/// let flow = OAuthFlow {
+///     authorization_url: Some("https://auth.example.com/authorize".to_string()),
+///     token_url: Some("https://auth.example.com/token".to_string()),
+///     scopes: BTreeMap::from([("read".to_string(), "Read users".to_string())]),
+///     ..OAuthFlow::default()
+/// };
+/// assert_eq!(flow.scopes["read"], "Read users");
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthFlow {
@@ -190,6 +264,17 @@ pub struct OAuthFlow {
 
 impl SecurityScheme {
     /// The bearer scheme `Auth` declares: HTTP `bearer` with the format `JWT`.
+    ///
+    /// ```
+    /// use axum_autodoc::SecurityScheme;
+    ///
+    /// let scheme = SecurityScheme::bearer_jwt();
+    /// assert!(matches!(
+    ///     scheme,
+    ///     SecurityScheme::Http { ref scheme, bearer_format: Some(ref format) }
+    ///         if scheme == "bearer" && format == "JWT"
+    /// ));
+    /// ```
     pub fn bearer_jwt() -> Self {
         Self::Http {
             scheme: "bearer".to_string(),

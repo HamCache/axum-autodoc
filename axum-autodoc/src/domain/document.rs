@@ -114,6 +114,38 @@ impl Document {
     }
 
     /// Every operation with its path and method, in path order and then method order.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::{ApiRouter, Method};
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct User {
+    ///     id: u32,
+    ///     name: String,
+    /// }
+    ///
+    /// async fn list_users() -> Json<Vec<User>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// async fn create_user(Json(user): Json<serde_json::Value>) -> Json<serde_json::Value> {
+    ///     Json(user)
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .post("/users", create_user)
+    ///     .document();
+    ///
+    /// let routes: Vec<(&str, Method)> = document
+    ///     .operations()
+    ///     .map(|(path, method, _operation)| (path, method))
+    ///     .collect();
+    /// assert_eq!(routes, [("/users", Method::Get), ("/users", Method::Post)]);
+    /// ```
     pub fn operations(&self) -> impl Iterator<Item = (&str, Method, &Operation)> {
         self.paths.iter().flat_map(|(path, item)| {
             item.iter()
@@ -607,6 +639,31 @@ fn scheme_for_version<'a>(
 pub type SecurityRequirement = BTreeMap<String, Vec<String>>;
 
 /// The document's entry for one route and method: parameters, body, responses, security, operation id, summary and tags.
+///
+/// Read one from the document a router assembles, for example in a test:
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct User {
+///     id: u32,
+/// }
+///
+/// async fn find_user() -> Json<User> {
+///     Json(User { id: 1 })
+/// }
+///
+/// let document = ApiRouter::<()>::new().get("/users/{id}", find_user).document();
+///
+/// let (path, method, operation) = document.operations().next().expect("one operation");
+/// assert_eq!((path, method), ("/users/{id}", Method::Get));
+/// assert!(operation.responses.contains_key(&200));
+/// assert!(!operation.deprecated);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
