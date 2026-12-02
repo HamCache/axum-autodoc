@@ -1,1 +1,48 @@
-fn main() {}
+use axum::Json;
+use axum_autodoc::{ApiRouter, File, OpenApi, Status, Upload, api};
+use garde::Validate;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize, Validate, JsonSchema)]
+pub struct NewAvatar {
+    #[garde(skip)]
+    pub image: File,
+    #[garde(length(max = 100))]
+    pub caption: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AvatarResponse {
+    pub bytes: usize,
+    pub content_type: Option<String>,
+    pub caption: Option<String>,
+}
+
+#[api(
+    summary = "Upload an avatar",
+    description = "A multipart form with the image and an optional caption."
+)]
+pub async fn upload_avatar(Upload(form): Upload<NewAvatar>) -> Status<201, Json<AvatarResponse>> {
+    Status(Json(AvatarResponse {
+        bytes: form.image.bytes.len(),
+        content_type: form.image.content_type,
+        caption: form.caption,
+    }))
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = ApiRouter::new()
+        .openapi(OpenApi::new().title("Upload API").version("1.0.0"))
+        .post("/avatar", upload_avatar)
+        .try_finish(())?;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3004").await?;
+    println!("listening on http://127.0.0.1:3004");
+    println!("docs at http://127.0.0.1:3004/openapi");
+    println!("document at http://127.0.0.1:3004/openapi/json");
+    axum::serve(listener, app).await?;
+    Ok(())
+}

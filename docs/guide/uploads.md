@@ -46,6 +46,22 @@ pub async fn upload_avatar(
 
 A `Vec<File>` takes several files under one name, and an `Option<File>` makes the file optional. Fields are coerced the same way a query string is, so `age=3` fills a `u8`. A repeated name fills a `Vec`.
 
+## Run it
+
+[`examples/upload.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/upload.rs) serves `NewAvatar` on `POST /avatar` with its OpenAPI document. Run it from a checkout:
+
+```bash
+cargo run -p axum-autodoc --example upload --features multipart
+```
+
+It listens on `127.0.0.1:3004`, serves the docs page at `/openapi` and the document at `/openapi/json`. Post a file with `curl`:
+
+```bash
+curl -F image=@avatar.png -F caption=me http://127.0.0.1:3004/avatar
+```
+
+A caption over 100 characters fails the `garde` rule and answers `400`. The [`users` example](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples/users) serves the same form under `POST /users/{id}/avatar`.
+
 ## What gets documented
 
 - the request body as `multipart/form-data`, with a `File` field as `{ "type": "string", "format": "binary" }` and a `Vec<File>` as an array of those,
