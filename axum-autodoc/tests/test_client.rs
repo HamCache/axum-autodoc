@@ -1,10 +1,13 @@
 #![cfg(feature = "test-client")]
 
+mod common;
+
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum_autodoc::{ApiRouter, Status};
+use common::PinDocument;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, PartialEq, Debug, schemars::JsonSchema)]
@@ -72,7 +75,7 @@ fn router() -> ApiRouter {
 
 #[tokio::test]
 async fn round_trips_json() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client
         .post("/echo")
         .json(&Item {
@@ -96,14 +99,14 @@ async fn round_trips_json() {
 
 #[tokio::test]
 async fn fills_path_params() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client.get("/items/42").send().await;
     assert_eq!(response.json::<u32>(), 42);
 }
 
 #[tokio::test]
 async fn encodes_query_values() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client
         .get("/search")
         .query(&Search {
@@ -117,7 +120,7 @@ async fn encodes_query_values() {
 
 #[tokio::test]
 async fn encodes_forms() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client
         .post("/form")
         .form(&Search {
@@ -131,7 +134,7 @@ async fn encodes_forms() {
 
 #[tokio::test]
 async fn sends_headers() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client.get("/agent").header("x-agent", "probe").send().await;
     assert_eq!(response.json::<String>(), "probe");
     assert_eq!(response.headers().len(), response.headers().iter().count());
@@ -139,7 +142,7 @@ async fn sends_headers() {
 
 #[tokio::test]
 async fn accepts_documented_error_statuses() {
-    let client = router().test_client(());
+    let client = router().pinned().test_client(());
     let response = client.get("/missing").send().await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
@@ -153,6 +156,7 @@ async fn skips_routes_missing_from_the_document() {
                 axum::routing::get(|| async { StatusCode::IM_A_TEAPOT }),
             )
         })
+        .pinned()
         .test_client(());
     assert_eq!(
         client.get("/raw").send().await.status(),
@@ -169,7 +173,7 @@ async fn text_and_bytes_bodies_reach_the_handler() {
     async fn len(body: String) -> Json<usize> {
         Json(body.len())
     }
-    let client = ApiRouter::new().post("/len", len).test_client(());
+    let client = ApiRouter::new().post("/len", len).pinned().test_client(());
     assert_eq!(
         client
             .post("/len")
@@ -199,6 +203,7 @@ async fn clones_are_independent_and_mix_methods() {
         .put("/r", ok)
         .patch("/r", ok)
         .delete("/r", ok)
+        .pinned()
         .test_client(());
     let copy = client.clone();
     assert_eq!(copy.put("/r").send().await.json::<String>(), "ok");
@@ -233,13 +238,17 @@ mod checked {
         let client = ApiRouter::new()
             .get("/made", created)
             .map_router(|router| router.layer(axum::middleware::map_response(teapot_layer)))
+            .pinned()
             .test_client(());
         client.get("/made").send().await;
     }
 
     #[tokio::test]
     async fn the_documented_status_passes() {
-        let client = ApiRouter::new().get("/made", created).test_client(());
+        let client = ApiRouter::new()
+            .get("/made", created)
+            .pinned()
+            .test_client(());
         assert_eq!(
             client.get("/made").send().await.status(),
             StatusCode::CREATED
@@ -251,7 +260,10 @@ mod checked {
         async fn by_id_201(Path(id): Path<u32>) -> Status<201, Json<u32>> {
             Status(Json(id))
         }
-        let client = ApiRouter::new().get("/n/{id}", by_id_201).test_client(());
+        let client = ApiRouter::new()
+            .get("/n/{id}", by_id_201)
+            .pinned()
+            .test_client(());
         assert_eq!(
             client.get("/n/7").send().await.status(),
             StatusCode::CREATED
@@ -263,6 +275,7 @@ mod checked {
         let client = ApiRouter::new()
             .get("/made", created)
             .map_router(|router| router.layer(axum::middleware::map_response(teapot_layer)))
+            .pinned()
             .test_client(())
             .unchecked();
         assert_eq!(
@@ -284,6 +297,7 @@ mod checked {
             .get("/a/{id}", param_created)
             .get("/a/special", special)
             .map_router(|router| router.layer(axum::middleware::map_response(teapot_layer)))
+            .pinned()
             .test_client(())
     }
 
@@ -308,6 +322,7 @@ mod checked {
         ApiRouter::new()
             .get("/files/{*rest}", rest)
             .map_router(|router| router.layer(axum::middleware::map_response(teapot_layer)))
+            .pinned()
             .test_client(())
             .get("/files/a/b")
             .send()
@@ -319,7 +334,10 @@ mod checked {
         async fn echo_query(uri: axum::http::Uri) -> Json<String> {
             Json(uri.query().unwrap_or_default().to_string())
         }
-        let client = ApiRouter::new().get("/q", echo_query).test_client(());
+        let client = ApiRouter::new()
+            .get("/q", echo_query)
+            .pinned()
+            .test_client(());
         let response = client
             .get("/q?a=1")
             .query(&Search {
@@ -333,7 +351,7 @@ mod checked {
 
     #[tokio::test]
     async fn a_default_response_accepts_any_status() {
-        let client = router().test_client(());
+        let client = router().pinned().test_client(());
         assert_eq!(
             client.get("/teapot").send().await.status(),
             StatusCode::IM_A_TEAPOT
@@ -342,7 +360,7 @@ mod checked {
 
     #[tokio::test]
     async fn an_operation_documenting_nothing_is_not_checked() {
-        let client = router().test_client(());
+        let client = router().pinned().test_client(());
         assert_eq!(client.get("/sneaky").send().await.text(), "plain");
     }
 
@@ -351,7 +369,10 @@ mod checked {
         async fn rest(Path(rest): Path<String>) -> Status<201, Json<String>> {
             Status(Json(rest))
         }
-        let client = ApiRouter::new().get("/files/{*rest}", rest).test_client(());
+        let client = ApiRouter::new()
+            .get("/files/{*rest}", rest)
+            .pinned()
+            .test_client(());
         assert_eq!(
             client.get("/files/a/b/c").send().await.json::<String>(),
             "a/b/c"
@@ -397,6 +418,7 @@ mod jwt {
             .unwrap_or_else(|_| unreachable!());
         let client = ApiRouter::new()
             .get("/me", me)
+            .pinned()
             .test_client(AppState { jwt: keys });
         let ok = client.get("/me").bearer(&token).send().await;
         assert_eq!(ok.json::<String>(), "ann");
@@ -410,7 +432,10 @@ async fn a_path_no_route_matches_is_not_checked_against_a_shorter_template() {
     async fn by_id_201(Path(id): Path<u32>) -> Status<201, Json<u32>> {
         Status(Json(id))
     }
-    let client = ApiRouter::new().get("/n/{id}", by_id_201).test_client(());
+    let client = ApiRouter::new()
+        .get("/n/{id}", by_id_201)
+        .pinned()
+        .test_client(());
     assert_eq!(
         client.get("/n/7/extra").send().await.status(),
         StatusCode::NOT_FOUND

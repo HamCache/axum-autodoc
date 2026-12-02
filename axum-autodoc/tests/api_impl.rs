@@ -4,7 +4,7 @@
 mod common;
 
 mod served {
-    use super::common::get;
+    use super::common::{PinDocument, get};
     use axum::Json;
     use axum::response::IntoResponse;
     use axum_autodoc::{ApiRouter, api_impl};
@@ -60,6 +60,7 @@ mod served {
             .get("/n", Cache::<u32>::get)
             .get("/s", Cache::<String>::get)
             .get("/note", Note::latest)
+            .pinned()
             .finish(());
 
         assert_eq!(get(&app, "/n").await.body, "1");
@@ -89,6 +90,7 @@ mod served {
     async fn api_impl_trait_method_serves_a_body_naming_an_associated_type_of_self() {
         let app = ApiRouter::new()
             .get("/r", <Reading as Source>::read)
+            .pinned()
             .finish(());
 
         assert_eq!(get(&app, "/r").await.body, "\"\"");
@@ -114,6 +116,7 @@ mod served {
     async fn api_impl_opaque_method_keeps_lifetime_const_and_where_clause_generics_serving() {
         let app = ApiRouter::new()
             .get("/w", Window::<'static, u8, 3>::items)
+            .pinned()
             .finish(());
 
         let w = get(&app, "/w").await;
@@ -126,6 +129,7 @@ mod served {
         let app = ApiRouter::new()
             .get("/n", Store::<u32>::current)
             .get("/s", Store::<String>::current)
+            .pinned()
             .finish(());
 
         let n = get(&app, "/n").await;
@@ -160,6 +164,7 @@ mod served {
         let app = ApiRouter::new()
             .get("/n", Label::<u32>::current)
             .get("/s", Label::<String>::current)
+            .pinned()
             .finish(());
 
         assert_eq!(get(&app, "/n").await.body, "0");
@@ -184,6 +189,7 @@ mod served {
         let app = ApiRouter::new()
             .get("/str", Boxed::<str>::get)
             .get("/slice", Boxed::<[u8]>::get)
+            .pinned()
             .finish(());
 
         assert_eq!(get(&app, "/str").await.body, "1");
@@ -210,7 +216,10 @@ mod served {
 
     #[tokio::test]
     async fn api_impl_opaque_method_serves_under_a_where_predicate_naming_self() {
-        let app = ApiRouter::new().get("/g", Gated::<u8>::get).finish(());
+        let app = ApiRouter::new()
+            .get("/g", Gated::<u8>::get)
+            .pinned()
+            .finish(());
 
         assert_eq!(get(&app, "/g").await.body, "1");
     }
@@ -231,7 +240,10 @@ mod served {
 
     #[tokio::test]
     async fn api_impl_opaque_method_serves_under_an_inline_bound_naming_self() {
-        let app = ApiRouter::new().get("/g", Pinned::<u8>::get).finish(());
+        let app = ApiRouter::new()
+            .get("/g", Pinned::<u8>::get)
+            .pinned()
+            .finish(());
 
         assert_eq!(get(&app, "/g").await.body, "1");
     }

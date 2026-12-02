@@ -71,6 +71,18 @@ pub fn document<S: Clone + Send + Sync + 'static>(
 #[allow(unused_imports)]
 pub use compat::pin_text;
 
+pub trait PinDocument: Sized {
+    fn pinned(self) -> Self;
+}
+
+impl<S: Clone + Send + Sync + 'static> PinDocument for axum_autodoc::ApiRouter<S> {
+    fn pinned(self) -> Self {
+        #[cfg(not(autodoc_disabled))]
+        document(&self);
+        self
+    }
+}
+
 pub async fn get(app: &Router, uri: &str) -> Reply {
     send(app, Request::get(uri).body(Body::empty()).unwrap()).await
 }
@@ -108,6 +120,7 @@ mod compat {
     use std::path::PathBuf;
 
     const CAPTURE: &str = "AXUM_AUTODOC_CAPTURE_COMPAT";
+    const RECAPTURE: &str = "AXUM_AUTODOC_RECAPTURE_COMPAT";
 
     enum Node {
         Scalar(String),
@@ -285,10 +298,18 @@ mod compat {
     }
 
     fn fixture_path(kind: &'static str) -> PathBuf {
-        let name = std::thread::current()
-            .name()
-            .unwrap_or("unnamed")
-            .replace("::", ".");
+        let thread = std::thread::current();
+        let name = match thread.name() {
+            None => panic!(
+                "document compat: a {kind} was pinned on an unnamed thread; pin it on the test's \
+                 own thread, which names the fixture"
+            ),
+            Some("tokio-rt-worker" | "tokio-runtime-worker") => panic!(
+                "document compat: a {kind} was pinned on a tokio runtime worker thread; pin it on \
+                 the test's own thread, which names the fixture"
+            ),
+            Some(name) => name.replace("::", "."),
+        };
         let count = COUNTS.with(|counts| {
             let mut counts = counts.borrow_mut();
             let count = counts.entry(kind).or_insert(0);
@@ -315,7 +336,9 @@ mod compat {
     fn pin(kind: &'static str, text: &str) {
         let rendered = Node::parse(text).render();
         let path = fixture_path(kind);
-        if std::env::var_os(CAPTURE).is_some() {
+        if std::env::var_os(RECAPTURE).is_some()
+            || (std::env::var_os(CAPTURE).is_some() && !path.exists())
+        {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, rendered).unwrap();
             return;
@@ -326,8 +349,10 @@ mod compat {
             .display();
         let Ok(stored) = std::fs::read_to_string(&path) else {
             panic!(
-                "document compat: fixture {shown} is missing; capture it on the unchanged tree with \
-                 {CAPTURE}=1 cargo test -p axum-autodoc --all-features --tests"
+                "document compat: fixture {shown} is missing; write it with {CAPTURE}=1 cargo test \
+                 -p axum-autodoc --all-features --test {}, which writes only missing fixtures and \
+                 leaves every existing one as it is",
+                env!("CARGO_CRATE_NAME")
             );
         };
         if stored == rendered {
