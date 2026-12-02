@@ -16,12 +16,26 @@ use std::sync::Arc;
 /// no docs page. For a page of your own, see [`DocsRenderer`](crate::DocsRenderer).
 ///
 /// ```
+/// use axum::body::Body;
+/// use axum::http::{Request, StatusCode};
 /// use axum_autodoc::{ApiRouter, OpenApi, Provider};
+/// use tower::ServiceExt;
 ///
-/// let swagger = OpenApi::new().provider(Provider::swagger_ui());
-/// let no_page = OpenApi::new().provider(Provider::None);
+/// async fn docs_status(provider: Provider) -> StatusCode {
+///     let config = OpenApi::new().provider(provider);
+///     let app: axum::Router = ApiRouter::new().openapi(config).finish(());
+///     let request = Request::get("/openapi").body(Body::empty()).unwrap();
+///     app.oneshot(request).await.unwrap().status()
+/// }
 ///
-/// let app: axum::Router = ApiRouter::new().openapi(swagger).finish(());
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// assert_eq!(docs_status(Provider::swagger_ui()).await, StatusCode::OK);
+/// assert_eq!(docs_status(Provider::None).await, StatusCode::NOT_FOUND);
+/// # }
+/// # }
 /// ```
 #[derive(Clone)]
 #[non_exhaustive]

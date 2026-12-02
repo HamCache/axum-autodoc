@@ -117,7 +117,7 @@ pub enum ParameterLocation {
 ///
 /// ```
 /// use axum_autodoc::openapi::ParameterLocation;
-/// use axum_autodoc::{OpenApi, SecurityScheme};
+/// use axum_autodoc::{ApiRouter, OpenApi, SecurityScheme};
 ///
 /// let config = OpenApi::new()
 ///     .security_scheme("bearerAuth", SecurityScheme::bearer_jwt())
@@ -128,6 +128,14 @@ pub enum ParameterLocation {
 ///             location: ParameterLocation::Header,
 ///         },
 ///     );
+///
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// let document = ApiRouter::<()>::new().openapi(config).document();
+/// let schemes = &document.components.security_schemes;
+/// assert_eq!(schemes["bearerAuth"], SecurityScheme::bearer_jwt());
+/// assert!(matches!(&schemes["apiKey"], SecurityScheme::ApiKey { name, .. } if name == "X-Api-Key"));
+/// # }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -190,7 +198,7 @@ pub enum SecurityScheme {
 ///
 /// ```
 /// use axum_autodoc::openapi::{OAuthFlow, OAuthFlows};
-/// use axum_autodoc::{OpenApi, SecurityScheme};
+/// use axum_autodoc::{ApiRouter, OpenApi, SecurityScheme};
 /// use std::collections::BTreeMap;
 ///
 /// let flows = OAuthFlows {
@@ -208,6 +216,18 @@ pub enum SecurityScheme {
 ///     oauth2_metadata_url: None,
 /// };
 /// let config = OpenApi::new().security_scheme("oauth", scheme);
+///
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// let document = ApiRouter::<()>::new().openapi(config).document();
+/// let SecurityScheme::OAuth2 { flows, .. } = &document.components.security_schemes["oauth"]
+/// else {
+///     panic!("the oauth scheme is an OAuth2 scheme");
+/// };
+/// let flow = flows.client_credentials.as_ref().expect("the client credentials flow");
+/// assert_eq!(flow.token_url.as_deref(), Some("https://auth.example.com/token"));
+/// assert!(flows.implicit.is_none());
+/// # }
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

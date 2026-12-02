@@ -25,7 +25,11 @@ pub struct DocsPage {
 /// Implement it to serve a provider of your own; `ScalarRenderer` and `SwaggerRenderer` are the two the crate ships.
 ///
 /// ```
+/// use axum::body::Body;
+/// use axum::http::Request;
 /// use axum_autodoc::{ApiRouter, DocsPage, DocsRenderer, OpenApi, Provider};
+/// use http_body_util::BodyExt;
+/// use tower::ServiceExt;
 ///
 /// struct Redoc;
 ///
@@ -35,8 +39,18 @@ pub struct DocsPage {
 ///     }
 /// }
 ///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
 /// let config = OpenApi::new().provider(Provider::custom(Redoc));
 /// let app: axum::Router = ApiRouter::new().openapi(config).finish(());
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// let request = Request::get("/openapi").body(Body::empty()).unwrap();
+/// let response = app.oneshot(request).await.unwrap();
+/// let page = response.into_body().collect().await.unwrap().to_bytes();
+/// assert!(String::from_utf8_lossy(&page).contains("<redoc"));
+/// # }
+/// # }
 /// ```
 pub trait DocsRenderer: Send + Sync {
     /// Returns the complete HTML page for `page`.

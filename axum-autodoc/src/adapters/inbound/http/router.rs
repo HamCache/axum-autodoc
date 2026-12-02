@@ -236,7 +236,9 @@ impl Served {
 ///
 /// Routes can share a prefix in a [`group`](Self::group). A [`tag`](Self::tag) or a
 /// [`guard`](Self::guard) inside it applies to every later route until the group ends, and a
-/// [`detail`](Self::detail) applies to the routes the call before it added:
+/// [`detail`](Self::detail) applies to the routes the call before it added. Once a scheme is
+/// registered, a route no guard covers reads `security == Some(Vec::new())`, which the document
+/// writes as an empty requirement: the route is explicitly public:
 ///
 /// ```
 /// use axum::Json;
@@ -826,11 +828,13 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// example to put them behind a layer. Only the outermost router's hooks run.
     ///
     /// ```
+    /// use axum::body::Body;
     /// use axum::extract::Request;
     /// use axum::http::StatusCode;
     /// use axum::middleware::{self, Next};
     /// use axum::response::{IntoResponse, Response};
     /// use axum_autodoc::ApiRouter;
+    /// use tower::ServiceExt;
     ///
     /// async fn require_key(request: Request, next: Next) -> Response {
     ///     if request.headers().contains_key("x-api-key") {
@@ -840,9 +844,18 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///     }
     /// }
     ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
     /// let app: axum::Router = ApiRouter::new()
     ///     .map_docs(|docs| docs.layer(middleware::from_fn(require_key)))
     ///     .finish(());
+    /// # #[cfg(not(autodoc_disabled))]
+    /// # {
+    /// let request = Request::get("/openapi").body(Body::empty()).unwrap();
+    /// let response = app.oneshot(request).await.unwrap();
+    /// assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    /// # }
+    /// # }
     /// ```
     #[must_use]
     pub fn map_docs(mut self, map: impl FnOnce(Router<S>) -> Router<S> + Send + 'static) -> Self {

@@ -76,6 +76,18 @@ pub struct Upload<T>(pub T);
 /// }
 ///
 /// let app: axum::Router = ApiRouter::new().post("/galleries", publish).finish(());
+///
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// let document = ApiRouter::<()>::new().post("/galleries", publish).document();
+/// let document = serde_json::to_value(&document).unwrap();
+/// let body = &document["paths"]["/galleries"]["post"]["requestBody"];
+/// assert_eq!(body["required"], true);
+///
+/// let reference = body["content"]["multipart/form-data"]["schema"]["$ref"].as_str().unwrap();
+/// let gallery = &document["components"]["schemas"][reference.rsplit('/').next().unwrap()];
+/// assert_eq!(gallery["properties"]["photos"]["items"]["format"], "binary");
+/// # }
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct File {

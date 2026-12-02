@@ -644,6 +644,7 @@ pub type SecurityRequirement = BTreeMap<String, Vec<String>>;
 ///
 /// ```
 /// use axum::Json;
+/// use axum::extract::Path;
 /// use axum_autodoc::{ApiRouter, Method};
 /// use schemars::JsonSchema;
 /// use serde::Serialize;
@@ -653,8 +654,8 @@ pub type SecurityRequirement = BTreeMap<String, Vec<String>>;
 ///     id: u32,
 /// }
 ///
-/// async fn find_user() -> Json<User> {
-///     Json(User { id: 1 })
+/// async fn find_user(Path(id): Path<u32>) -> Json<User> {
+///     Json(User { id })
 /// }
 ///
 /// let document = ApiRouter::<()>::new().get("/users/{id}", find_user).document();
