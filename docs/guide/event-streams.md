@@ -32,6 +32,13 @@ pub async fn user_events(State(state): State<AppState>) -> EventStream<UserEvent
 }
 ```
 
+The complete program is [`examples/event_stream.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/event_stream.rs). It serves one event stream on port 3002, with its OpenAPI document at `/openapi/json` and the docs page at `/openapi`:
+
+```bash
+cargo run -p axum-autodoc --example event_stream --features sse
+curl -N http://127.0.0.1:3002/events
+```
+
 `keep_alive` takes axum's `KeepAlive`, so idle connections stay open through proxies. An item that cannot be serialized is skipped and the stream goes on. This one ends the stream when a client falls so far behind that the channel dropped events, so the client reconnects and reads the current state instead of missing events without knowing.
 
 ## What gets documented
