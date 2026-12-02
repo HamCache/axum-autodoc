@@ -28,6 +28,8 @@ const reading = (async () => {
 const created = await api.users.post({ name: "Ann", email: "ann@example.com" });
 if (created.status !== 201) throw new Error(`create returned ${created.status}`);
 expect(created.data.name === "Ann", "created user has a name");
+expect(created.data.created_at instanceof Date, "created_at is revived as a Date");
+expect(Math.abs(Date.now() - created.data.created_at.getTime()) < 60_000, "created_at is the creation time");
 const id = created.data.id;
 
 const duplicate = await api.users.post({ name: "Ann", email: "ann@example.com" });
@@ -72,6 +74,7 @@ expect(list.data.some((user) => user.id === id), "list contains the new user");
 const found = await api.users({ id }).get();
 if (found.status !== 200) throw new Error(`find returned ${found.status}`);
 expect(found.data.email === "ann@example.com", "find returns the user");
+expect(found.data.created_at.getTime() === created.data.created_at.getTime(), "find returns the same created_at");
 
 const anonymous = await api.users({ id }).delete();
 if (anonymous.status !== 401) throw new Error(`anonymous delete returned ${anonymous.status}`);

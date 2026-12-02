@@ -2,6 +2,7 @@ use crate::domain::{
     Email, EmailTaken, InvalidEmail, InvalidName, Name, Page, RepoError, User, UserId,
     UserNotFound, UserRepo,
 };
+use chrono::Utc;
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -79,6 +80,7 @@ impl UserService {
             id: UserId::generate(),
             name,
             email,
+            created_at: Utc::now(),
         };
         self.repo.save(user.clone()).await?;
         Ok(user)
