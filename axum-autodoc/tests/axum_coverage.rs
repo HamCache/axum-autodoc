@@ -493,7 +493,7 @@ mod document {
     use serde_json::{Value, json};
 
     fn operation(method: &str, path: &str) -> Value {
-        let document = serde_json::to_value(api().document()).unwrap();
+        let document = serde_json::to_value(super::common::document(&api())).unwrap();
         document["paths"][path][method].clone()
     }
 
@@ -807,7 +807,7 @@ mod socket {
     #[cfg(not(autodoc_disabled))]
     #[test]
     fn socket_routes_document_the_upgrade_rejections() {
-        let document = serde_json::to_value(api().document()).unwrap();
+        let document = serde_json::to_value(super::common::document(&api())).unwrap();
         for path in ["/typed", "/plain"] {
             let responses = document["paths"][path]["get"]["responses"]
                 .as_object()

@@ -1,0 +1,104 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/moved": {
+      "get": {
+        "summary": "Hop",
+        "operationId": "Hop",
+        "responses": {
+          "302": {
+            "description": "moved",
+            "headers": {
+              "location": {
+                "description": "",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "303": {
+            "description": "Redirect",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "307": {
+            "description": "Redirect",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "308": {
+            "description": "Redirect",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/raw": {
+      "get": {
+        "summary": "Get raw",
+        "operationId": "getRaw",
+        "responses": {
+          "200": {
+            "description": "raw",
+            "headers": {
+              "x-raw": {
+                "description": "",
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/removed": {
+      "get": {
+        "summary": "Get removed",
+        "operationId": "getRemoved",
+        "responses": {
+          "default": {
+            "description": "Response"
+          },
+          "204": {
+            "description": "removed",
+            "headers": {
+              "x-removed": {
+                "description": "",
+                "schema": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

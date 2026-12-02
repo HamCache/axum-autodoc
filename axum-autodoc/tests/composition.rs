@@ -1,6 +1,8 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used, clippy::unused_async)]
 
+mod common;
+
 use axum::Json;
 use axum::extract::Path;
 use axum_autodoc::{ApiRouter, Detail};
@@ -127,6 +129,10 @@ async fn ping() -> &'static str {
 }
 
 fn document(router: &ApiRouter) -> Value {
+    serde_json::to_value(common::document(router)).unwrap()
+}
+
+fn unpinned(router: &ApiRouter) -> Value {
     serde_json::to_value(router.document()).unwrap()
 }
 
@@ -704,7 +710,9 @@ fn model_publishes_an_unreferenced_schema() {
             .is_some()
     );
     #[cfg(feature = "ts")]
-    assert!(axum_autodoc::typescript_client(&router.document()).contains("export type Event"));
+    assert!(
+        axum_autodoc::typescript_client(&common::document(&router)).contains("export type Event")
+    );
 }
 
 fn mark(schema: &mut Schema) {
@@ -1242,7 +1250,7 @@ proptest! {
 
         let merged = first.merge(second);
 
-        prop_assert_eq!(document(&merged), document(&one));
+        prop_assert_eq!(unpinned(&merged), unpinned(&one));
     }
 }
 
@@ -1354,7 +1362,7 @@ proptest! {
     fn every_ref_resolves_to_its_own_type(parts in parts()) {
         let (router, expected) = united(&parts);
 
-        let document = document(&router);
+        let document = unpinned(&router);
 
         for (path, kind) in expected {
             let operation = &document["paths"][path.as_str()]["post"];

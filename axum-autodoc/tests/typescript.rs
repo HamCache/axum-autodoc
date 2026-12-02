@@ -50,7 +50,7 @@ async fn exports_client_in_debug_builds() {
     let router = ApiRouter::new()
         .openapi(OpenApi::new().export_ts(&target.to_string_lossy()))
         .get("/pets/{id}", find_pet);
-    let source = typescript_client(&router.document());
+    let source = typescript_client(&common::document(&router));
     let _app = router.try_finish(()).unwrap();
     if cfg!(debug_assertions) {
         assert_eq!(std::fs::read_to_string(&target).unwrap(), source);
@@ -118,7 +118,7 @@ fn client_skips_connect_and_trace_operations() {
         .route_method(Method::Get, "/pets/{id}", find_pet)
         .route_method(Method::Connect, "/tunnel", find_pet)
         .route_method(Method::Trace, "/t", find_pet);
-    let document = router.document();
+    let document = common::document(&router);
     let methods: Vec<Method> = document
         .operations()
         .filter(|(path, _, _)| matches!(*path, "/tunnel" | "/t"))
@@ -183,7 +183,7 @@ mod typed_errors {
     #[test]
     fn client_types_a_status_as_all_its_media_types() {
         let router = ApiRouter::<()>::new().post("/users", create_user);
-        let ts = typescript_client(&router.document());
+        let ts = typescript_client(&common::document(&router));
 
         let call = error_types(&ts);
         assert_eq!(call.len(), 1, "{ts}");
@@ -221,7 +221,7 @@ mod shared_default {
     #[test]
     fn client_types_both_sides_of_a_shared_default() {
         let router = ApiRouter::<()>::new().get("/shared", shared_default);
-        let ts = typescript_client(&router.document());
+        let ts = typescript_client(&common::document(&router));
 
         let call = error_types(&ts);
         assert_eq!(call.len(), 1, "{ts}");

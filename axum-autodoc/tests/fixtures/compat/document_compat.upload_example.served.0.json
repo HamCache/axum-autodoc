@@ -1,0 +1,162 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Upload API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/avatar": {
+      "post": {
+        "summary": "Upload an avatar",
+        "description": "A multipart form with the image and an optional caption.",
+        "operationId": "upload_avatar",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAvatar"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRejection"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRejection"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRejection"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AvatarResponse": {
+        "properties": {
+          "bytes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bytes",
+          "content_type",
+          "caption"
+        ],
+        "type": "object"
+      },
+      "NewAvatar": {
+        "properties": {
+          "caption": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "type": "object"
+      },
+      "RejectionKind": {
+        "enum": [
+          "validation",
+          "malformed",
+          "unsupported_media_type",
+          "payload_too_large",
+          "unauthorized"
+        ],
+        "type": "string"
+      },
+      "RequestIssue": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object"
+      },
+      "RequestRejection": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/RejectionKind"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RequestIssue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "error",
+          "issues"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

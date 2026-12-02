@@ -181,7 +181,7 @@ mod document {
     use serde_json::Value;
 
     fn responses(path: &str) -> Value {
-        let document = serde_json::to_value(router().document()).unwrap();
+        let document = serde_json::to_value(super::common::document(&router())).unwrap();
         document["paths"][path]["get"]["responses"].clone()
     }
 

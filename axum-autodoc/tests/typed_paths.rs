@@ -29,7 +29,7 @@ async fn alpha() -> &'static str {
 
 #[cfg(not(autodoc_disabled))]
 fn document(router: &ApiRouter) -> Value {
-    serde_json::to_value(router.document()).unwrap()
+    serde_json::to_value(common::document(router)).unwrap()
 }
 
 #[cfg(not(autodoc_disabled))]

@@ -173,7 +173,7 @@ mod event_streams {
 
     #[test]
     fn serializes_the_form_of_a_version_set_after_the_document_is_built() {
-        let mut document = ApiRouter::<()>::new().get("/ticks", ticks).document();
+        let mut document = common::document(&ApiRouter::<()>::new().get("/ticks", ticks));
         let tick = json!({"$ref": "#/components/schemas/Tick"});
 
         document.openapi = "3.1.0".to_string();

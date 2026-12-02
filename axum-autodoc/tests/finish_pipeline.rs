@@ -87,7 +87,7 @@ async fn transform_runs_before_serve_export_and_client() {
             }),
     );
     #[cfg(feature = "ts")]
-    let client = axum_autodoc::typescript_client(&router.document());
+    let client = axum_autodoc::typescript_client(&common::document(&router));
     let app = router.try_finish(()).unwrap();
 
     let served = get(&app, "/openapi/json").await.json();
@@ -417,7 +417,7 @@ fn version_3_2_fields_written_under_3_2_and_dropped_below() {
                 .tag("Pets", "Pets"),
         )
         .get("/ping", ping);
-    let mut document = router.document();
+    let mut document = common::document(&router);
     document.self_url = Some("https://api.example.com/openapi.json".to_string());
     document.servers[0].name = Some("production".to_string());
     let tag = &mut document.tags[0];

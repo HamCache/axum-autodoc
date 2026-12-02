@@ -1,0 +1,27 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/lines": {
+      "get": {
+        "summary": "Lines",
+        "operationId": "lines",
+        "responses": {
+          "200": {
+            "description": "Lines",
+            "content": {
+              "application/jsonl; charset=utf-8": {
+                "itemSchema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

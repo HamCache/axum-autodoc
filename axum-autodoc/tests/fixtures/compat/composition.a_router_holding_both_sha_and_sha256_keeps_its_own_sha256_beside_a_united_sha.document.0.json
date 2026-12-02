@@ -1,0 +1,102 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/bits": {
+      "get": {
+        "summary": "Get bits",
+        "operationId": "getBits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sha2"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/long": {
+      "get": {
+        "summary": "Get long",
+        "operationId": "getLong",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sha256"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/short": {
+      "get": {
+        "summary": "Show",
+        "operationId": "show",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sha"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Sha": {
+        "properties": {
+          "hex": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hex"
+        ],
+        "type": "object"
+      },
+      "Sha2": {
+        "properties": {
+          "bits": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bits"
+        ],
+        "type": "object"
+      },
+      "Sha256": {
+        "properties": {
+          "hex": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hex"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

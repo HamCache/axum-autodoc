@@ -359,6 +359,6 @@ async fn applies_detail_and_exclusions() {
 #[tokio::test]
 async fn document_is_available_without_serving() {
     let router = ApiRouter::<()>::new().get("/users", list);
-    let document = router.document();
+    let document = common::document(&router);
     assert!(document.paths.contains_key("/users"));
 }
