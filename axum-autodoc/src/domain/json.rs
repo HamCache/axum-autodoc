@@ -1,29 +1,43 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// A JSON value, the form schemas and examples take in a `Document`.
+///
+/// Keys of an `Object` stay sorted, so a document serializes the same way every time.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 #[non_exhaustive]
 pub enum Json {
+    /// `null`.
     Null,
+    /// `true` or `false`.
     Bool(bool),
+    /// An integer that fits in `i64`.
     Int(i64),
+    /// A non-negative integer too large for `i64`.
     UInt(u64),
+    /// A number with a fraction or exponent.
     Float(f64),
+    /// A string.
     String(String),
+    /// An array.
     Array(Vec<Json>),
+    /// An object, keys sorted.
     Object(BTreeMap<String, Json>),
 }
 
 impl Json {
+    /// Builds an `Object` from key and value pairs.
     pub fn object<K: Into<String>>(entries: impl IntoIterator<Item = (K, Json)>) -> Self {
         Self::Object(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
+    /// Builds a `String` value.
     pub fn string(value: impl Into<String>) -> Self {
         Self::String(value.into())
     }
 
+    /// The member `key` of an `Object`; `None` for any other value or a missing key.
     pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Self::Object(map) => map.get(key),
@@ -31,6 +45,7 @@ impl Json {
         }
     }
 
+    /// The text of a `String` value; `None` for any other value.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(s) => Some(s),
@@ -38,6 +53,7 @@ impl Json {
         }
     }
 
+    /// The items of an `Array` value; `None` for any other value.
     pub fn as_array(&self) -> Option<&[Json]> {
         match self {
             Self::Array(items) => Some(items),
@@ -45,6 +61,7 @@ impl Json {
         }
     }
 
+    /// The members of an `Object` value; `None` for any other value.
     pub fn as_object(&self) -> Option<&BTreeMap<String, Json>> {
         match self {
             Self::Object(map) => Some(map),
@@ -52,6 +69,7 @@ impl Json {
         }
     }
 
+    /// The value of a `Bool`; `None` for any other value.
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(b) => Some(*b),
@@ -59,6 +77,7 @@ impl Json {
         }
     }
 
+    /// The names in a schema's `type`, whether it is one string or an array of strings. Empty when `type` is missing.
     pub fn type_names(&self) -> Vec<&str> {
         match self.get("type") {
             Some(Self::String(t)) => vec![t.as_str()],
@@ -67,6 +86,7 @@ impl Json {
         }
     }
 
+    /// Rewrites every `$ref` in the value, walking arrays and objects. `rewrite` receives the reference and returns its replacement, or `None` to keep it.
     pub fn rewrite_refs(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) {
         match self {
             Self::Object(map) => {
@@ -95,6 +115,7 @@ impl Json {
         }
     }
 
+    /// Every `$ref` target in the value, in walk order.
     pub fn refs(&self) -> Vec<&str> {
         let mut found = Vec::new();
         self.collect_refs(&mut found);
@@ -125,6 +146,7 @@ impl Json {
         }
     }
 
+    /// The names in a schema's `required` array; empty when it is missing.
     pub fn required_names(&self) -> Vec<&str> {
         self.get("required")
             .and_then(Json::as_array)

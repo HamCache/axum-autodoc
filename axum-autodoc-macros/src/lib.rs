@@ -1,3 +1,13 @@
+//! Procedural macros for [axum-autodoc](https://docs.rs/axum-autodoc).
+//!
+//! Depend on `axum-autodoc` with its default `macros` feature and import them from there:
+//!
+//! - `#[api]` attaches route details to a handler: summary, description, tags, operation id,
+//!   extra responses, examples, `hide` and `deprecated`.
+//! - `#[api_impl]` makes `#[api]` work on the methods of an `impl` block.
+//! - `#[derive(DocError)]` turns an error enum into a typed error that lists its statuses once.
+#![warn(missing_docs)]
+
 use proc_macro::TokenStream;
 use proc_macro2::{Group, Spacing, Span, TokenStream as TokenStream2, TokenTree};
 use quote::quote;
@@ -740,6 +750,37 @@ fn expand_impl(mut block: ItemImpl) -> syn::Result<TokenStream2> {
     })
 }
 
+/// Attaches route details to a handler: what inference cannot read from its signature.
+///
+/// The handler's doc comment becomes the operation's summary (its first line) and description
+/// (the rest), and `#[deprecated]` marks the operation deprecated. Options are comma separated:
+///
+/// - `tag = "Users"` adds one tag; `tags(Users, Admin)` adds several.
+/// - `summary = ".."`, `description = ".."` and `operation_id = ".."` set those fields and win over
+///   the doc comment and the default operation id.
+/// - `response(404, "No such user")` documents a status; add `body = Type` for its body type,
+///   `header("x-rate-limit", u32, "description")` for a header and `example("name", "{..}")` or
+///   `example = "{..}"` for a JSON example. A status between 100 and 599 is required.
+/// - `example("name", "{..}")` outside `response` is a request body example.
+/// - `hide` serves the route and leaves it out of the document.
+/// - `deprecated` marks the operation deprecated.
+///
+/// On a method of an `impl` block, put `#[api_impl]` on the block as well.
+///
+/// ```no_run
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, api};
+///
+/// /// List the users
+/// ///
+/// /// The first line is the summary and the rest is the description.
+/// #[api(tag = "Users", response(404, "No such team"))]
+/// async fn list_users() -> Json<Vec<String>> {
+///     Json(Vec::new())
+/// }
+///
+/// let app = ApiRouter::new().get("/users", list_users).finish(());
+/// ```
 #[proc_macro_attribute]
 pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
     let mut options = Options::default();
@@ -753,6 +794,25 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
 ///
 /// In a generic impl, a method whose body or header schema names the impl's generics must
 /// return `impl IntoResponse`; any other return type is a compile error.
+///
+/// ```no_run
+/// use axum::Json;
+/// use axum::response::IntoResponse;
+/// use axum_autodoc::{ApiRouter, api, api_impl};
+///
+/// struct Users;
+///
+/// #[api_impl]
+/// impl Users {
+///     /// List the users
+///     #[api(tag = "Users", response(200, "The users", body = Json<Vec<String>>))]
+///     pub async fn list() -> impl IntoResponse {
+///         Json(Vec::<String>::new())
+///     }
+/// }
+///
+/// let app = ApiRouter::new().get("/users", Users::list).finish(());
+/// ```
 #[proc_macro_attribute]
 pub fn api_impl(args: TokenStream, input: TokenStream) -> TokenStream {
     if !args.is_empty() {
@@ -858,6 +918,53 @@ fn expand_doc_error(item: &DeriveInput) -> syn::Result<TokenStream2> {
     })
 }
 
+/// Derives `DocError` for an enum: the statuses a typed error adds to every handler returning it.
+///
+/// Each variant needs `#[doc_error(status = 404)]`, and its doc comment's first line is that
+/// status's description. `#[doc_error(body = Type)]` on the enum names the JSON body every status
+/// carries; without it the statuses are documented without a body. Only enums can derive it.
+///
+/// ```no_run
+/// use axum::Json;
+/// use axum::http::StatusCode;
+/// use axum::response::{IntoResponse, Response};
+/// use axum_autodoc::{ApiRouter, DocError};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct ErrorBody {
+///     message: String,
+/// }
+///
+/// #[derive(DocError)]
+/// #[doc_error(body = ErrorBody)]
+/// enum UserError {
+///     /// No such user
+///     #[doc_error(status = 404)]
+///     NotFound,
+///     /// The store is unavailable
+///     #[doc_error(status = 503)]
+///     Unavailable,
+/// }
+///
+/// impl IntoResponse for UserError {
+///     fn into_response(self) -> Response {
+///         let status = match self {
+///             Self::NotFound => StatusCode::NOT_FOUND,
+///             Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+///         };
+///         let body = ErrorBody { message: status.to_string() };
+///         (status, Json(body)).into_response()
+///     }
+/// }
+///
+/// async fn find_user() -> Result<Json<String>, UserError> {
+///     Err(UserError::NotFound)
+/// }
+///
+/// let app = ApiRouter::new().get("/users/1", find_user).finish(());
+/// ```
 #[proc_macro_derive(DocError, attributes(doc_error))]
 pub fn derive_doc_error(input: TokenStream) -> TokenStream {
     let item = parse_macro_input!(input as DeriveInput);

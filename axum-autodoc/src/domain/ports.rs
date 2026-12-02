@@ -8,15 +8,23 @@ pub trait TokenVerifier<C>: Send + Sync {
     fn verify(&self, token: &BearerToken) -> Result<C, InvalidToken>;
 }
 
+/// What a docs page renderer needs to draw the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DocsPage {
+    /// The page's title, written into the HTML `<title>`.
     pub title: String,
+    /// The URL the page loads the document from: the spec path.
     pub spec_url: String,
+    /// The document as JSON text when the page holds it inline (`embed_spec(true)`); `None` when the page fetches it from `spec_url`.
     pub embedded_spec: Option<String>,
 }
 
+/// Draws the docs page: turns a `DocsPage` into the HTML the docs route serves.
+///
+/// Implement it to serve a provider of your own; `ScalarRenderer` and `SwaggerRenderer` are the two the crate ships.
 pub trait DocsRenderer: Send + Sync {
+    /// Returns the complete HTML page for `page`.
     fn render(&self, page: &DocsPage) -> String;
 }
 

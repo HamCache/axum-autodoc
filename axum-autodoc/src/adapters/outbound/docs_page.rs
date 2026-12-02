@@ -5,11 +5,17 @@ use std::fmt::Write;
 pub const SCALAR_VERSION: &str = "1.79.0";
 pub const SWAGGER_VERSION: &str = "5.35.0";
 
+/// Renders the docs page with Scalar's API reference, loaded from a CDN.
+///
+/// This is the default provider. Build it with `ScalarRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ScalarRenderer {
+    /// The `@scalar/api-reference` version the default CDN URL names.
     pub version: String,
+    /// The full URL of the Scalar script, replacing the default CDN URL.
     pub cdn: Option<String>,
+    /// Scalar configuration passed to `Scalar.createApiReference`. The page sets `url` (or `content` when the document is embedded) itself, over any value here.
     pub configuration: Map<String, Value>,
 }
 
@@ -24,18 +30,21 @@ impl Default for ScalarRenderer {
 }
 
 impl ScalarRenderer {
+    /// Sets the `@scalar/api-reference` version the default CDN URL names. Has no effect once `cdn` is set.
     #[must_use]
     pub fn version(mut self, version: &str) -> Self {
         self.version = version.to_string();
         self
     }
 
+    /// Loads the Scalar script from the full URL `url` instead of the default CDN.
     #[must_use]
     pub fn cdn(mut self, url: &str) -> Self {
         self.cdn = Some(url.to_string());
         self
     }
 
+    /// Sets one Scalar configuration key, replacing an earlier value for the same key.
     #[must_use]
     pub fn config(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.configuration.insert(key.to_string(), value.into());
@@ -65,13 +74,21 @@ impl DocsRenderer for ScalarRenderer {
     }
 }
 
+/// Renders the docs page with Swagger UI, loaded from a CDN.
+///
+/// Build it with `SwaggerRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct SwaggerRenderer {
+    /// The `swagger-ui-dist` version the default CDN URL names.
     pub version: String,
+    /// A base URL replacing the default `swagger-ui-dist` location; the page loads `swagger-ui.css` and `swagger-ui-bundle.js` from it.
     pub cdn: Option<String>,
+    /// Swagger UI options passed to `SwaggerUIBundle`. The page sets `url` (or `spec` when the document is embedded) and `dom_id` itself, over any value here.
     pub options: Map<String, Value>,
+    /// A stylesheet URL added after the Swagger UI stylesheet.
     pub theme: Option<String>,
+    /// A stylesheet URL added after the Swagger UI stylesheet for browsers that prefer a dark color scheme.
     pub dark_theme: Option<String>,
 }
 
@@ -88,30 +105,35 @@ impl Default for SwaggerRenderer {
 }
 
 impl SwaggerRenderer {
+    /// Sets the `swagger-ui-dist` version the default CDN URL names. Has no effect once `cdn` is set.
     #[must_use]
     pub fn version(mut self, version: &str) -> Self {
         self.version = version.to_string();
         self
     }
 
+    /// Loads `swagger-ui.css` and `swagger-ui-bundle.js` from the base URL `url` instead of the default CDN.
     #[must_use]
     pub fn cdn(mut self, url: &str) -> Self {
         self.cdn = Some(url.to_string());
         self
     }
 
+    /// Sets one Swagger UI option, replacing an earlier value for the same key.
     #[must_use]
     pub fn option(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.options.insert(key.to_string(), value.into());
         self
     }
 
+    /// Adds a stylesheet that restyles the page.
     #[must_use]
     pub fn theme(mut self, stylesheet: &str) -> Self {
         self.theme = Some(stylesheet.to_string());
         self
     }
 
+    /// Adds a stylesheet that applies when the browser prefers a dark color scheme.
     #[must_use]
     pub fn dark_theme(mut self, stylesheet: &str) -> Self {
         self.dark_theme = Some(stylesheet.to_string());

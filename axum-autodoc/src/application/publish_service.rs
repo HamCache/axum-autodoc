@@ -5,15 +5,19 @@ use crate::domain::{
 use std::sync::Arc;
 use thiserror::Error;
 
+/// No client renderer is configured, so there is no client to export.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("no client renderer is configured")]
 pub struct ClientDisabled;
 
+/// Why exporting the client failed.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum ExportClientError {
+    /// No client renderer is configured.
     #[error(transparent)]
     Disabled(#[from] ClientDisabled),
+    /// The client could not be written to its target.
     #[error(transparent)]
     Write(#[from] ArtifactWriteError),
 }
