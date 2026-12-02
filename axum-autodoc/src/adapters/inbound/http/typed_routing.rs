@@ -16,7 +16,36 @@ use std::any::type_name;
 use std::borrow::Cow;
 use std::future::Future;
 
+/// A handler a documented typed route accepts: its first argument is the typed path `P`, the
+/// others are [`DocInput`](crate::DocInput)s and its return type is a
+/// [`DocOutput`](crate::DocOutput), as for a [`DocHandler`](crate::DocHandler).
+///
+/// You never implement it; it shows in a compile error when the path, an argument or the return
+/// type cannot describe itself.
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use axum_extra::routing::TypedPath;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(TypedPath, Deserialize, JsonSchema)]
+/// #[typed_path("/users/{id}")]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// async fn find_user(UserPath { id }: UserPath) -> Json<u32> {
+///     Json(id)
+/// }
+///
+/// let document = ApiRouter::<()>::new().typed_get(find_user).document();
+/// assert!(document.paths["/users/{id}"].contains_key(&Method::Get));
+/// ```
 pub trait DocTypedHandler<P, Args> {
+    /// Describes the typed path's parameters, the handler's inputs, then its output, into the
+    /// operation.
     fn describe(cx: &mut DocContext<'_>);
 }
 
@@ -131,6 +160,20 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// # Panics
     ///
     /// Panics when `path` is `/`, as axum-extra's `route_with_tsr` does.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, routing};
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// let api = ApiRouter::<()>::new().route_with_tsr("/users", routing::get(list_users));
+    ///
+    /// let document = api.document();
+    /// assert!(document.paths.contains_key("/users"));
+    /// assert!(!document.paths.contains_key("/users/"));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn route_with_tsr(self, path: &str, method_router: ApiMethodRouter<S>) -> Self {

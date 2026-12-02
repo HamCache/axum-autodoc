@@ -8,6 +8,11 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::routing::{SecondElementIs, TypedPath};
 use std::borrow::Cow;
 
+/// A handler a documented typed route accepts; in the disabled build every handler is one.
+pub trait DocTypedHandler<P, Args> {}
+
+impl<F, P, Args> DocTypedHandler<P, Args> for F {}
+
 macro_rules! typed_fns {
     ($($name:ident => $mount:ident),* $(,)?) => {
         $(

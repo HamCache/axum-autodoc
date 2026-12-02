@@ -155,7 +155,7 @@ impl OpenApi {
     }
 
     /// Registers a security scheme under `components.securitySchemes`, for routes that require it
-    /// with `Detail::security` or `#[api(security(..))]`.
+    /// with `Detail::security` or `Detail::security_scopes`.
     #[must_use]
     pub fn security_scheme(self, _name: &str, _scheme: SecurityScheme) -> Self {
         self

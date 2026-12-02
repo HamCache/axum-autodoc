@@ -6,6 +6,19 @@
 //!   extra responses, examples, `hide` and `deprecated`.
 //! - `#[api_impl]` makes `#[api]` work on the methods of an `impl` block.
 //! - `#[derive(DocError)]` turns an error enum into a typed error that lists its statuses once.
+//!
+//! ```no_run
+//! use axum::Json;
+//! use axum_autodoc::{ApiRouter, api};
+//!
+//! /// List the users
+//! #[api(tag = "Users")]
+//! async fn list_users() -> Json<Vec<String>> {
+//!     Json(Vec::new())
+//! }
+//!
+//! let app = ApiRouter::new().get("/users", list_users).finish(());
+//! ```
 #![warn(missing_docs)]
 
 use proc_macro::TokenStream;
@@ -769,17 +782,48 @@ fn expand_impl(mut block: ItemImpl) -> syn::Result<TokenStream2> {
 ///
 /// ```no_run
 /// use axum::Json;
+/// use axum::extract::Path;
 /// use axum_autodoc::{ApiRouter, api};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct Problem {
+///     message: String,
+/// }
 ///
 /// /// List the users
 /// ///
 /// /// The first line is the summary and the rest is the description.
-/// #[api(tag = "Users", response(404, "No such team"))]
+/// #[api(
+///     tag = "Users",
+///     response(
+///         200,
+///         "The users",
+///         header("x-total-count", u64, "Users in every page"),
+///         example("two", r#"["Ann", "Bob"]"#)
+///     )
+/// )]
 /// async fn list_users() -> Json<Vec<String>> {
 ///     Json(Vec::new())
 /// }
 ///
-/// let app = ApiRouter::new().get("/users", list_users).finish(());
+/// /// Find a user
+/// #[api(tag = "Users", response(404, "No such user", body = Json<Problem>))]
+/// async fn find_user(Path(id): Path<u32>) -> Json<String> {
+///     Json(format!("user {id}"))
+/// }
+///
+/// #[api(hide)]
+/// async fn health() -> &'static str {
+///     "ok"
+/// }
+///
+/// let app = ApiRouter::new()
+///     .get("/users", list_users)
+///     .get("/users/{id}", find_user)
+///     .get("/health", health)
+///     .finish(());
 /// ```
 #[proc_macro_attribute]
 pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {

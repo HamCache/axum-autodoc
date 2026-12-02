@@ -13,3 +13,5 @@ pub use documented::Documented;
 #[cfg(feature = "macros")]
 pub use documented::describe_response;
 pub use router::{ApiRouter, FinishError};
+#[cfg(feature = "extra")]
+pub use typed_routing::DocTypedHandler;

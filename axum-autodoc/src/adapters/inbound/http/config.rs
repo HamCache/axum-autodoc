@@ -13,7 +13,16 @@ use std::sync::Arc;
 /// The docs page renderer: which page the docs route serves.
 ///
 /// `Provider::scalar()` is the default. `Provider::None` serves the document and the client but
-/// no docs page.
+/// no docs page. For a page of your own, see [`DocsRenderer`](crate::DocsRenderer).
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, OpenApi, Provider};
+///
+/// let swagger = OpenApi::new().provider(Provider::swagger_ui());
+/// let no_page = OpenApi::new().provider(Provider::None);
+///
+/// let app: axum::Router = ApiRouter::new().openapi(swagger).finish(());
+/// ```
 #[derive(Clone)]
 #[non_exhaustive]
 pub enum Provider {
@@ -79,13 +88,82 @@ pub(crate) type Transform = Arc<dyn Fn(&mut Value) + Send + Sync>;
 /// let config = OpenApi::new()
 ///     .title("User API")
 ///     .version("1.2.0")
+///     .description("Accounts and the teams they belong to.")
+///     .license("MIT")
+///     .contact("API team", Some("https://example.com/team"), Some("api@example.com"))
+///     .terms_of_service("https://example.com/terms")
+///     .external_docs("https://example.com/guide", Some("The guide"))
+///     .extension("logo", "https://example.com/logo.svg")
 ///     .server("https://api.example.com")
 ///     .tag("Users", "User management")
 ///     .provider(Provider::swagger_ui())
-///     .exclude_paths(["/internal/*"]);
+///     .exclude_paths(["/internal/*"])
+///     .exclude_methods(["OPTIONS"])
+///     .exclude_tags(["Admin"]);
 ///
 /// let document = ApiRouter::<()>::new().openapi(config).document();
 /// assert_eq!(document.info.title, "User API");
+/// ```
+///
+/// It also picks the `OpenAPI` version and registers the security schemes routes require with
+/// [`Detail::security`]:
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, Detail, Method, OpenApi, SecurityScheme};
+///
+/// async fn me() -> &'static str {
+///     "Ann"
+/// }
+///
+/// let config = OpenApi::new()
+///     .openapi_version("3.1.0")
+///     .security_scheme("bearer", SecurityScheme::bearer_jwt())
+///     .security_scheme_description("bearer", "A token from `POST /login`");
+///
+/// let document = ApiRouter::<()>::new()
+///     .openapi(config)
+///     .get("/me", me)
+///     .detail(&Detail::new().security("bearer"))
+///     .document();
+///
+/// assert_eq!(document.openapi, "3.1.0");
+/// assert!(document.components.security_schemes.contains_key("bearer"));
+/// assert!(document.paths["/me"][&Method::Get].security.is_some());
+/// ```
+///
+/// The docs routes can move, hold the document inside the page, lose the client, or be switched
+/// off, here outside debug builds:
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, OpenApi};
+///
+/// let config = OpenApi::new()
+///     .path("/docs")
+///     .spec_path("/docs/openapi.json")
+///     .embed_spec(true)
+///     .client_path(None)
+///     .enabled(cfg!(debug_assertions));
+///
+/// let app: axum::Router = ApiRouter::new().openapi(config).finish(());
+/// ```
+///
+/// Exports write the client and the document to files when the router is finished, for a
+/// frontend build or a CI diff to read, and a transform rewrites the document first:
+///
+/// ```no_run
+/// use axum_autodoc::{ApiRouter, OpenApi};
+/// use serde_json::json;
+///
+/// let config = OpenApi::new()
+///     .export_ts("web/src/api/client.ts")
+///     .export_spec("openapi.json")
+///     .export_in_release(true)
+///     .transform(|document| {
+///         document["x-tagGroups"] = json!([{ "name": "Accounts", "tags": ["Users", "Teams"] }]);
+///     });
+///
+/// let app: axum::Router = ApiRouter::new().openapi(config).try_finish(())?;
+/// # Ok::<(), axum_autodoc::error::FinishError>(())
 /// ```
 #[derive(Clone)]
 pub struct OpenApi {
@@ -185,8 +263,8 @@ impl OpenApi {
 
     /// Sets the document's `info.license` from an SPDX identifier, such as `MIT`.
     ///
-    /// Under 3.0 a single SPDX identifier is also written as a `url` on
-    /// spdx.org, so it must be an exact, case-sensitive SPDX id or that url answers 404.
+    /// Under 3.0 a single SPDX identifier is also written as a `url` on spdx.org, so it must be an
+    /// exact, case-sensitive SPDX id or that url answers 404.
     #[must_use]
     pub fn license(mut self, spdx: &str) -> Self {
         self.document.info.license = Some(License {
@@ -284,7 +362,7 @@ impl OpenApi {
     }
 
     /// Registers a security scheme under `components.securitySchemes`, for routes that require it
-    /// with `Detail::security` or `#[api(security(..))]`.
+    /// with `Detail::security` or `Detail::security_scopes`.
     #[must_use]
     pub fn security_scheme(mut self, name: &str, scheme: SecurityScheme) -> Self {
         self.document
@@ -432,6 +510,87 @@ impl OpenApi {
 ///
 /// Apply one with [`ApiRouter::detail`](crate::ApiRouter::detail) right after the route, or to
 /// every later route of a group with [`ApiRouter::guard`](crate::ApiRouter::guard).
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Detail, Method, OpenApi, SecurityScheme};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct Problem {
+///     message: String,
+/// }
+///
+/// async fn list_users() -> Json<Vec<String>> {
+///     Json(Vec::new())
+/// }
+///
+/// async fn health() -> &'static str {
+///     "ok"
+/// }
+///
+/// let document = ApiRouter::<()>::new()
+///     .openapi(OpenApi::new().security_scheme("bearer", SecurityScheme::bearer_jwt()))
+///     .get("/users", list_users)
+///     .detail(
+///         &Detail::new()
+///             .summary("List users")
+///             .tag("Users")
+///             .security("bearer")
+///             .response_with::<Json<Problem>>(500, "The user store failed"),
+///     )
+///     .get("/health", health)
+///     .detail(&Detail::new().hide())
+///     .document();
+///
+/// let operation = &document.paths["/users"][&Method::Get];
+/// assert_eq!(operation.summary.as_deref(), Some("List users"));
+/// assert!(operation.responses.contains_key(&500));
+/// assert!(!document.paths.contains_key("/health"));
+/// ```
+///
+/// The other builders set the rest of the operation: its description, operation id and
+/// deprecation, scoped security, extra responses with their headers, and examples.
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Created, Detail, Method};
+/// use schemars::JsonSchema;
+/// use serde::{Deserialize, Serialize};
+/// use serde_json::json;
+///
+/// #[derive(Deserialize, Serialize, JsonSchema)]
+/// struct NewUser {
+///     name: String,
+/// }
+///
+/// async fn create_user(Json(user): Json<NewUser>) -> Created<NewUser> {
+///     Created(user)
+/// }
+///
+/// let detail = Detail::new()
+///     .description("Creates the user and sends the welcome mail.")
+///     .operation_id("createUser")
+///     .deprecated()
+///     .security_scopes("oauth", ["users:write"])
+///     .request_example("ann", json!({ "name": "Ann" }))
+///     .response_header::<u32>(201, "x-rate-limit", "Requests left this minute")
+///     .response_example(201, "ann", json!({ "name": "Ann" }))
+///     .response(409, "The name is taken")
+///     .response_summary(409, "Conflict");
+///
+/// let document = ApiRouter::<()>::new()
+///     .post("/users", create_user)
+///     .detail(&detail)
+///     .document();
+///
+/// let operation = &document.paths["/users"][&Method::Post];
+/// assert_eq!(operation.operation_id.as_deref(), Some("createUser"));
+/// assert!(operation.deprecated);
+/// assert!(operation.responses[&201].headers.contains_key("x-rate-limit"));
+/// assert_eq!(operation.responses[&409].description, "The name is taken");
+/// ```
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Detail {
     pub(crate) meta: EndpointMeta,

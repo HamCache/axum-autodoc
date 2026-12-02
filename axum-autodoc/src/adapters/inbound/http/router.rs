@@ -26,6 +26,22 @@ use tower_layer::Layer;
 use tower_service::Service;
 
 /// Why [`ApiRouter::try_finish`] could not finish the router; `finish` prints it and serves on.
+///
+/// ```
+/// use axum_autodoc::ApiRouter;
+/// use axum_autodoc::error::FinishError;
+///
+/// async fn my_spec() -> &'static str {
+///     "{}"
+/// }
+///
+/// let result = ApiRouter::new().get("/openapi/json", my_spec).try_finish(());
+///
+/// assert!(matches!(
+///     result,
+///     Err(FinishError::RouteConflict { path }) if path == "/openapi/json"
+/// ));
+/// ```
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum FinishError {
@@ -217,6 +233,98 @@ impl Served {
 ///
 /// let app: axum::Router = api.finish(());
 /// ```
+///
+/// Routes can share a prefix in a [`group`](Self::group). A [`tag`](Self::tag) or a
+/// [`guard`](Self::guard) inside it applies to every later route until the group ends, and a
+/// [`detail`](Self::detail) applies to the routes the call before it added:
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Path;
+/// use axum_autodoc::{ApiRouter, Detail, Method, NoContent, OpenApi, SecurityScheme};
+///
+/// async fn list_users() -> Json<Vec<String>> {
+///     Json(Vec::new())
+/// }
+///
+/// async fn delete_user(Path(_id): Path<u32>) -> NoContent {
+///     NoContent
+/// }
+///
+/// let document = ApiRouter::<()>::new()
+///     .openapi(OpenApi::new().security_scheme("bearer", SecurityScheme::bearer_jwt()))
+///     .group("/users", |users| {
+///         users
+///             .tag("Users")
+///             .get("/", list_users)
+///             .guard(Detail::new().security("bearer"))
+///             .delete("/{id}", delete_user)
+///             .detail(&Detail::new().summary("Delete a user"))
+///     })
+///     .document();
+///
+/// let list = &document.paths["/users"][&Method::Get];
+/// let delete = &document.paths["/users/{id}"][&Method::Delete];
+/// assert_eq!(list.tags, ["Users"]);
+/// assert_eq!(list.security, Some(Vec::new()));
+/// assert!(delete.security.is_some());
+/// assert_eq!(delete.summary.as_deref(), Some("Delete a user"));
+/// ```
+///
+/// Routers built apart join with [`nest`](Self::nest), under a prefix, or [`merge`](Self::merge),
+/// beside this router's routes, and their routes are documented as one router's would be:
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::ApiRouter;
+///
+/// async fn list_users() -> Json<Vec<String>> {
+///     Json(Vec::new())
+/// }
+///
+/// async fn list_teams() -> Json<Vec<String>> {
+///     Json(Vec::new())
+/// }
+///
+/// let users = ApiRouter::new().get("/", list_users);
+/// let teams = ApiRouter::new().get("/teams", list_teams);
+///
+/// let api = ApiRouter::<()>::new().nest("/users", users).merge(teams);
+///
+/// let document = api.document();
+/// assert!(document.paths.contains_key("/users"));
+/// assert!(document.paths.contains_key("/teams"));
+/// ```
+///
+/// Services, fallbacks, layers and the routes added on the inner `axum::Router` are served but
+/// left out of the document:
+///
+/// ```
+/// use axum::Extension;
+/// use axum::routing::get;
+/// use axum_autodoc::ApiRouter;
+///
+/// async fn list_users() -> &'static str {
+///     "[]"
+/// }
+///
+/// async fn not_found() -> &'static str {
+///     "no such page"
+/// }
+///
+/// let assets = axum::Router::new().route("/app.js", get(|| async { "" }));
+///
+/// let api = ApiRouter::<()>::new()
+///     .get("/users", list_users)
+///     .route_service("/metrics", get(|| async { "up 1" }))
+///     .nest_service("/assets", assets)
+///     .map_router(|router| router.route("/ping", get(|| async { "pong" })))
+///     .fallback(not_found)
+///     .layer(Extension("users-api"));
+///
+/// assert_eq!(api.document().paths.len(), 1);
+/// let app: axum::Router = api.finish(());
+/// ```
 #[derive(Debug)]
 pub struct ApiRouter<S = ()> {
     pub(super) router: Router<S>,
@@ -297,6 +405,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Adds the method router `method_router` at `path`: each handler in it is documented, and a
     /// method router with no handler is served only.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Method, routing};
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn create_user() -> &'static str {
+    ///     "created"
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .route("/users", routing::get(list_users).post(create_user))
+    ///     .document();
+    ///
+    /// let users = &document.paths["/users"];
+    /// assert!(users.contains_key(&Method::Get));
+    /// assert!(users.contains_key(&Method::Post));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn route(mut self, path: &str, method_router: ApiMethodRouter<S>) -> Self {
@@ -314,7 +442,23 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
-    /// Adds a documented route that answers `method` requests at `path` with `handler`.
+    /// Adds a documented route that answers `method` requests at `path` with `handler`, for a
+    /// method chosen at run time.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Method};
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// let method = Method::Get;
+    /// let document = ApiRouter::<()>::new()
+    ///     .route_method(method, "/users", list_users)
+    ///     .document();
+    ///
+    /// assert!(document.paths["/users"].contains_key(&Method::Get));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn route_method<H, T, D>(self, method: Method, path: &str, handler: H) -> Self
@@ -442,8 +586,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Serves `service` under the prefix `path` as a served-only route; the whole prefix counts
-    /// when
-    /// docs routes are checked for conflicts.
+    /// when docs routes are checked for conflicts.
     #[must_use]
     #[track_caller]
     pub fn nest_service<T>(mut self, path: &str, service: T) -> Self
@@ -557,13 +700,48 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Hands a router holding only the docs routes to `map` when the router is finished, for
     /// example to put them behind a layer. Only the outermost router's hooks run.
+    ///
+    /// ```
+    /// use axum::extract::Request;
+    /// use axum::http::StatusCode;
+    /// use axum::middleware::{self, Next};
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn require_key(request: Request, next: Next) -> Response {
+    ///     if request.headers().contains_key("x-api-key") {
+    ///         next.run(request).await
+    ///     } else {
+    ///         StatusCode::UNAUTHORIZED.into_response()
+    ///     }
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new()
+    ///     .map_docs(|docs| docs.layer(middleware::from_fn(require_key)))
+    ///     .finish(());
+    /// ```
     #[must_use]
     pub fn map_docs(mut self, map: impl FnOnce(Router<S>) -> Router<S> + Send + 'static) -> Self {
         self.docs_hooks.push(DocsHook(Box::new(map)));
         self
     }
 
-    /// Adds `T`'s schema to `components.schemas` even when no route uses it.
+    /// Adds `T`'s schema to `components.schemas` even when no route uses it, such as the payload
+    /// your webhooks send.
+    ///
+    /// ```
+    /// use axum_autodoc::ApiRouter;
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct UserCreated {
+    ///     id: u32,
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new().model::<UserCreated>().document();
+    /// assert!(document.components.schemas.contains_key("UserCreated"));
+    /// ```
     #[must_use]
     pub fn model<T: JsonSchema>(mut self) -> Self {
         let model = self.schemas.output::<T>();
@@ -581,6 +759,15 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///
     /// Panics when a route, guard or model was added before it, or a detail already generated a
     /// schema.
+    ///
+    /// ```
+    /// use axum_autodoc::ApiRouter;
+    /// use schemars::generate::SchemaSettings;
+    ///
+    /// let api = ApiRouter::<()>::new().schema_settings(|settings: &mut SchemaSettings| {
+    ///     settings.untagged_enum_variant_titles = true;
+    /// });
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn schema_settings(mut self, configure: impl Fn(&mut SchemaSettings)) -> Self {
@@ -700,9 +887,9 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// Turns the router into the `axum::Router` to serve, with the docs routes added and `state`
     /// given.
     ///
-    /// A failed export or a route conflict is printed to stderr and the router is served anyway;
-    /// use
-    /// [`try_finish`](Self::try_finish) to get it as an error.
+    /// A document that cannot be serialized, a failed export or a route conflict is printed to
+    /// stderr and the router is served anyway, without docs routes when the document could not be
+    /// serialized; use [`try_finish`](Self::try_finish) to get it as an error.
     pub fn finish(self, state: S) -> Router {
         let (router, outcome) = self.build(state);
         if let Err(error) = outcome {
@@ -711,8 +898,19 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         router
     }
 
-    /// Like [`finish`](Self::finish), but returns a failed export or a route conflict as a
-    /// [`FinishError`].
+    /// Like [`finish`](Self::finish), but returns a document that cannot be serialized, a failed
+    /// export or a route conflict as a [`FinishError`].
+    ///
+    /// ```
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn health() -> &'static str {
+    ///     "ok"
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/health", health).try_finish(())?;
+    /// # Ok::<(), axum_autodoc::error::FinishError>(())
+    /// ```
     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
         let (router, outcome) = self.build(state);
         outcome.map(|()| router)

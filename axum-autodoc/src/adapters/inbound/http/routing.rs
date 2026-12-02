@@ -122,8 +122,8 @@ mod documented {
 
     /// The handlers of one path by method, shaped like axum's `MethodRouter`, for
     /// [`ApiRouter::route`](crate::ApiRouter::route). Each handler added with a method is
-    /// documented
-    /// as that method's operation; services are served only.
+    /// documented as that method's operation; services are served only. The
+    /// [`routing`](crate::routing) module shows one built.
     #[derive(Debug)]
     pub struct ApiMethodRouter<S = ()> {
         pub(in crate::adapters::inbound::http) router: MethodRouter<S>,
@@ -271,8 +271,7 @@ mod documented {
         }
 
         /// Serves `service` for the methods no handler takes, as axum's
-        /// `MethodRouter::fallback_service`;
-        /// the methods `any` documented are no longer documented.
+        /// `MethodRouter::fallback_service`; the methods `any` documented are no longer documented.
         #[must_use]
         pub fn fallback_service<T>(mut self, service: T) -> Self
         where
@@ -315,8 +314,7 @@ mod documented {
         }
 
         /// Serves `handler` for the methods no handler takes, as axum's `MethodRouter::fallback`;
-        /// the
-        /// methods `any` documented are no longer documented.
+        /// the methods `any` documented are no longer documented.
         #[must_use]
         pub fn fallback<H, T>(mut self, handler: H) -> Self
         where
