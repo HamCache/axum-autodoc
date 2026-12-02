@@ -12,6 +12,8 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      CARGO_BUILD_WARNINGS: deny
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AXUM_AUTODOC_ENABLED: "false"
+      CARGO_BUILD_WARNINGS: deny
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +69,47 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-features --all-targets
+
+  rust-1-100-0:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.0"
+      CARGO_BUILD_WARNINGS: deny
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+
+  stable:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: allow
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+
+  downstream:
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: downstream/edition-2021
+      - run: cargo build --manifest-path downstream/edition-2021/Cargo.toml
 
   e2e:
     runs-on: ubuntu-latest
