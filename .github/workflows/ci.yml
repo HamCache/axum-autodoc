@@ -86,6 +86,12 @@ jobs:
         env:
           JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
+      - name: Examples build under their required features alone
+        run: |
+          cargo check -p axum-autodoc --example event_stream --no-default-features --features macros,sse
+          cargo check -p axum-autodoc --example websocket --no-default-features --features macros,ws
+          cargo check -p axum-autodoc --example upload --no-default-features --features macros,multipart
+          cargo check -p axum-autodoc --example typed_paths --no-default-features --features macros,extra
 
   rust-1-100-0:
     runs-on: ubuntu-latest

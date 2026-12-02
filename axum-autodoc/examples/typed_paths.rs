@@ -53,8 +53,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .try_finish(())?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3005").await?;
-    println!("docs page:        http://127.0.0.1:3005/openapi");
-    println!("OpenAPI document: http://127.0.0.1:3005/openapi/json");
+    println!("docs page: http://127.0.0.1:3005/openapi");
+    println!("document: http://127.0.0.1:3005/openapi/json");
+    println!("GET /typed/{{id}}: http://127.0.0.1:3005/typed/1");
+    println!("GET /shops/{{shop}}/items/{{id}}: http://127.0.0.1:3005/shops/books/items/1");
     axum::serve(listener, app).await?;
     Ok(())
 }

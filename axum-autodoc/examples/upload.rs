@@ -40,9 +40,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .try_finish(())?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3004").await?;
-    println!("listening on http://127.0.0.1:3004");
-    println!("docs at http://127.0.0.1:3004/openapi");
-    println!("document at http://127.0.0.1:3004/openapi/json");
+    println!("docs page: http://127.0.0.1:3004/openapi");
+    println!("document: http://127.0.0.1:3004/openapi/json");
+    println!("POST /avatar: http://127.0.0.1:3004/avatar");
     axum::serve(listener, app).await?;
     Ok(())
 }
