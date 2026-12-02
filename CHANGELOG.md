@@ -10,8 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 A patch release: the workspace moves to Rust edition 2024 and is tested on Rust 1.100, with no change to the public API.
 
+### Added
+
+- Four focused runnable examples, each with its run command in the guide page for its topic:
+  - `event_stream`, Server-Sent Events: `cargo run -p axum-autodoc --example event_stream --features sse`.
+  - `websocket`: `cargo run -p axum-autodoc --example websocket --features ws`.
+  - `upload`, multipart: `cargo run -p axum-autodoc --example upload --features multipart`.
+  - `typed_paths`, axum-extra typed paths: `cargo run -p axum-autodoc --example typed_paths --features extra`.
+- The guide gives run commands for the `readme` and `jwt_keys` examples too.
+
 ### Changed
 
+- The README is now a short page: the pitch, install, the feature table and compatibility, and a link from each topic to its page on the docs site. Every fact lives in the guide.
+- Repository only: CI runs the `api_surface` example in both builds and the `jwt_keys` example, and the docs snippet check also covers the README.
 - The workspace is on Rust edition 2024 (internal: a crate on edition 2021 is unaffected, which the new downstream job checks) and resolver 3.
 - CI has three new jobs: `rust-1-100-0` (clippy and tests on Rust 1.100.0), `stable` (the same on the latest stable, allowed to fail) and `downstream` (builds a crate on edition 2021 against the library).
 - The docs state the support as 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog.
