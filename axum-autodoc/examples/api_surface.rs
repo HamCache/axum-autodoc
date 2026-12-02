@@ -609,5 +609,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .await?;
         assert_eq!(response.status(), StatusCode::OK, "{path}");
     }
+    for (key, expected) in [
+        (API_KEY, StatusCode::OK),
+        ("wrong-key", StatusCode::UNAUTHORIZED),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::get("/either-auth")
+                    .header("x-api-key", key)
+                    .body(HttpBody::empty())?,
+            )
+            .await?;
+        assert_eq!(response.status(), expected, "/either-auth with key {key}");
+    }
     Ok(())
 }

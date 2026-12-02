@@ -4,7 +4,9 @@ use std::marker::PhantomData;
 
 /// The disabled build's `DocContext`: no value of it can exist, so no `describe` runs. Its
 /// methods keep their signatures, so your own `DocInput`, `DocOutput` and `DocError`
-/// implementations still compile.
+/// implementations still compile, except that `operation()` is absent and the `openapi` document
+/// types (`openapi::Json` among them) do not exist, so code naming them does not compile.
+/// `raw_body` and `raw_response` are generic over their schema argument and accept any value.
 #[derive(Debug)]
 pub struct DocContext<'a> {
     never: Infallible,

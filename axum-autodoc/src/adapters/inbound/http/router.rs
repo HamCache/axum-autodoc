@@ -237,8 +237,9 @@ impl Served {
 /// Routes can share a prefix in a [`group`](Self::group). A [`tag`](Self::tag) or a
 /// [`guard`](Self::guard) inside it applies to every later route until the group ends, and a
 /// [`detail`](Self::detail) applies to the routes the call before it added. Once a scheme is
-/// registered, a route no guard covers reads `security == Some(Vec::new())`, which the document
-/// writes as an empty requirement: the route is explicitly public:
+/// registered, a route with no security requirement (no guard and no `Auth` input) reads
+/// `security == Some(Vec::new())`, which the document writes as an empty requirement: the route
+/// is explicitly public:
 ///
 /// ```
 /// use axum::Json;

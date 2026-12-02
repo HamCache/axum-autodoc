@@ -127,6 +127,8 @@ impl<'a> DocContext<'a> {
 
     /// The operation itself, for what the other methods do not cover.
     ///
+    /// The disabled build leaves this method out; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
+    ///
     /// ```
     /// use axum::extract::FromRequestParts;
     /// use axum::http::request::Parts;
@@ -184,6 +186,8 @@ impl<'a> DocContext<'a> {
     }
 
     /// Documents a required request body of `content_type` with `schema`.
+    ///
+    /// The disabled build has no `openapi::Json` to build `schema` from; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
     ///
     /// ```
     /// use axum::extract::FromRequestParts;
@@ -258,6 +262,8 @@ impl<'a> DocContext<'a> {
     }
 
     /// Documents a response for `status` whose `content_type` body has `schema`.
+    ///
+    /// The disabled build has no `openapi::Json` to build `schema` from; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
     ///
     /// ```
     /// use axum::response::{IntoResponse, Response};

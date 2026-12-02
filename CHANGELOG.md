@@ -25,7 +25,7 @@ A patch release: more of axum's response forms are documented, every public item
 - The guide's coverage tables list every new type, the error-responses guide explains the `200` trap, and the custom-extractors guide names `Documented` as the way to document your own response part.
 - Rustdoc on every public item of both crates, a short crate summary, and a compiled example (doc test) reaching every public type and method a user calls. docs.rs shows a feature badge on each item that needs a feature.
 - `DocTypedHandler`, the bound of the `typed_*` methods, is exported beside `DocHandler` (with the `extra` feature, in both builds).
-- Three runnable examples: `responses` (every response form, `--features macros,extra`), `errors` (every error type, `--features macros`) and `inputs` (the axum and axum-extra extractors, `--features macros,extra,multipart`). The guide's snippets of them are checked against the compiled code.
+- Three runnable examples: `responses` (every response form, `--features macros,extra`), `errors` (every error type, `--features macros`; add `extra,multipart` for the axum-extra and multipart rejections) and `inputs` (the axum and axum-extra extractors, `--features macros,extra,multipart`). The guide's snippets of them are checked against the compiled code.
 
 ### Fixed
 
