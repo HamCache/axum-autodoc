@@ -102,7 +102,7 @@ mod served {
         T: serde::Serialize + schemars::JsonSchema + Default + Send + 'static,
     {
         #[api(response(200, "window", body = Json<Vec<T>>))]
-        pub async fn items() -> impl IntoResponse
+        pub async fn items() -> impl IntoResponse + use<T, N>
         where
             T: Copy,
         {
