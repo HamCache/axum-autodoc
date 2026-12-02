@@ -1,0 +1,20 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/x": {
+      "get": {
+        "summary": "Out status alone",
+        "operationId": "out_status_alone",
+        "responses": {
+          "default": {
+            "description": "Response"
+          }
+        }
+      }
+    }
+  }
+}

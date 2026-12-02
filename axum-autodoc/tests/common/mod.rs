@@ -4,8 +4,26 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use http_body_util::BodyExt;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tower::ServiceExt;
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct User {
+    pub name: String,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct ApiError {
+    pub message: String,
+}
+
+pub fn user() -> axum::Json<User> {
+    axum::Json(User {
+        name: "ann".to_string(),
+    })
+}
 
 pub struct Reply {
     pub status: StatusCode,
