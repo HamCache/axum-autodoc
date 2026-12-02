@@ -10,7 +10,54 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, Uri, Version};
 use schemars::JsonSchema;
 
+/// A handler argument that describes itself to the document: an input of a documented route.
+///
+/// The crate implements it for axum's and axum-extra's extractors, the validated extractors and
+/// `Auth`. Implement it for your own extractor; the default `describe` adds nothing, for an
+/// extractor the document should not show.
+///
+/// ```
+/// use axum::extract::FromRequestParts;
+/// use axum::http::StatusCode;
+/// use axum::http::request::Parts;
+/// use axum_autodoc::openapi::ParameterLocation;
+/// use axum_autodoc::{ApiRouter, DocContext, DocInput, SecurityScheme};
+///
+/// struct ApiKey(String);
+///
+/// impl<S: Send + Sync> FromRequestParts<S> for ApiKey {
+///     type Rejection = StatusCode;
+///
+///     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, StatusCode> {
+///         parts
+///             .headers
+///             .get("x-api-key")
+///             .and_then(|value| value.to_str().ok())
+///             .map(|key| Self(key.to_string()))
+///             .ok_or(StatusCode::UNAUTHORIZED)
+///     }
+/// }
+///
+/// impl DocInput for ApiKey {
+///     fn describe(cx: &mut DocContext<'_>) {
+///         let scheme = SecurityScheme::ApiKey {
+///             name: "x-api-key".to_string(),
+///             location: ParameterLocation::Header,
+///         };
+///         cx.security_scheme("apiKey", scheme);
+///         cx.response(401, "No API key");
+///     }
+/// }
+///
+/// async fn secret(ApiKey(_key): ApiKey) -> &'static str {
+///     "42"
+/// }
+///
+/// let document = ApiRouter::<()>::new().get("/secret", secret).document();
+/// assert!(document.components.security_schemes.contains_key("apiKey"));
+/// ```
 pub trait DocInput {
+    /// Adds this input's parameters, body, responses and security requirements to the operation.
     fn describe(_cx: &mut DocContext<'_>) {}
 }
 

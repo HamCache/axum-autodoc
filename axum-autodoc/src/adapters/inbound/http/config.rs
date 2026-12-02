@@ -10,12 +10,20 @@ use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
 
+/// The docs page renderer: which page the docs route serves.
+///
+/// `Provider::scalar()` is the default. `Provider::None` serves the document and the client but
+/// no docs page.
 #[derive(Clone)]
 #[non_exhaustive]
 pub enum Provider {
+    /// Scalar's API reference page, pinned to a version the crate tested.
     Scalar(ScalarRenderer),
+    /// Swagger UI, pinned to a version the crate tested.
     SwaggerUi(SwaggerRenderer),
+    /// A page of your own, drawn by your `DocsRenderer`.
     Custom(Arc<dyn DocsRenderer>),
+    /// No docs page: only the spec path and the client are served.
     None,
 }
 
@@ -31,14 +39,17 @@ impl std::fmt::Debug for Provider {
 }
 
 impl Provider {
+    /// Scalar with its default settings.
     pub fn scalar() -> Self {
         Self::Scalar(ScalarRenderer::default())
     }
 
+    /// Swagger UI with its default settings.
     pub fn swagger_ui() -> Self {
         Self::SwaggerUi(SwaggerRenderer::default())
     }
 
+    /// A docs page drawn by `renderer`.
     pub fn custom(renderer: impl DocsRenderer + 'static) -> Self {
         Self::Custom(Arc::new(renderer))
     }
@@ -55,6 +66,27 @@ impl Provider {
 
 pub(crate) type Transform = Arc<dyn Fn(&mut Value) + Send + Sync>;
 
+/// The `OpenApi` configuration: the document's info, servers, tags and extensions, the docs
+/// routes' paths, the provider, exclusions, exports and the run-time `enabled` switch.
+///
+/// Pass it to [`ApiRouter::openapi`](crate::ApiRouter::openapi). The defaults follow
+/// `@elysiajs/openapi`: the docs page at `/openapi`, the document at `/openapi/json`, the client
+/// at `/client.ts` and Scalar as the provider.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, OpenApi, Provider};
+///
+/// let config = OpenApi::new()
+///     .title("User API")
+///     .version("1.2.0")
+///     .server("https://api.example.com")
+///     .tag("Users", "User management")
+///     .provider(Provider::swagger_ui())
+///     .exclude_paths(["/internal/*"]);
+///
+/// let document = ApiRouter::<()>::new().openapi(config).document();
+/// assert_eq!(document.info.title, "User API");
+/// ```
 #[derive(Clone)]
 pub struct OpenApi {
     pub(crate) enabled: bool,
@@ -107,40 +139,52 @@ impl Default for OpenApi {
 }
 
 impl OpenApi {
+    /// The default configuration, the same as `OpenApi::default()`.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Switches the docs routes on or off at run time; `true` by default.
+    ///
+    /// With `false`, `finish` serves only your routes. This is not the disabled build, which leaves
+    /// the documentation engine out at compile time.
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
+    /// Sets the document's `info.title`.
     #[must_use]
     pub fn title(mut self, title: &str) -> Self {
         self.document.info.title = title.to_string();
         self
     }
 
+    /// Sets the document's `info.version`, the version of your API.
     #[must_use]
     pub fn version(mut self, version: &str) -> Self {
         self.document.info.version = version.to_string();
         self
     }
 
+    /// Sets the document's `info.description`.
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
         self.document.info.description = Some(description.to_string());
         self
     }
 
+    /// Sets the document's `openapi` field: `3.2.0` by default, or a `3.1.x` or `3.0.x` version,
+    /// which changes what is written to fit that version.
     #[must_use]
     pub fn openapi_version(mut self, version: &str) -> Self {
         self.document.openapi_version = Some(version.to_string());
         self
     }
 
+    /// Sets the document's `info.license` from an SPDX identifier, such as `MIT`.
+    ///
     /// Under 3.0 a single SPDX identifier is also written as a `url` on
     /// spdx.org, so it must be an exact, case-sensitive SPDX id or that url answers 404.
     #[must_use]
@@ -153,6 +197,7 @@ impl OpenApi {
         self
     }
 
+    /// Sets the document's `info.license` from a license name and the URL of its text.
     #[must_use]
     pub fn license_url(mut self, name: &str, url: &str) -> Self {
         self.document.info.license = Some(License {
@@ -163,12 +208,14 @@ impl OpenApi {
         self
     }
 
+    /// Sets the document's `info.termsOfService` URL.
     #[must_use]
     pub fn terms_of_service(mut self, url: &str) -> Self {
         self.document.info.terms_of_service = Some(url.to_string());
         self
     }
 
+    /// Sets the document's `info.contact`.
     #[must_use]
     pub fn contact(mut self, name: &str, url: Option<&str>, email: Option<&str>) -> Self {
         self.document.info.contact = Some(Contact {
@@ -179,6 +226,7 @@ impl OpenApi {
         self
     }
 
+    /// Sets the document's top-level `externalDocs`.
     #[must_use]
     pub fn external_docs(mut self, url: &str, description: Option<&str>) -> Self {
         self.document.external_docs = Some(ExternalDocs {
@@ -188,6 +236,8 @@ impl OpenApi {
         self
     }
 
+    /// Adds a top-level `x-` field to the document; the `x-` prefix is added when `name` lacks
+    /// it.
     #[must_use]
     pub fn extension(mut self, name: &str, value: impl Into<Value>) -> Self {
         let key = if name.starts_with("x-") {
@@ -201,12 +251,15 @@ impl OpenApi {
         self
     }
 
+    /// Puts the document inside the docs page instead of having the page fetch it from the spec
+    /// path; `false` by default.
     #[must_use]
     pub fn embed_spec(mut self, embed: bool) -> Self {
         self.embed_spec = embed;
         self
     }
 
+    /// Adds an entry to the document's `servers`.
     #[must_use]
     pub fn server(mut self, url: &str) -> Self {
         self.document.servers.push(Server {
@@ -217,6 +270,7 @@ impl OpenApi {
         self
     }
 
+    /// Adds an entry to the document's `tags`, with its description.
     #[must_use]
     pub fn tag(mut self, name: &str, description: &str) -> Self {
         self.document.tags.push(Tag {
@@ -229,6 +283,8 @@ impl OpenApi {
         self
     }
 
+    /// Registers a security scheme under `components.securitySchemes`, for routes that require it
+    /// with `Detail::security` or `#[api(security(..))]`.
     #[must_use]
     pub fn security_scheme(mut self, name: &str, scheme: SecurityScheme) -> Self {
         self.document
@@ -252,6 +308,8 @@ impl OpenApi {
         self
     }
 
+    /// Leaves these paths out of the document: exact paths, or prefixes ending in `*`. The routes
+    /// are still served.
     #[must_use]
     pub fn exclude_paths<I, P>(mut self, paths: I) -> Self
     where
@@ -265,6 +323,8 @@ impl OpenApi {
         self
     }
 
+    /// Leaves these methods out of the document, by name (`"OPTIONS"`); a name that is not a
+    /// method is ignored. The routes are still served.
     #[must_use]
     pub fn exclude_methods<I, M>(mut self, methods: I) -> Self
     where
@@ -279,6 +339,8 @@ impl OpenApi {
         self
     }
 
+    /// Leaves every route carrying one of these tags out of the document. The routes are still
+    /// served.
     #[must_use]
     pub fn exclude_tags<I, T>(mut self, tags: I) -> Self
     where
@@ -292,48 +354,62 @@ impl OpenApi {
         self
     }
 
+    /// Sets the docs page path; `/openapi` by default.
     #[must_use]
     pub fn path(mut self, path: &str) -> Self {
         self.path = path.to_string();
         self
     }
 
+    /// Sets the spec path, where the document is served as JSON; `{path}/json` by default.
     #[must_use]
     pub fn spec_path(mut self, path: &str) -> Self {
         self.spec_path = Some(path.to_string());
         self
     }
 
+    /// Chooses the docs page renderer; [`Provider::scalar`] by default.
     #[must_use]
     pub fn provider(mut self, provider: Provider) -> Self {
         self.provider = provider;
         self
     }
 
+    /// Sets the path the TypeScript client is served at; `/client.ts` by default, and `None` serves
+    /// no client.
     #[must_use]
     pub fn client_path(mut self, path: Option<&str>) -> Self {
         self.client_path = path.map(str::to_string);
         self
     }
 
+    /// Writes the TypeScript client to the file `target` when the router is finished, in debug
+    /// builds only unless [`export_in_release`](Self::export_in_release) says otherwise.
     #[must_use]
     pub fn export_ts(mut self, target: &str) -> Self {
         self.export_ts = Some(target.to_string());
         self
     }
 
+    /// Writes the served document, transforms included, to the file `target` when the router is
+    /// finished, in debug builds only unless [`export_in_release`](Self::export_in_release) says
+    /// otherwise.
     #[must_use]
     pub fn export_spec(mut self, target: &str) -> Self {
         self.export_spec = Some(target.to_string());
         self
     }
 
+    /// Lets both exports run in release builds too; `false` by default.
     #[must_use]
     pub fn export_in_release(mut self, enabled: bool) -> Self {
         self.export_in_release = enabled;
         self
     }
 
+    /// Rewrites the serialized document before it is served, exported or embedded, for what the
+    /// crate does not model (webhooks, callbacks, `x-tagGroups`). Several run in the order they are
+    /// added. The TypeScript client is rendered before the transforms and does not see them.
     #[must_use]
     pub fn transform(mut self, transform: impl Fn(&mut Value) + Send + Sync + 'static) -> Self {
         self.transforms.push(Arc::new(transform));
@@ -351,6 +427,11 @@ impl OpenApi {
     }
 }
 
+/// Route details given in code instead of `#[api(..)]`: summary, description, tags, operation
+/// id, `deprecated`, `hide`, security and extra responses.
+///
+/// Apply one with [`ApiRouter::detail`](crate::ApiRouter::detail) right after the route, or to
+/// every later route of a group with [`ApiRouter::guard`](crate::ApiRouter::guard).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Detail {
     pub(crate) meta: EndpointMeta,
@@ -418,52 +499,62 @@ fn example(value: impl Serialize) -> Option<Example> {
 }
 
 impl Detail {
+    /// Empty route details, the same as `Detail::default()`.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Sets the operation's summary.
     #[must_use]
     pub fn summary(mut self, summary: &str) -> Self {
         self.meta.summary = Some(summary.to_string());
         self
     }
 
+    /// Sets the operation's description.
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
         self.meta.description = Some(description.to_string());
         self
     }
 
+    /// Adds a tag to the operation.
     #[must_use]
     pub fn tag(mut self, tag: &str) -> Self {
         self.meta.tags.push(tag.to_string());
         self
     }
 
+    /// Sets the operation id, which wins over the one derived from the handler name.
     #[must_use]
     pub fn operation_id(mut self, id: &str) -> Self {
         self.meta.operation_id = Some(id.to_string());
         self
     }
 
+    /// Marks the operation deprecated.
     #[must_use]
     pub fn deprecated(mut self) -> Self {
         self.meta.deprecated = true;
         self
     }
 
+    /// Makes the route a hidden route: served, but left out of the document with every schema only
+    /// it uses.
     #[must_use]
     pub fn hide(mut self) -> Self {
         self.meta.hidden = true;
         self
     }
 
+    /// Requires the security scheme registered under `scheme`, with no scopes.
     #[must_use]
     pub fn security(mut self, scheme: &str) -> Self {
         self.meta.security.entry(scheme.to_string()).or_default();
         self
     }
 
+    /// Requires the security scheme registered under `scheme` with these scopes.
     #[must_use]
     pub fn security_scopes<I, T>(mut self, scheme: &str, scopes: I) -> Self
     where
@@ -475,12 +566,15 @@ impl Detail {
         self
     }
 
+    /// Adds a response for `status`, or sets its description when the route already has one.
     #[must_use]
     pub fn response(mut self, status: u16, description: &str) -> Self {
         self.meta.response_mut(status).description = Some(description.to_string());
         self
     }
 
+    /// Adds a response for `status` whose body and headers are those of the success response `T`
+    /// documents, with this description.
     #[must_use]
     pub fn response_with<T: DocOutput>(mut self, status: u16, description: &str) -> Self {
         self.meta.response_mut(status).description = Some(description.to_string());
@@ -491,12 +585,14 @@ impl Detail {
         self
     }
 
+    /// Sets the summary of the response for `status`.
     #[must_use]
     pub fn response_summary(mut self, status: u16, summary: &str) -> Self {
         self.meta.response_mut(status).summary = Some(summary.to_string());
         self
     }
 
+    /// Adds a header with `T`'s schema to the response for `status`.
     #[must_use]
     pub fn response_header<T: JsonSchema>(
         mut self,
@@ -513,6 +609,7 @@ impl Detail {
         self
     }
 
+    /// Adds a named example of the request body; a value that cannot be serialized is skipped.
     #[must_use]
     pub fn request_example(mut self, name: &str, value: impl Serialize) -> Self {
         if let Some(example) = example(value) {
@@ -521,6 +618,8 @@ impl Detail {
         self
     }
 
+    /// Adds a named example to the response for `status`; a value that cannot be serialized is
+    /// skipped.
     #[must_use]
     pub fn response_example(mut self, status: u16, name: &str, value: impl Serialize) -> Self {
         if let Some(example) = example(value) {

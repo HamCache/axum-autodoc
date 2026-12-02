@@ -1,4 +1,17 @@
 #![cfg_attr(docsrs, doc = include_str!("../README.md"))]
+#![cfg_attr(
+    not(docsrs),
+    doc = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI docs page and a typed \
+           TypeScript client from plain axum handlers, with no per-handler annotations.\n\n\
+           Build the API on [`ApiRouter`], configure the document with [`OpenApi`] and call \
+           `finish(state)` to get the `axum::Router` that serves your routes and the docs \
+           routes. Each handler's inputs, output and typed error describe themselves through \
+           [`DocInput`], [`DocOutput`] and [`DocError`]. The guide is at \
+           <https://axum-autodoc.hamcache.work/>."
+)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![cfg_attr(docsrs, doc(auto_cfg(hide(autodoc_disabled))))]
+#![warn(missing_docs)]
 
 #[cfg(all(feature = "macros", autodoc_disabled))]
 use inventory as _;
@@ -15,6 +28,11 @@ pub use adapters::inbound::http::{
 pub use domain::{DocsPage, DocsRenderer, Method, SecurityScheme};
 
 pub mod openapi {
+    //! The `OpenAPI` document as typed values: what [`ApiRouter::document`](crate::ApiRouter)
+    //! returns and what an input, output or typed error writes through
+    //! [`DocContext`](crate::DocContext).
+    //!
+    //! In the disabled build only the types that configuration also uses are here.
     #[cfg(not(autodoc_disabled))]
     pub use crate::domain::{
         Components, Contact, Document, Example, ExternalDocs, Info, Json, License, MediaType,
@@ -25,6 +43,9 @@ pub mod openapi {
 }
 
 pub mod routing {
+    //! Method routers for [`ApiRouter::route`](crate::ApiRouter::route), shaped like
+    //! `axum::routing`: `get(handler)`, `post(handler).put(other)`, `on(filter, handler)`,
+    //! and the `*_service` forms, which serve a service without documenting it.
     pub use crate::adapters::inbound::http::routing::{
         ApiMethodRouter, MethodFilter, any, any_service, connect, connect_service, delete,
         delete_service, get, get_service, head, head_service, on, on_service, options,
@@ -34,6 +55,7 @@ pub mod routing {
 }
 
 pub mod error {
+    //! The error types the crate returns or answers requests with.
     pub use crate::adapters::inbound::http::FinishError;
     #[cfg(feature = "ws")]
     pub use crate::adapters::inbound::http::SocketError;
@@ -52,6 +74,8 @@ pub mod error {
     };
 }
 
+/// `true` in a normal build and `false` in the disabled build, the one built with
+/// `AXUM_AUTODOC_ENABLED=false`, where the documentation engine is left out.
 pub const ENABLED: bool = cfg!(not(autodoc_disabled));
 
 #[cfg(feature = "sse")]
@@ -75,6 +99,8 @@ pub use jsonwebtoken;
 #[cfg(feature = "macros")]
 pub use axum_autodoc_macros::{DocError, api, api_impl};
 
+/// Renders the TypeScript client for `document`, the same source the client route serves and
+/// `export_ts` writes.
 #[cfg(all(feature = "ts", not(autodoc_disabled)))]
 pub fn typescript_client(document: &openapi::Document) -> String {
     use domain::ClientRenderer;

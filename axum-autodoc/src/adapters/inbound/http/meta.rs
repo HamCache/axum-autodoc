@@ -4,6 +4,7 @@ use crate::domain::{EndpointMeta, ResponseMeta};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+#[doc(hidden)]
 #[derive(Debug)]
 pub struct RouteMeta {
     pub handler: fn() -> &'static str,
@@ -45,10 +46,12 @@ impl RouteMeta {
     }
 }
 
+#[doc(hidden)]
 pub fn example_value(json: &str) -> serde_json::Value {
     serde_json::from_str(json).unwrap_or(serde_json::Value::Null)
 }
 
+#[doc(hidden)]
 pub fn scope_key(marker: &str, handler: &str) -> String {
     let mut segments: Vec<&str> = marker.split("::").collect();
     segments.pop();

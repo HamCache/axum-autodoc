@@ -25,15 +25,23 @@ use thiserror::Error;
 use tower_layer::Layer;
 use tower_service::Service;
 
+/// Why [`ApiRouter::try_finish`] could not finish the router; `finish` prints it and serves on.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum FinishError {
+    /// The document could not be serialized.
     #[error(transparent)]
     Serialize(#[from] SerializeError),
+    /// An export (`export_ts` or `export_spec`) failed.
     #[error(transparent)]
     Export(#[from] ExportClientError),
+    /// A route of yours uses a docs route's path: the docs page, the spec path or the client.
+    /// `finish` serves your route and leaves the colliding docs route out.
     #[error("route {path} is used by both the documentation and your routes")]
-    RouteConflict { path: String },
+    RouteConflict {
+        /// The docs route's path, the first one in conflict.
+        path: String,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -178,6 +186,37 @@ impl Served {
     }
 }
 
+/// The router an API is built on: the shape of `axum::Router` plus `.openapi(..)`, groups and
+/// route details. Every handler added through it is a documented route.
+///
+/// `finish(state)` turns it into the `axum::Router` you serve, with the docs routes added;
+/// `document()` assembles the document without serving anything.
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Path;
+/// use axum_autodoc::{ApiRouter, OpenApi};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct User {
+///     id: u32,
+///     name: String,
+/// }
+///
+/// async fn find_user(Path(id): Path<u32>) -> Json<User> {
+///     Json(User { id, name: "Ann".to_string() })
+/// }
+///
+/// let api = ApiRouter::new()
+///     .openapi(OpenApi::new().title("Users"))
+///     .get("/users/{id}", find_user);
+///
+/// assert!(api.document().paths.contains_key("/users/{id}"));
+///
+/// let app: axum::Router = api.finish(());
+/// ```
 #[derive(Debug)]
 pub struct ApiRouter<S = ()> {
     pub(super) router: Router<S>,
@@ -200,8 +239,12 @@ impl<S: Clone + Send + Sync + 'static> Default for ApiRouter<S> {
 }
 
 macro_rules! method_fns {
-    ($($name:ident),* $(,)?) => {
+    ($($name:ident => $method:literal),* $(,)?) => {
         $(
+            #[doc = concat!("Adds a documented route that answers `", $method, "` requests at `path`.")]
+            ///
+            /// The handler's inputs, output and typed error become the operation; a handler whose
+            /// types cannot describe themselves does not compile.
             #[must_use]
             #[track_caller]
             pub fn $name<H, T, D>(self, path: &str, handler: H) -> Self
@@ -216,6 +259,7 @@ macro_rules! method_fns {
 }
 
 impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+    /// An empty router with the default [`OpenApi`] configuration.
     pub fn new() -> Self {
         Self {
             router: Router::new(),
@@ -232,6 +276,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         }
     }
 
+    /// Sets the `OpenApi` configuration: the document, the docs routes and the exports.
     #[must_use]
     pub fn openapi(mut self, openapi: OpenApi) -> Self {
         self.openapi = openapi;
@@ -239,17 +284,19 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     method_fns! {
-        get,
-        post,
-        put,
-        patch,
-        delete,
-        head,
-        options,
-        trace,
-        connect,
+        get => "GET",
+        post => "POST",
+        put => "PUT",
+        patch => "PATCH",
+        delete => "DELETE",
+        head => "HEAD",
+        options => "OPTIONS",
+        trace => "TRACE",
+        connect => "CONNECT",
     }
 
+    /// Adds the method router `method_router` at `path`: each handler in it is documented, and a
+    /// method router with no handler is served only.
     #[must_use]
     #[track_caller]
     pub fn route(mut self, path: &str, method_router: ApiMethodRouter<S>) -> Self {
@@ -267,6 +314,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Adds a documented route that answers `method` requests at `path` with `handler`.
     #[must_use]
     #[track_caller]
     pub fn route_method<H, T, D>(self, method: Method, path: &str, handler: H) -> Self
@@ -293,6 +341,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         endpoint
     }
 
+    /// Applies route details to the routes the last call added: a route, a group, a typed route,
+    /// `nest` or `merge`.
     #[must_use]
     pub fn detail(mut self, detail: &Detail) -> Self {
         let meta = detail.clone().resolve(&mut self.schemas);
@@ -309,6 +359,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         });
     }
 
+    /// Tags every route added after it, until the enclosing group ends (or the router, outside a
+    /// group).
     #[must_use]
     pub fn tag(mut self, tag: &str) -> Self {
         self.scope.entries.push(ScopeEntry::Tag(tag.to_string()));
@@ -316,6 +368,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Applies `detail` to every route added after it, until the enclosing group ends. It documents
+    /// metadata and security requirements and enforces nothing at run time.
     #[must_use]
     pub fn guard(mut self, detail: Detail) -> Self {
         self.scope.entries.push(ScopeEntry::Guard(detail));
@@ -327,6 +381,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self.scope.meta = self.scope.resolve(&mut self.schemas);
     }
 
+    /// Mounts the routes `build` adds under `prefix`; a `"/"` route inside it is the prefix
+    /// itself, and a `tag` or `guard` inside it lasts until the group ends.
     #[must_use]
     pub fn group(mut self, prefix: &str, build: impl FnOnce(Self) -> Self) -> Self {
         let outer = self.scope.clone();
@@ -339,6 +395,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         inner
     }
 
+    /// Serves `handler` for requests no route matches, as axum's `Router::fallback`; not
+    /// documented.
     #[must_use]
     #[track_caller]
     pub fn fallback<H, T>(mut self, handler: H) -> Self
@@ -350,6 +408,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Serves `handler` when a path matches but its method does not, as axum's
+    /// `Router::method_not_allowed_fallback`; not documented.
     #[must_use]
     pub fn method_not_allowed_fallback<H, T>(mut self, handler: H) -> Self
     where
@@ -360,12 +420,14 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Removes the fallback, as axum's `Router::reset_fallback`.
     #[must_use]
     pub fn reset_fallback(mut self) -> Self {
         self.router = self.router.reset_fallback();
         self
     }
 
+    /// Serves `service` at `path` as a served-only route, left out of the document.
     #[must_use]
     pub fn route_service<T>(mut self, path: &str, service: T) -> Self
     where
@@ -379,6 +441,9 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Serves `service` under the prefix `path` as a served-only route; the whole prefix counts
+    /// when
+    /// docs routes are checked for conflicts.
     #[must_use]
     #[track_caller]
     pub fn nest_service<T>(mut self, path: &str, service: T) -> Self
@@ -393,6 +458,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Serves `service` for requests no route matches, as axum's `Router::fallback_service`.
     #[must_use]
     pub fn fallback_service<T>(mut self, service: T) -> Self
     where
@@ -404,6 +470,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Wraps every route added so far in `layer`, as axum's `Router::layer`.
     #[must_use]
     pub fn layer<L>(mut self, layer: L) -> Self
     where
@@ -417,6 +484,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Wraps the routes added so far in `layer` only when a route matches, as axum's
+    /// `Router::route_layer`.
     #[must_use]
     #[track_caller]
     pub fn route_layer<L>(mut self, layer: L) -> Self
@@ -431,6 +500,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Hands the inner `axum::Router` to `map` and keeps what it returns. Routes added there are
+    /// served but not documented.
     #[must_use]
     pub fn map_router(mut self, map: impl FnOnce(Router<S>) -> Router<S>) -> Self {
         self.router = map(self.router);
@@ -484,12 +555,15 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Hands a router holding only the docs routes to `map` when the router is finished, for
+    /// example to put them behind a layer. Only the outermost router's hooks run.
     #[must_use]
     pub fn map_docs(mut self, map: impl FnOnce(Router<S>) -> Router<S> + Send + 'static) -> Self {
         self.docs_hooks.push(DocsHook(Box::new(map)));
         self
     }
 
+    /// Adds `T`'s schema to `components.schemas` even when no route uses it.
     #[must_use]
     pub fn model<T: JsonSchema>(mut self) -> Self {
         let model = self.schemas.output::<T>();
@@ -585,6 +659,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self.overlay(self.last.clone(), self.scope.meta.clone(), Placement::Under);
     }
 
+    /// Assembles the document from the documented routes, without serving anything.
     pub fn document(&self) -> Document {
         let own = (
             &self.schemas,
@@ -622,6 +697,12 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         )
     }
 
+    /// Turns the router into the `axum::Router` to serve, with the docs routes added and `state`
+    /// given.
+    ///
+    /// A failed export or a route conflict is printed to stderr and the router is served anyway;
+    /// use
+    /// [`try_finish`](Self::try_finish) to get it as an error.
     pub fn finish(self, state: S) -> Router {
         let (router, outcome) = self.build(state);
         if let Err(error) = outcome {
@@ -630,11 +711,15 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         router
     }
 
+    /// Like [`finish`](Self::finish), but returns a failed export or a route conflict as a
+    /// [`FinishError`].
     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
         let (router, outcome) = self.build(state);
         outcome.map(|()| router)
     }
 
+    /// Finishes the router with `state` and returns a test client that calls it in memory and
+    /// checks each answer's status against the document.
     #[cfg(feature = "test-client")]
     pub fn test_client(self, state: S) -> super::test_client::TestClient {
         let routes = self

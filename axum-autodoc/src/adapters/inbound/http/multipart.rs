@@ -19,13 +19,44 @@ use std::fmt;
 
 type DeError = de::value::Error;
 
+/// A validated extractor for a `multipart/form-data` body: reads the parts into `T`, runs
+/// garde's validation, then calls the handler.
+///
+/// Text fields, numbers, booleans and lists are plain fields; a file is a [`File`], a `Vec<File>`
+/// takes several under one name and an `Option<File>` makes one optional. Documented as a
+/// required `multipart/form-data` body, and a request rejection for 400, 413 and 415.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, File, Upload};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct NewAvatar {
+///     #[garde(length(min = 1))]
+///     name: String,
+///     #[garde(skip)]
+///     image: File,
+/// }
+///
+/// async fn upload(Upload(form): Upload<NewAvatar>) -> String {
+///     format!("{}: {} bytes", form.name, form.image.bytes.len())
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/avatars", upload).finish(());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Upload<T>(pub T);
 
+/// A file part of an [`Upload`] form, documented as `{ "type": "string", "format": "binary" }`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct File {
+    /// The file name the client sent, if any.
     pub file_name: Option<String>,
+    /// The part's content type, if the client sent one.
     pub content_type: Option<String>,
+    /// The file's contents.
     pub bytes: Bytes,
 }
 

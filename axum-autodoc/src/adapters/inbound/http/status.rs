@@ -9,6 +9,21 @@ use axum::response::{IntoResponse, Response};
 #[cfg(not(autodoc_disabled))]
 use axum::response::{NoContent as AxumNoContent, Redirect};
 
+/// Sends and documents `T` with the status `CODE` in place of its success status.
+///
+/// A success status of `T` (2xx) is replaced by `CODE` on the wire and in the document; an error
+/// status `T` answers with is kept. `CODE` must lie between 100 and 999, checked at compile time.
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Status};
+///
+/// async fn accept() -> Status<202, Json<u32>> {
+///     Status(Json(7))
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/jobs", accept).finish(());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Status<const CODE: u16, T>(pub T);
 

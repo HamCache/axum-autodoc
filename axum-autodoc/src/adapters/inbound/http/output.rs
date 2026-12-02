@@ -22,13 +22,88 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
+/// A handler return type that describes its responses: the output of a documented route.
+///
+/// The crate implements it for axum's responses (`Json<T>`, `Html<T>`, `String`, `Redirect`,
+/// `(StatusCode, T)`, response tuples, `Result<T, E>` with a typed error `E`, and more). Implement
+/// it for your own `IntoResponse` type; [`Documented`](crate::Documented) documents a response
+/// you cannot implement it for.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use axum::response::{IntoResponse, Response};
+/// use axum_autodoc::{ApiRouter, DocContext, DocOutput};
+///
+/// struct Teapot;
+///
+/// impl IntoResponse for Teapot {
+///     fn into_response(self) -> Response {
+///         (StatusCode::IM_A_TEAPOT, "short and stout").into_response()
+///     }
+/// }
+///
+/// impl DocOutput for Teapot {
+///     fn describe(cx: &mut DocContext<'_>) {
+///         cx.content_response::<String>(418, "text/plain");
+///     }
+/// }
+///
+/// async fn brew() -> Teapot {
+///     Teapot
+/// }
+///
+/// let document = ApiRouter::<()>::new().get("/brew", brew).document();
+/// let (_, _, operation) = document.operations().next().unwrap();
+/// assert!(operation.responses.contains_key(&418));
+/// ```
 pub trait DocOutput {
+    /// Adds this output's responses to the operation.
     fn describe(cx: &mut DocContext<'_>);
 }
 
+/// A typed error: the `E` of a `Result<T, E>` handler, which lists its statuses once in
+/// `responses()` so every handler returning it gets them.
+///
+/// With the `macros` feature, `#[derive(DocError)]` writes the implementation for an enum.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use axum::response::{IntoResponse, Response};
+/// use axum_autodoc::{ApiRouter, DocError};
+///
+/// enum FindUserError {
+///     NotFound,
+/// }
+///
+/// impl IntoResponse for FindUserError {
+///     fn into_response(self) -> Response {
+///         match self {
+///             Self::NotFound => StatusCode::NOT_FOUND.into_response(),
+///         }
+///     }
+/// }
+///
+/// impl DocError for FindUserError {
+///     fn responses() -> Vec<(u16, &'static str)> {
+///         vec![(404, "No user has this id")]
+///     }
+/// }
+///
+/// async fn find_user() -> Result<String, FindUserError> {
+///     Err(FindUserError::NotFound)
+/// }
+///
+/// let document = ApiRouter::<()>::new().get("/user", find_user).document();
+/// let (_, _, operation) = document.operations().next().unwrap();
+/// assert_eq!(operation.responses[&404].description, "No user has this id");
+/// ```
 pub trait DocError {
+    /// The statuses this error answers with, each with its description; an empty description
+    /// becomes the status's reason phrase.
     fn responses() -> Vec<(u16, &'static str)>;
 
+    /// Adds this error's responses to the operation: by default one response with no content per
+    /// entry of [`responses`](Self::responses). Override it to document bodies.
     fn describe(cx: &mut DocContext<'_>) {
         for (status, description) in Self::responses() {
             cx.response(status, description);

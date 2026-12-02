@@ -66,6 +66,10 @@ impl_doc_typed_handler!(
 macro_rules! typed_fns {
     ($($name:ident => $method:ident, $mount:ident),* $(,)?) => {
         $(
+            #[doc = concat!("Adds a documented route at the typed path `P`, as axum-extra's `RouterExt::", stringify!($name), "` does.")]
+            ///
+            /// The path parameters are documented from `P`, with axum-extra's plain-text 400 for a
+            /// path that does not parse.
             #[must_use]
             #[track_caller]
             pub fn $name<H, T, P, D>(self, handler: H) -> Self
@@ -120,6 +124,10 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Adds `method_router` at `path` and a route at the same path with its trailing slash
+    /// toggled that redirects there permanently, as axum-extra's `RouterExt::route_with_tsr`
+    /// does. The redirect is served only.
+    ///
     /// # Panics
     ///
     /// Panics when `path` is `/`, as axum-extra's `route_with_tsr` does.
