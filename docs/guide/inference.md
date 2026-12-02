@@ -191,6 +191,7 @@ These are written by the type at run time, so the document and the wire can diff
 - The header of a response part (`TypedHeader`, a cookie jar) is documented on every status below `400` that the tuple documents.
 - `Response<B>` and `Parts` returned alone document nothing, and a leading `Parts` or `Response<()>` moves the body to `default`, like a leading `StatusCode`.
 - A string or `Json<E>` error is sent with status 200 by axum, and that is what the document says. Use `(StatusCode, Json<E>)` or a derived `DocError` for a real error status.
+- A `Response` or `ErrorResponse` error documents `default` with no content, though axum sends a body whose status and content are not known from the type. Use `(StatusCode, Json<E>)`, a derived `DocError` or `#[api(response(..))]` to document it.
 
 ## Operations
 

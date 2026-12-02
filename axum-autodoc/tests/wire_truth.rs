@@ -1398,9 +1398,13 @@ mod extra {
     pub(super) const FINDINGS: &[&str] = &["json-lines"];
 
     #[test]
-    #[ignore = "finding: JsonLines is documented 200 application/jsonl, axum sends 200 with no content-type"]
-    fn json_lines_finding() {
-        super::run_case("json-lines");
+    fn json_lines_content_type_is_a_known_gap() {
+        super::known_gap(
+            "json-lines",
+            "JsonLines<S> (json-lines): axum sent 200 with no content-type and a body of 15 \
+             bytes, the document has [\"application/jsonl\"] under it",
+            "D1 keeps the 0.3.2 document: JsonLines is documented application/jsonl",
+        );
     }
 
     pub(super) fn rows() -> Vec<Row> {
@@ -1796,32 +1800,45 @@ fn run(row: &Row) -> Result<(), String> {
     result.map_err(|error| format!("{} ({}): {error}", row.name, row.case))
 }
 
-fn run_case(case: &str) {
-    let rows = rows();
-    let row = rows.iter().find(|row| row.case == case).unwrap();
-    if let Err(failure) = run(row) {
-        panic!("{failure}");
-    }
-}
-
 const FINDINGS: &[&str] = &["body", "response-error", "error-response-error"];
 
-#[test]
-#[ignore = "finding: Body is documented 200 application/octet-stream, axum sends 200 with no content-type"]
-fn body_finding() {
-    run_case("body");
+fn known_gap(case: &str, seen: &str, decision: &str) {
+    let rows = rows();
+    let row = rows.iter().find(|row| row.case == case).unwrap();
+    let Err(failure) = run(row) else {
+        panic!("the gap in {case} is closed, so drop its known-gap test ({decision})");
+    };
+
+    assert_eq!(failure, seen, "{case} changed: {decision}");
 }
 
 #[test]
-#[ignore = "finding: a Response error is documented as default with no content, axum sends its body (502 text/plain here)"]
-fn response_error_finding() {
-    run_case("response-error");
+fn body_content_type_is_a_known_gap() {
+    known_gap(
+        "body",
+        "Body (body): axum sent 200 with no content-type and a body of 4 bytes, the document \
+         has [\"application/octet-stream\"] under it",
+        "D1 keeps the 0.3.2 document: Body is documented application/octet-stream",
+    );
 }
 
 #[test]
-#[ignore = "finding: ErrorResponse is documented as default with no content, axum sends its body (409 text/plain here)"]
-fn error_response_finding() {
-    run_case("error-response-error");
+fn response_error_body_is_a_known_gap() {
+    known_gap(
+        "response-error",
+        "Response (response-error): axum sent 502 as text/plain, the document has [] under it",
+        "D5 and D6 keep an empty default: the body is not known from the type",
+    );
+}
+
+#[test]
+fn error_response_body_is_a_known_gap() {
+    known_gap(
+        "error-response-error",
+        "ErrorResponse (error-response-error): axum sent 409 as text/plain, the document has [] \
+         under it",
+        "D5 and D6 keep an empty default: the body is not known from the type",
+    );
 }
 
 fn findings() -> Vec<&'static str> {
