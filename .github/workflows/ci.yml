@@ -39,9 +39,6 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets ${{ matrix.features }} -- -D warnings
       - run: cargo test --workspace ${{ matrix.features }}
-      - name: Doc tests
-        if: matrix.features == '--all-features'
-        run: cargo test --doc --workspace --all-features
       - name: Doc build is warning-free
         if: matrix.features == '--all-features'
         run: cargo doc --workspace --all-features --no-deps
@@ -105,6 +102,9 @@ jobs:
           cargo check -p axum-autodoc --example websocket --no-default-features --features macros,ws
           cargo check -p axum-autodoc --example upload --no-default-features --features macros,multipart
           cargo check -p axum-autodoc --example typed_paths --no-default-features --features macros,extra
+          cargo check -p axum-autodoc --example responses --no-default-features --features macros,extra
+          cargo check -p axum-autodoc --example errors --no-default-features --features macros
+          cargo check -p axum-autodoc --example inputs --no-default-features --features macros,extra,multipart
 
   rust-1-100-0:
     runs-on: ubuntu-latest

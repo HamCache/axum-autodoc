@@ -14,6 +14,7 @@ A patch release: more of axum's response forms are documented, every public item
 
 - Response tuples of one to sixteen parts are documented, each with no lead, a leading `StatusCode`, a leading `http::response::Parts` or a leading `Response<()>`. Before, a tuple of more than four parts was a compile error with no hint. A part may also be an `Option` (its headers become optional), `()`, `Extensions`, axum's `Extension` or a nested tuple of parts. A leading `Parts` or `Response<()>` moves the body to `default`, as a leading `StatusCode` does, since the status is not known from the type.
 - `axum::response::NoContent` is documented as `204` with no content, as the crate's own `NoContent` is.
+- A bare `axum::http::Extensions` (an empty `200`, as `Extension<T>`) and `bytes::buf::Chain<T, U>` (a `200` `application/octet-stream` body, as axum sends it) are documented as responses.
 - axum-extra's `JavaScript<T>`, `Css<T>` and `Wasm<T>` (with the `extra` feature) are documented: what `T` documents, under `application/javascript`, `text/css` or `application/wasm`.
 - `Response<B>` for every body type, and `http::response::Parts` returned alone, document nothing, as `axum::response::Response` does. Add what they return with `#[api(response(..))]` or `Documented`.
 - More error types in `Result<T, E>`:
@@ -22,7 +23,9 @@ A patch release: more of axum's response forms are documented, every public item
   - axum's rejections (`JsonRejection`, `FormRejection`, `QueryRejection`, `PathRejection`, `BytesRejection`, `StringRejection`, `ExtensionRejection` and the others the enabled features reach, `MultipartRejection` and `MultipartError` with `multipart`, and axum-extra's `TypedHeaderRejection`, `QueryRejection`, `OptionalQueryRejection` and `FormRejection` with `extra`) document each status they can produce, with a `text/plain` body.
 - Every new type has its empty twin in the disabled build (`AXUM_AUTODOC_ENABLED=false`), so a bound that names it compiles in both builds.
 - The guide's coverage tables list every new type, the error-responses guide explains the `200` trap, and the custom-extractors guide names `Documented` as the way to document your own response part.
-- Rustdoc on every public item of both crates, a short crate summary, and compiled examples (doc tests) on `ApiRouter`, `OpenApi`, the three macros, the five doc traits, each validated extractor, `Documented`, `Status` and `TestClient`. docs.rs shows a feature badge on each item that needs a feature.
+- Rustdoc on every public item of both crates, a short crate summary, and a compiled example (doc test) reaching every public type and method a user calls. docs.rs shows a feature badge on each item that needs a feature.
+- `DocTypedHandler`, the bound of the `typed_*` methods, is exported beside `DocHandler` (with the `extra` feature, in both builds).
+- Three runnable examples: `responses` (every response form, `--features macros,extra`), `errors` (every error type, `--features macros`) and `inputs` (the axum and axum-extra extractors, `--features macros,extra,multipart`). The guide's snippets of them are checked against the compiled code.
 
 ### Fixed
 
@@ -33,8 +36,8 @@ A patch release: more of axum's response forms are documented, every public item
 ### Changed
 
 - Repository only: new tests prove each documented type against what axum sends on the wire (status, content type and required headers), compare every example and test router's document byte for byte with the 0.3.2 fixtures, check that the disabled build names every documented type, and add trybuild cases for the tuple forms and tests for `method_not_allowed_fallback`, `reset_fallback`, the `$subscribe` path segment of the TypeScript client and the `AXUM_AUTODOC_ENABLED` typo error of `build.rs`.
-- Repository only: CI type-checks the guide's TypeScript snippets against the generated clients, builds the docs warning-free on stable, builds them with `docsrs` on nightly (allowed to fail), runs the doc tests, and checks the macros crate for an unused dependency. CONTRIBUTING's local commands set `CARGO_BUILD_WARNINGS=deny` as CI does.
-- The public API and the MSRV (1.89) are unchanged.
+- Repository only: CI type-checks the guide's TypeScript snippets against the generated clients, builds the docs warning-free on stable, builds them with `docsrs` on nightly (allowed to fail), builds the new examples under their own features, and checks the macros crate for an unused dependency. CONTRIBUTING's local commands set `CARGO_BUILD_WARNINGS=deny` as CI does.
+- No public item is removed or renamed, and the MSRV stays 1.89.
 
 ## [0.3.2] - 2026-12-02
 
@@ -217,7 +220,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/HamCache/axum-autodoc/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HamCache/axum-autodoc/compare/v0.2.0...v0.3.0
