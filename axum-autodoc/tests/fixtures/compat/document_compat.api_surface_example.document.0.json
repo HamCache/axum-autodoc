@@ -167,6 +167,35 @@
       }
     },
     "/connect": {},
+    "/either-auth": {
+      "get": {
+        "summary": "Either auth",
+        "operationId": "either_auth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "missing or wrong API key"
+          }
+        },
+        "security": [
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/events": {
       "get": {
         "summary": "Events",
@@ -1620,6 +1649,11 @@
       }
     },
     "securitySchemes": {
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "name": "x-api-key",
+        "in": "header"
+      },
       "bearer": {
         "type": "http",
         "scheme": "bearer",

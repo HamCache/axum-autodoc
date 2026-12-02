@@ -276,6 +276,11 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
     Json(auth.map(|Auth(claims)| claims.sub))
 }
 
+#[api(summary = "Who am I, with a key")]
+async fn me_keyed(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
+    Json(auth.map(|Auth(claims)| claims.sub))
+}
+
 #[api(response(429, "Too many requests"))]
 async fn search<E: SearchEngine>(Query(query): Query<Search>) -> Json<Vec<String>> {
     Json(E::hits(&query.tag))
@@ -524,6 +529,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .openapi(openapi())
         .get("/health", health)
         .get("/me", me)
+        .get("/me/keyed", me_keyed)
+        .detail(&Detail::new().security("apiKeyAuth"))
         .get("/search", search::<InMemory>)
         .get("/banner", banner)
         .get("/keyed", keyed)

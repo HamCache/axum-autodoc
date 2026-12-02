@@ -72,6 +72,20 @@ fn openapi() -> OpenApi {
 
 `exclude_paths` takes exact paths or prefixes ending in `*`, `exclude_methods` takes method names and `exclude_tags` drops every route with one of those tags. A route marked `#[api(hide)]` or `Detail::new().hide()` is left out the same way. Excluded routes are still served; only the document skips them, together with any schema nothing else uses.
 
+```rust
+OpenApi::new()
+    .exclude_paths(["/internal/*"])
+    .exclude_methods(["OPTIONS"])
+    .exclude_tags(["Internal"])
+```
+
+```rust
+#[api(hide)]
+async fn health() -> &'static str {
+    "ok"
+}
+```
+
 ## Scalar or Swagger UI
 
 Scalar is the default, pinned to `@scalar/api-reference` 1.79.0. Swagger UI uses `swagger-ui-dist` 5.35.0. Both versions are pinned so a new CDN release cannot break your page.
@@ -156,3 +170,11 @@ Only the hooks of the outermost router run; a router passed to `nest` or `merge`
 ### Conflicts
 
 The docs, spec and client routes are checked against every documented path, the nested, hidden and excluded ones included, whatever the method. A route of yours on one of them (even `POST /openapi/json`) is `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves your routes without the colliding docs route. The same holds for a route that only serves: `route_service`, `get_service` and the other method services, a method router with nothing documented (`any(..).fallback_service(..)`), and `nest_service`, whose whole prefix counts: `nest_service("/openapi", ..)` claims `/openapi/json` too, while `/openapi-assets` claims nothing. Flat, nested and merged routers alike, the error names the first docs path in conflict. A path added through `map_router` cannot be read, so a collision there is still axum's panic.
+
+```rust
+let conflict = ApiRouter::new()
+    .get("/openapi/json", health)
+    .try_finish(())
+    .err();
+let conflicted = matches!(conflict, Some(FinishError::RouteConflict { .. }));
+```

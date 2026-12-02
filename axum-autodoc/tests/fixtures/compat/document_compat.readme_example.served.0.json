@@ -126,6 +126,46 @@
         ]
       }
     },
+    "/me/keyed": {
+      "get": {
+        "summary": "Who am I, with a key",
+        "operationId": "me_keyed",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestRejection"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "apiKeyAuth": [],
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/profile": {
       "get": {
         "summary": "Read your profile",

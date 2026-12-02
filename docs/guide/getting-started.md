@@ -143,7 +143,18 @@ The raw document is at `/openapi/json` and the TypeScript client at `/client.ts`
 | `try_finish(state)` | `Result<Router, error::FinishError>`       | The build should stop on that error.                     |
 | `document()`        | `openapi::Document`                        | You only need the document, for a test or a CLI.         |
 
-`typescript_client(&document)` renders the client from a document you already have.
+`typescript_client(&document)` renders the client from a document you already have:
+
+```rust
+let document = router().document();
+let client = axum_autodoc::typescript_client(&document);
+```
+
+`document()` and `typescript_client` read the generated document, so they are not in the build with the documentation switched off ([Compile-time switch](./compile-time-switch)). `try_finish` is:
+
+```rust
+let app = router().try_finish(keys)?;
+```
 
 ## A complete service
 

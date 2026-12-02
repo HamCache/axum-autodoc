@@ -12,6 +12,7 @@ use axum_autodoc::{
     OpenApi, Params, Provider, Query, ScalarRenderer, SecurityScheme, Socket, SocketConnection,
     SocketUpgrade, Status, SwaggerRenderer, Upload, api, api_impl,
 };
+use axum_extra::either::Either;
 use axum_extra::routing::TypedPath;
 use futures_util::stream;
 use garde::Validate;
@@ -123,6 +124,33 @@ impl DocOutput for SlowDown {
         cx.response(503, "try later");
         cx.content_response::<ErrorBody>(500, "application/problem+json");
         cx.error_responses::<ErrorBody>(&[(502, "bad gateway")]);
+    }
+}
+
+struct ApiKey;
+
+impl DocInput for ApiKey {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.security_scheme(
+            "apiKeyAuth",
+            SecurityScheme::ApiKey {
+                name: "x-api-key".to_string(),
+                location: axum_autodoc::openapi::ParameterLocation::Header,
+            },
+        );
+        cx.response(401, "missing or wrong API key");
+    }
+}
+
+impl<S: Send + Sync> axum::extract::FromRequestParts<S> for ApiKey {
+    type Rejection = StatusCode;
+
+    #[allow(clippy::unused_async_trait_impl)]
+    async fn from_request_parts(
+        _parts: &mut axum::http::request::Parts,
+        _state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(Self)
     }
 }
 
@@ -239,6 +267,10 @@ async fn session(Cookies(c): Cookies<Session>) -> String {
 
 async fn whoami(auth: Result<Auth<Claims>, AuthenticateError>) -> Json<Option<String>> {
     Json(auth.ok().map(|Auth(claims)| claims.sub))
+}
+
+async fn either_auth(_auth: Either<Auth<Claims>, ApiKey>) -> &'static str {
+    "ok"
 }
 
 async fn upload(Upload(form): Upload<Avatar>) -> Json<usize> {
@@ -479,6 +511,7 @@ fn router() -> ApiRouter<JwtKeys> {
         .get("/client", client)
         .get("/session", session)
         .get("/whoami", whoami)
+        .get("/either-auth", either_auth)
         .post("/upload", upload)
         .get("/wrapped", wrapped)
         .get("/events", events)
@@ -517,7 +550,7 @@ fn router() -> ApiRouter<JwtKeys> {
         }))
         .layer(from_fn(passthrough))
         .route_layer(from_fn(passthrough))
-        .map_router(|router| router);
+        .map_router(|router| router.route("/ping", axum::routing::get(plain)));
 
     for (index, route) in top_level()
         .into_iter()
@@ -537,16 +570,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     #[cfg(not(autodoc_disabled))]
-    serde_json::to_value(router().document())?;
+    {
+        let document = router().document();
+        let client = axum_autodoc::typescript_client(&document);
+        assert!(client.contains("createClient"));
+        serde_json::to_value(document)?;
+    }
 
     let conflict = ApiRouter::new()
         .get("/openapi/json", health)
         .try_finish(())
         .err();
-    assert_eq!(
-        matches!(conflict, Some(FinishError::RouteConflict { .. })),
-        cfg!(not(autodoc_disabled))
-    );
+    let conflicted = matches!(conflict, Some(FinishError::RouteConflict { .. }));
+    assert_eq!(conflicted, cfg!(not(autodoc_disabled)));
 
     let app = router().try_finish(keys)?;
     for path in ["/health", "/items/1"] {

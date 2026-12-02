@@ -9,7 +9,19 @@ With the `ts` feature (on by default), axum-autodoc renders a TypeScript client 
 
 ## Get the client
 
-The client is always served at `/client.ts`. Move it with `.client_path(Some("/sdk.ts"))` or turn it off with `.client_path(None)`.
+The client is always served at `/client.ts`. Move it with `.client_path(Some("/sdk.ts"))` or turn it off with `.client_path(None)`. This sets the default path out loud:
+
+```rust
+OpenApi::new()
+    .client_path(Some("/client.ts"))
+```
+
+`typescript_client(&document)` renders the same client from a document you already hold, for a test or a build script:
+
+```rust
+let document = router().document();
+let client = axum_autodoc::typescript_client(&document);
+```
 
 To keep a copy in your frontend, export it:
 

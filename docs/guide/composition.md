@@ -66,6 +66,28 @@ Each router keeps its own schemas until the document is built, so two modules ca
 
 A service, a fallback or a layer exposes no types the crate could read, so these pass straight to axum and add nothing to the document: `route_service`, `nest_service`, `fallback`, `fallback_service`, `method_not_allowed_fallback`, `reset_fallback`, `layer` and `route_layer` on `ApiRouter`, and the `fallback_service`, `layer`, `route_layer` and `fallback` methods of an `ApiMethodRouter`. `axum_autodoc::routing` has the free service functions that mirror axum's (`get_service` to `connect_service`, `on_service` and `any_service`) and start an `ApiMethodRouter` from a service; they are served and add nothing to the document. A served route on a docs path (a service at `/openapi/json`, or a `nest_service` prefix that is or contains a docs path) is a `FinishError::RouteConflict`, see [Conflicts](/guide/documentation-page#conflicts). axum's own panics (overlapping routes, `route_layer` before any route) stay axum's and happen at the same call.
 
+```rust
+async fn passthrough(request: Request, next: Next) -> Response {
+    next.run(request).await
+}
+
+async fn fallback() -> StatusCode {
+    StatusCode::NOT_FOUND
+}
+
+ApiRouter::new()
+    .route_service(
+        "/svc",
+        service_fn(|_: Request| async { Ok::<_, Infallible>("svc") }),
+    )
+    .nest_service(
+        "/nsvc",
+        service_fn(|_: Request| async { Ok::<_, Infallible>("svc") }),
+    )
+    .fallback(fallback)
+    .layer(from_fn(passthrough))
+```
+
 A layer that adds authentication is documented with a guard, `.guard(Detail::new().security(..))`, which describes it without enforcing anything.
 
 ## Typed paths
