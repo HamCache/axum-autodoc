@@ -48,6 +48,16 @@ async fn converse(mut connection: SocketConnection<ChatIn, ChatOut>) {
 
 `Socket` also has `protocols` and `max_message_size`, which pass through to axum.
 
+## Run the example
+
+[`examples/websocket.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/websocket.rs) is the complete program: the two message types, the handler above and a router that serves the OpenAPI document. It listens on port 3003:
+
+```bash
+cargo run -p axum-autodoc --example websocket --features ws
+```
+
+The socket is `ws://127.0.0.1:3003/chat`, the document `http://127.0.0.1:3003/openapi/json` and the docs page `http://127.0.0.1:3003/openapi`. Send `{"text":"hi"}` and the server answers `{"number":1,"text":"hi"}`.
+
 ## What gets documented
 
 The route gets a `101 Switching Protocols` response and the extension `x-autodoc-websocket`, with the schema of each direction:
