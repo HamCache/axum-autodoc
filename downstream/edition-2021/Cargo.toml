@@ -1,0 +1,12 @@
+[package]
+name = "downstream-edition-2021"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+axum = "0.8"
+axum-autodoc = { path = "../../axum-autodoc", features = ["default", "extra", "macros", "garde", "jwt", "multipart", "sse", "test-client", "ts", "ws"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
