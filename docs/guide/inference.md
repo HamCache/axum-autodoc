@@ -234,6 +234,59 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `JsonLines<S>` as an input             | a required `application/jsonl` body with `S`'s schema as the item schema: `itemSchema` under 3.2 (no `schema`), a string `schema` plus `x-autodoc-item-schema` under 3.1 and 3.0 |
 | `Either` to `Either8` as an input      | every side's parameters and body, all optional (path parameters stay required); each side's security is an alternative, with the schemes the operation requires added to it (a side that needs none adds the anonymous `{}` only when nothing is required); the last side keeps its rejections |
 
+The inputs the table lists are used like any other handler argument:
+
+```rust
+async fn raw_path(params: RawPathParams) -> String {
+    params
+        .iter()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+async fn optional_query(OptionalQuery(filter): OptionalQuery<Filter>) -> String {
+    format!("{}", filter.is_some())
+}
+
+async fn extra_form(extra::Form(filter): extra::Form<Filter>) -> String {
+    format!("{} tags", filter.tags.len())
+}
+```
+
+```rust
+async fn optional_body(body: Option<Json<NewUser>>) -> String {
+    body.map_or_else(|| "none".to_string(), |Json(user)| user.name)
+}
+
+async fn seen_rejection(id: Result<Path<u32>, PathRejection>) -> String {
+    id.map_or_else(|rejection| rejection.to_string(), |Path(id)| id.to_string())
+}
+
+async fn either_input(input: Either<extra::Query<Filter>, extra::Query<Login>>) -> String {
+    match input {
+        Either::E1(extra::Query(filter)) => format!("{} tags", filter.tags.len()),
+        Either::E2(extra::Query(login)) => login.email,
+    }
+}
+```
+
+A rejection of your own goes through `WithRejection`, and the request itself is read without adding a parameter:
+
+```rust
+async fn own_rejection(WithRejection(Json(user), _): WithRejection<Json<NewUser>, ApiRejection>) -> String {
+    user.name
+}
+
+async fn peer(ConnectInfo(address): ConnectInfo<SocketAddr>) -> String {
+    address.to_string()
+}
+
+async fn matched(path: MatchedPath, original: OriginalUri) -> String {
+    format!("{} for {}", path.as_str(), original.0)
+}
+```
+
 ### Responses
 
 | Type                                   | In the document                                              |

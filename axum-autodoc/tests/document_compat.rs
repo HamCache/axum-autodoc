@@ -115,6 +115,9 @@ served_example!(responses_example, "responses.rs", 3006);
 #[cfg(feature = "macros")]
 served_example!(errors_example, "errors.rs", 3007);
 
+#[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
+served_example!(inputs_example, "inputs.rs", 3008);
+
 #[cfg(all(feature = "macros", feature = "garde", feature = "jwt", feature = "ts"))]
 mod readme {
     #![allow(
