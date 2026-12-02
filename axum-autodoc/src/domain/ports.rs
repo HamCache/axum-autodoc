@@ -23,6 +23,21 @@ pub struct DocsPage {
 /// Draws the docs page: turns a `DocsPage` into the HTML the docs route serves.
 ///
 /// Implement it to serve a provider of your own; `ScalarRenderer` and `SwaggerRenderer` are the two the crate ships.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, DocsPage, DocsRenderer, OpenApi, Provider};
+///
+/// struct Redoc;
+///
+/// impl DocsRenderer for Redoc {
+///     fn render(&self, page: &DocsPage) -> String {
+///         format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+///     }
+/// }
+///
+/// let config = OpenApi::new().provider(Provider::custom(Redoc));
+/// let app: axum::Router = ApiRouter::new().openapi(config).finish(());
+/// ```
 pub trait DocsRenderer: Send + Sync {
     /// Returns the complete HTML page for `page`.
     fn render(&self, page: &DocsPage) -> String;

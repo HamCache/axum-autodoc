@@ -6,3 +6,4 @@ e2e/openapi.json
 web/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+e2e/.snippets/
