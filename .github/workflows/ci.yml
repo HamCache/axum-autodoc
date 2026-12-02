@@ -102,6 +102,7 @@ jobs:
   downstream:
     runs-on: ubuntu-latest
     env:
+      RUSTUP_TOOLCHAIN: "1.100"
       RUSTFLAGS: "-D warnings"
     steps:
       - uses: actions/checkout@v5
