@@ -170,3 +170,44 @@ async fn users_example() {
     let app = router(state, None);
     common::spec(&app).await;
 }
+
+#[cfg(all(
+    feature = "macros",
+    feature = "garde",
+    feature = "jwt",
+    feature = "ts",
+    feature = "multipart",
+    feature = "sse",
+    feature = "ws",
+    feature = "test-client",
+    feature = "extra"
+))]
+mod api_surface {
+    #![allow(
+        dead_code,
+        unused_imports,
+        clippy::print_stdout,
+        clippy::wildcard_imports
+    )]
+    include!("../examples/api_surface.rs");
+
+    pub fn surface() -> ApiRouter<JwtKeys> {
+        router()
+    }
+}
+
+#[cfg(all(
+    feature = "macros",
+    feature = "garde",
+    feature = "jwt",
+    feature = "ts",
+    feature = "multipart",
+    feature = "sse",
+    feature = "ws",
+    feature = "test-client",
+    feature = "extra"
+))]
+#[test]
+fn api_surface_example() {
+    common::document(&api_surface::surface());
+}

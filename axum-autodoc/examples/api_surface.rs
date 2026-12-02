@@ -1,5 +1,3 @@
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
-
 use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::extract::{Path, Request};
@@ -154,6 +152,7 @@ impl DocInput for Tenant {
 impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Tenant {
     type Rejection = StatusCode;
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(
         _parts: &mut axum::http::request::Parts,
         _state: &S,
@@ -174,6 +173,7 @@ struct Items;
 impl Items {
     /// Method on an impl block
     #[api(tag = "Items", summary = "List", response(200, "All items"))]
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     async fn list() -> Json<Vec<Item>> {
         Json(Vec::new())
     }
