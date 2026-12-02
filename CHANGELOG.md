@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.2] - 2026-12-02
 
-A patch release: the workspace moves to Rust edition 2024 and is tested on Rust 1.100, with no change to the public API.
+A patch release: the workspace moves to Rust edition 2024 and is tested on Rust 1.100, four focused examples and run commands for the guide pages are added, and the README is shorter, with no change to the public API.
 
 ### Added
 
@@ -21,7 +21,7 @@ A patch release: the workspace moves to Rust edition 2024 and is tested on Rust 
 
 ### Changed
 
-- The README is now a short page: the pitch, install, the feature table and compatibility, and a link from each topic to its page on the docs site. Every fact lives in the guide.
+- The README is now a short page: the pitch, install, the feature table and compatibility, and a link from each topic to its page on the docs site. Every other topic lives in the guide.
 - Repository only: CI runs the `api_surface` example in both builds and the `jwt_keys` example, and the docs snippet check also covers the README.
 - The workspace is on Rust edition 2024 (internal: a crate on edition 2021 is unaffected, which the new downstream job checks) and resolver 3.
 - CI has three new jobs: `rust-1-100-0` (clippy and tests on Rust 1.100.0), `stable` (the same on the latest stable, allowed to fail) and `downstream` (builds a crate on edition 2021 against the library).
