@@ -64,16 +64,16 @@ pub use crate::adapters::outbound::{ScalarRenderer, SwaggerRenderer};
 pub use config::{Detail, OpenApi, Provider};
 #[cfg(not(autodoc_disabled))]
 pub use context::DocContext;
-#[cfg(all(feature = "macros", not(autodoc_disabled)))]
-pub use documented::describe_response;
 #[cfg(not(autodoc_disabled))]
 pub use documented::Documented;
+#[cfg(all(feature = "macros", not(autodoc_disabled)))]
+pub use documented::describe_response;
 #[cfg(not(autodoc_disabled))]
 pub use handler::DocHandler;
 #[cfg(not(autodoc_disabled))]
 pub use input::DocInput;
 #[cfg(all(feature = "macros", not(autodoc_disabled)))]
-pub use meta::{example_value, scope_key, RouteMeta};
+pub use meta::{RouteMeta, example_value, scope_key};
 #[cfg(not(autodoc_disabled))]
 pub use output::{DocError, DocOutput};
 #[cfg(not(autodoc_disabled))]

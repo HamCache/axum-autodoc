@@ -3,8 +3,8 @@
 
 use axum_autodoc::openapi::{OAuthFlow, OAuthFlows, ParameterLocation};
 use axum_autodoc::{ApiRouter, Detail, DocContext, DocInput, OpenApi, SecurityScheme};
-use serde_json::{json, Value};
-use std::future::{ready, Future};
+use serde_json::{Value, json};
+use std::future::{Future, ready};
 
 struct SessionCookie;
 

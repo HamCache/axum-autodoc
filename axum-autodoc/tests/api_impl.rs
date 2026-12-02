@@ -5,9 +5,9 @@ mod common;
 
 mod served {
     use super::common::get;
-    use axum::response::IntoResponse;
     use axum::Json;
-    use axum_autodoc::{api_impl, ApiRouter};
+    use axum::response::IntoResponse;
+    use axum_autodoc::{ApiRouter, api_impl};
     use std::marker::PhantomData;
 
     pub struct Store<T>(PhantomData<T>);
@@ -54,8 +54,8 @@ mod served {
     }
 
     #[tokio::test]
-    async fn api_impl_opaque_methods_of_two_concrete_impls_and_a_self_body_serve_with_documentation_disabled(
-    ) {
+    async fn api_impl_opaque_methods_of_two_concrete_impls_and_a_self_body_serve_with_documentation_disabled()
+     {
         let app = ApiRouter::new()
             .get("/n", Cache::<u32>::get)
             .get("/s", Cache::<String>::get)
@@ -155,8 +155,8 @@ mod served {
     }
 
     #[tokio::test]
-    async fn api_impl_opaque_method_with_headers_naming_the_impl_generic_serves_with_documentation_disabled(
-    ) {
+    async fn api_impl_opaque_method_with_headers_naming_the_impl_generic_serves_with_documentation_disabled()
+     {
         let app = ApiRouter::new()
             .get("/n", Label::<u32>::current)
             .get("/s", Label::<String>::current)
@@ -241,9 +241,9 @@ mod served {
 mod documented {
     use super::common::spec;
     use super::served::{Boxed, Cache, Gated, Label, Note, Pinned, Reading, Store};
-    use axum::response::IntoResponse;
     use axum::Json;
-    use axum_autodoc::{api_impl, ApiRouter};
+    use axum::response::IntoResponse;
+    use axum_autodoc::{ApiRouter, api_impl};
     use std::marker::PhantomData;
 
     struct Users;

@@ -2,9 +2,9 @@ use super::DocContext;
 use crate::domain::{
     Issue, MalformedRequest, PayloadTooLarge, UnsupportedMediaType, ValidationError,
 };
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use schemars::JsonSchema;
 use serde::Serialize;
 

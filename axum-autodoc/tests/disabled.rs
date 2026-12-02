@@ -2,9 +2,9 @@
 
 mod common;
 
+use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
-use axum::Json;
 use axum_autodoc::{
     ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, OpenApi, Provider,
     ScalarRenderer, SwaggerRenderer,

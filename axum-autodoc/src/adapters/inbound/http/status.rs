@@ -1,5 +1,5 @@
 #[cfg(not(autodoc_disabled))]
-use super::context::{describe_status, DocContext};
+use super::context::{DocContext, describe_status};
 #[cfg(not(autodoc_disabled))]
 use super::output::DocOutput;
 #[cfg(not(autodoc_disabled))]

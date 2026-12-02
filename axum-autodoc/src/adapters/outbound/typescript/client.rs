@@ -1,6 +1,6 @@
 use super::types::{doc_comment, is_date_format, property_key, render, string_literal, type_name};
 use crate::domain::{
-    component_name, Document, Json, MediaType, Method, Operation, ParameterLocation, Response,
+    Document, Json, MediaType, Method, Operation, ParameterLocation, Response, component_name,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

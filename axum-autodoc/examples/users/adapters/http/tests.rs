@@ -1,11 +1,11 @@
 #![allow(clippy::unwrap_used)]
 
-use super::{api, AppState};
+use super::{AppState, api};
 use crate::adapters::InMemoryUserRepo;
 use crate::application::UserService;
 use axum::http::StatusCode;
 use axum_autodoc::{JwtKeys, TestClient};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 fn client() -> TestClient {

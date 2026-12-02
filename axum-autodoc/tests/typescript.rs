@@ -2,10 +2,10 @@
 
 mod common;
 
-use axum::extract::Path;
 use axum::Json;
+use axum::extract::Path;
 use axum_autodoc::openapi::{Document, Info, Json as Schema, Method, Operation, Response};
-use axum_autodoc::{typescript_client, ApiRouter, OpenApi};
+use axum_autodoc::{ApiRouter, OpenApi, typescript_client};
 use common::get;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -199,8 +199,8 @@ mod typed_errors {
 mod shared_default {
     use super::*;
     use axum::http::StatusCode;
-    use axum_extra::headers::RetryAfter;
     use axum_extra::TypedHeader;
+    use axum_extra::headers::RetryAfter;
 
     #[derive(Serialize, JsonSchema)]
     struct User {

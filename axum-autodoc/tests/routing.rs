@@ -3,19 +3,19 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderValue, StatusCode};
-use axum::middleware::{from_fn, map_response, Next};
+use axum::middleware::{Next, from_fn, map_response};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
-use axum_autodoc::routing::{any, any_service, get, get_service, on, on_service, MethodFilter};
+use axum_autodoc::routing::{MethodFilter, any, any_service, get, get_service, on, on_service};
 use axum_autodoc::{ApiRouter, Detail, Method};
 use common::{get as get_reply, send};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::convert::Infallible;
 use tower::service_fn;
 
@@ -302,9 +302,9 @@ fn other() -> impl tower::Service<
     Error = Infallible,
     Future = impl Send + 'static,
 > + Clone
-       + Send
-       + Sync
-       + 'static {
++ Send
++ Sync
++ 'static {
     service_fn(|_: Request| async { Ok::<_, Infallible>("other") })
 }
 

@@ -1,22 +1,22 @@
 use super::config::{Detail, OpenApi, Transform};
-use super::context::{describe_status, DocContext};
+use super::context::{DocContext, describe_status};
 use super::handler::DocHandler;
-use super::routing::{on, ApiMethodRouter, MethodFilter, PendingEndpoint};
+use super::routing::{ApiMethodRouter, MethodFilter, PendingEndpoint, on};
 use crate::adapters::outbound::{FsArtifactWriter, JsonSpecSerializer, Schemas};
 use crate::application::{DocumentService, ExportClientError, PublishService};
 use crate::domain::{
     ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, RoutePath, SerializeError,
     SpecSerializer,
 };
+use axum::Router;
 use axum::body::Bytes;
 use axum::extract::Request;
 use axum::handler::Handler;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use axum::routing::{self, MethodRouter, Route};
-use axum::Router;
-use schemars::generate::SchemaSettings;
 use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::ops::Range;

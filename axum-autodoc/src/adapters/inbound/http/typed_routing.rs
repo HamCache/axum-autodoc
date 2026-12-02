@@ -59,7 +59,9 @@ impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12);
 impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13);
 impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14);
 impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15);
-impl_doc_typed_handler!(A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16);
+impl_doc_typed_handler!(
+    A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16
+);
 
 macro_rules! typed_fns {
     ($($name:ident => $method:ident, $mount:ident),* $(,)?) => {

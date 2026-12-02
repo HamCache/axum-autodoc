@@ -9,13 +9,13 @@ use crate::application::{
     CreateUser, CreateUserError, DeleteUserError, FindUserError, ListUsersError,
 };
 use crate::domain::{Page, UserId};
+use axum::Json;
 use axum::extract::State;
 use axum::response::sse::KeepAlive;
-use axum::Json;
 use axum_autodoc::error::SocketError;
 use axum_autodoc::{
-    api, Auth, Body, Cookies, Created, EventStream, Headers, NoContent, Params, Query, Socket,
-    SocketConnection, SocketUpgrade, Status, Upload,
+    Auth, Body, Cookies, Created, EventStream, Headers, NoContent, Params, Query, Socket,
+    SocketConnection, SocketUpgrade, Status, Upload, api,
 };
 use futures_util::stream;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

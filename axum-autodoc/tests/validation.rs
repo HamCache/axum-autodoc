@@ -2,9 +2,9 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::http::{Request, StatusCode};
-use axum::Json;
 use axum_autodoc::{ApiRouter, Body, Params, Query};
 use common::{get, post_json, send};
 #[cfg(not(autodoc_disabled))]

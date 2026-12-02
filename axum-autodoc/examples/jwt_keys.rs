@@ -1,6 +1,6 @@
+use axum::Json;
 use axum::extract::FromRef;
 use axum::http::StatusCode;
-use axum::Json;
 use axum_autodoc::error::InvalidJwtSecret;
 use axum_autodoc::jsonwebtoken::Algorithm;
 use axum_autodoc::{ApiRouter, Auth, JwtKeys};

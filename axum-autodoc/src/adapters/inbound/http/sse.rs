@@ -59,7 +59,7 @@ impl<T: Serialize + 'static> IntoResponse for EventStream<T> {
 mod docs {
     use super::EventStream;
     use crate::adapters::inbound::http::context::DocContext;
-    use crate::adapters::inbound::http::output::{header, DocOutput};
+    use crate::adapters::inbound::http::output::{DocOutput, header};
     use crate::domain::{Json, MediaType, Response};
     use axum::response::Sse;
     use schemars::JsonSchema;

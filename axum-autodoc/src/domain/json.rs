@@ -189,13 +189,10 @@ fn downgrade_bound(
         return;
     };
     let limit = number(&bound).unwrap_or_default();
-    let kept = map.get(inclusive).and_then(number).is_some_and(|own| {
-        if upper {
-            own < limit
-        } else {
-            own > limit
-        }
-    });
+    let kept = map
+        .get(inclusive)
+        .and_then(number)
+        .is_some_and(|own| if upper { own < limit } else { own > limit });
     if kept {
         map.remove(exclusive);
     } else {

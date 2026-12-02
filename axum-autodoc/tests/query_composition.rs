@@ -3,8 +3,8 @@
 
 mod common;
 
-use axum::extract::Query;
 use axum::Json;
+use axum::extract::Query;
 use axum_autodoc::ApiRouter;
 use common::spec;
 use schemars::JsonSchema;

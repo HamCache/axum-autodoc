@@ -1,9 +1,9 @@
 use super::dto::ErrorResponse;
 use crate::application::{CreateUserError, DeleteUserError, FindUserError, ListUsersError};
 use crate::domain::RepoError;
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use axum_autodoc::error::SignTokenError;
 use axum_autodoc::{DocContext, DocError};
 

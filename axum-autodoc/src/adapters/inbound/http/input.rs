@@ -1,5 +1,6 @@
 use super::context::{DocContext, SecurityPart};
 use crate::domain::{Json, Method as DocMethod, Parameter, ParameterLocation};
+use axum::Json as JsonBody;
 use axum::body::{Body, Bytes};
 use axum::extract::{
     ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
@@ -7,7 +8,6 @@ use axum::extract::{
 };
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, Uri, Version};
-use axum::Json as JsonBody;
 use schemars::JsonSchema;
 
 pub trait DocInput {

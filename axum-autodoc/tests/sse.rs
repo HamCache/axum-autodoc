@@ -2,8 +2,8 @@
 
 mod common;
 
-use axum::response::sse::{Event, KeepAlive};
 use axum::response::Sse;
+use axum::response::sse::{Event, KeepAlive};
 use axum_autodoc::{ApiRouter, EventStream, OpenApi};
 use common::get;
 use futures_util::stream;

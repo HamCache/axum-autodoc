@@ -1,6 +1,6 @@
 use super::merge::encode_ref_name;
-use super::{SchemaRegistry, Schemas, COMPONENTS_PREFIX};
-use crate::domain::{component_name, Endpoint, EndpointMeta, Json};
+use super::{COMPONENTS_PREFIX, SchemaRegistry, Schemas};
+use crate::domain::{Endpoint, EndpointMeta, Json, component_name};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Default)]

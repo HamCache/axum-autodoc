@@ -3,14 +3,14 @@
 
 mod common;
 
+use axum::Json;
 use axum::http::HeaderName;
 use axum::response::Redirect;
-use axum::Json;
 use axum_autodoc::ApiRouter;
 use common::spec;
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Serialize, JsonSchema)]
 struct User {
@@ -74,10 +74,10 @@ mod extra {
     use axum::http::StatusCode;
     use axum::response::IntoResponse;
     use axum_autodoc::{DocContext, DocOutput};
+    use axum_extra::TypedHeader;
     use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
     use axum_extra::headers::{Age, CacheControl, ETag, RetryAfter};
     use axum_extra::response::Attachment;
-    use axum_extra::TypedHeader;
 
     async fn etag() -> (TypedHeader<ETag>, Json<User>) {
         unreachable!()
@@ -283,8 +283,8 @@ mod sse {
 mod same_header_two_sources {
     use super::*;
     use axum_autodoc::EventStream;
-    use axum_extra::headers::CacheControl;
     use axum_extra::TypedHeader;
+    use axum_extra::headers::CacheControl;
 
     async fn cached_stream() -> (TypedHeader<CacheControl>, EventStream<String>) {
         unreachable!()
@@ -338,9 +338,8 @@ mod same_header_two_sources {
         );
     }
 
-    async fn either_cached(
-    ) -> axum_extra::either::Either<(TypedHeader<CacheControl>, Json<u8>), EventStream<String>>
-    {
+    async fn either_cached()
+    -> axum_extra::either::Either<(TypedHeader<CacheControl>, Json<u8>), EventStream<String>> {
         unreachable!()
     }
 
@@ -360,7 +359,7 @@ mod same_header_two_sources {
 #[cfg(feature = "macros")]
 mod macro_and_detail {
     use super::*;
-    use axum_autodoc::{api, Detail};
+    use axum_autodoc::{Detail, api};
 
     #[api(response(200, "ok", header("X-Trace", String)))]
     async fn traced() -> Json<User> {

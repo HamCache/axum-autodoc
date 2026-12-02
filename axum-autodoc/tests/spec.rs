@@ -2,10 +2,10 @@
 
 mod common;
 
+use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
-use axum::Json;
 use axum_autodoc::{ApiRouter, Created, Detail, DocError, NoContent, OpenApi, Provider};
 use common::{get, spec, status_codes};
 use schemars::JsonSchema;
@@ -220,10 +220,12 @@ async fn documents_every_status_axum_extractors_can_return() {
     );
     let unprocessable = common::post_json(&app, "/users", r#"{"nope":1}"#).await;
     assert_eq!(unprocessable.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(create["responses"]
-        .as_object()
-        .unwrap()
-        .contains_key(unprocessable.status.as_str()));
+    assert!(
+        create["responses"]
+            .as_object()
+            .unwrap()
+            .contains_key(unprocessable.status.as_str())
+    );
     let list = &s["paths"]["/users"]["get"];
     assert_eq!(status_codes(list), vec!["200", "400"]);
     assert_eq!(

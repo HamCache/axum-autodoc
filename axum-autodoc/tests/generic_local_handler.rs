@@ -2,7 +2,7 @@
 
 mod common;
 
-use axum_autodoc::{api, ApiRouter};
+use axum_autodoc::{ApiRouter, api};
 use common::spec;
 
 trait Greeting {

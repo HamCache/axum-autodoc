@@ -1,22 +1,22 @@
 #[cfg(not(autodoc_disabled))]
 mod documented {
     use crate::adapters::inbound::http::context::SecurityPart;
-    use crate::adapters::inbound::http::output::{describe_with_headers, header, DocPart};
+    use crate::adapters::inbound::http::output::{DocPart, describe_with_headers, header};
     use crate::adapters::inbound::http::{DocContext, DocInput, DocOutput};
     use crate::domain::{
         Json, MediaType, Operation, Parameter, ParameterLocation, RequestBody, Response,
         ResponseHeader,
     };
     use axum::http::StatusCode;
+    use axum_extra::TypedHeader;
     use axum_extra::either::{Either, Either3, Either4, Either5, Either6, Either7, Either8};
-    use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
     #[allow(deprecated)]
     use axum_extra::extract::Host;
+    use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
     use axum_extra::extract::{Form, JsonLines, OptionalQuery, Query, WithRejection};
     use axum_extra::headers::Header;
     use axum_extra::json_lines::{AsExtractor, AsResponse};
     use axum_extra::response::{Attachment, ErasedJson};
-    use axum_extra::TypedHeader;
     use futures_util::stream::TryStream;
     use schemars::JsonSchema;
     use std::collections::BTreeMap;
@@ -299,14 +299,14 @@ mod documented {
 #[cfg(autodoc_disabled)]
 mod empty {
     use crate::adapters::inbound::http::{DocInput, DocOutput};
+    use axum_extra::TypedHeader;
     use axum_extra::either::{Either, Either3, Either4, Either5, Either6, Either7, Either8};
-    use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
     #[allow(deprecated)]
     use axum_extra::extract::Host;
+    use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
     use axum_extra::extract::{Form, JsonLines, OptionalQuery, Query, WithRejection};
     use axum_extra::json_lines::{AsExtractor, AsResponse};
     use axum_extra::response::{Attachment, ErasedJson};
-    use axum_extra::TypedHeader;
     use futures_util::stream::TryStream;
     use schemars::JsonSchema;
 

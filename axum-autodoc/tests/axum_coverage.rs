@@ -490,7 +490,7 @@ async fn response_parts_keep_their_runtime_behaviour() {
 #[cfg(not(autodoc_disabled))]
 mod document {
     use super::api;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     fn operation(method: &str, path: &str) -> Value {
         let document = serde_json::to_value(api().document()).unwrap();
@@ -549,9 +549,11 @@ mod document {
     fn a_raw_response_error_documents_default_with_no_content() {
         for path in ["/err/response", "/err/status-response"] {
             assert_eq!(keys("get", path), ["200", "default"], "{path}");
-            assert!(operation("get", path)["responses"]["default"]
-                .get("content")
-                .is_none());
+            assert!(
+                operation("get", path)["responses"]["default"]
+                    .get("content")
+                    .is_none()
+            );
         }
     }
 
@@ -727,7 +729,7 @@ mod document {
 
 #[cfg(feature = "ws")]
 mod socket {
-    use super::{get, send, Body, StatusCode};
+    use super::{Body, StatusCode, get, send};
     use axum::extract::ws::WebSocketUpgrade;
     use axum::response::IntoResponse;
     use axum_autodoc::{ApiRouter, DocOutput, Socket, SocketConnection};
@@ -765,10 +767,12 @@ mod socket {
         for path in ["/typed", "/plain"] {
             let reply = get(&app, path).await;
             assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{path}");
-            assert!(reply.headers["content-type"]
-                .to_str()
-                .unwrap()
-                .starts_with("text/plain"));
+            assert!(
+                reply.headers["content-type"]
+                    .to_str()
+                    .unwrap()
+                    .starts_with("text/plain")
+            );
         }
     }
 

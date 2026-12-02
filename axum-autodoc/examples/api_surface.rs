@@ -1,27 +1,27 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
+use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::extract::{Path, Request};
 use axum::http::StatusCode;
-use axum::middleware::{from_fn, Next};
+use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use axum_autodoc::error::{AuthenticateError, FinishError, SocketError};
 use axum_autodoc::routing::{self, ApiMethodRouter, MethodFilter};
 use axum_autodoc::{
-    api, api_impl, ApiRouter, Auth, Body, Cookies, Created, Detail, DocContext, DocError, DocInput,
-    DocOutput, DocsPage, DocsRenderer, Documented, EventStream, File, Headers, JwtKeys, Method,
-    NoContent, OpenApi, Params, Provider, Query, ScalarRenderer, SecurityScheme, Socket,
-    SocketConnection, SocketUpgrade, Status, SwaggerRenderer, Upload,
+    ApiRouter, Auth, Body, Cookies, Created, Detail, DocContext, DocError, DocInput, DocOutput,
+    DocsPage, DocsRenderer, Documented, EventStream, File, Headers, JwtKeys, Method, NoContent,
+    OpenApi, Params, Provider, Query, ScalarRenderer, SecurityScheme, Socket, SocketConnection,
+    SocketUpgrade, Status, SwaggerRenderer, Upload, api, api_impl,
 };
 use axum_extra::routing::TypedPath;
 use futures_util::stream;
 use garde::Validate;
-use schemars::generate::SchemaSettings;
 use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
-use tower::{service_fn, ServiceExt};
+use tower::{ServiceExt, service_fn};
 
 #[derive(Serialize, JsonSchema)]
 struct Item {

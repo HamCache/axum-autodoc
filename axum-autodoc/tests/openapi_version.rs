@@ -63,14 +63,14 @@ mod document {
 #[cfg(all(feature = "sse", not(autodoc_disabled)))]
 mod event_streams {
     use super::*;
-    use axum::response::sse::Event;
     use axum::response::Sse;
+    use axum::response::sse::Event;
     use axum_autodoc::EventStream;
     use common::spec;
     use futures_util::stream;
     use schemars::JsonSchema;
     use serde::Serialize;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
     use std::convert::Infallible;
 
     #[derive(Serialize, JsonSchema)]

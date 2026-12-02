@@ -1,6 +1,6 @@
 use crate::domain::{
-    component_name, Document, DocumentConfig, Endpoint, EndpointMeta, Json, Operation, OperationId,
-    Parameter, ParameterLocation, Response, ResponseMeta, RoutePath, Tag,
+    Document, DocumentConfig, Endpoint, EndpointMeta, Json, Operation, OperationId, Parameter,
+    ParameterLocation, Response, ResponseMeta, RoutePath, Tag, component_name,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
