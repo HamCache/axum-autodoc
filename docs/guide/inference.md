@@ -35,11 +35,11 @@ Path parameters always match the route template: every `{name}` segment is docum
 | `Status<201, T>`                        | the responses of `T`, with its success status moved to `201` |
 | `StatusCode`                            | a `default` response with no body                 |
 | `(StatusCode, T)`                       | `T`'s responses under `default`, since the status is only known at run time |
-| `(HeaderMap, T)`, `([(K, V); N], T)`, `AppendHeaders<_>` | as `T`; with a leading `StatusCode`, as `(StatusCode, T)` |
+| `(HeaderMap, T)`, `([(K, V); N], T)`, `AppendHeaders<_>` | as `T`; with a leading `StatusCode`, as `(StatusCode, T)`; any tuple axum accepts, one to sixteen parts, is covered below |
 | `EventStream<T>` / `Sse<S>`             | `200` as `text/event-stream` ([Event streams](/guide/event-streams)) |
 | `Redirect`                              | `303`, `307` and `308`, described as "Redirect", each with a `Location` header |
-| `Response`                              | nothing                                           |
-| `Result<T, E: DocError>`                | the success response plus every status `E` lists  |
+| `Response`, `Response<B>`, `Parts`      | nothing                                           |
+| `Result<T, E: DocError>`                | the success response plus every status `E` lists, `axum::response::Result<T>` and axum's rejections included ([Error responses](/guide/error-responses)) |
 | `(CookieJar, T)`, `(TypedHeader<H>, T)`, `Attachment<T>`, `EventStream<T>` | `T`'s responses plus `Set-Cookie`, the header's name, `Content-Disposition` and `Cache-Control` as response headers |
 
 `Status<C, T>` is the way to answer with another success status while keeping the body documented:
@@ -131,12 +131,50 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `Json<T>`, `Html<T>`, `String`, `&'static str`, `Cow<'static, str>`, `Box<str>` | `200` as `application/json`, `text/html` or `text/plain` |
 | `Bytes`, `BytesMut`, `Vec<u8>`, `Box<[u8]>`, `Cow<'static, [u8]>`, `&'static [u8]`, `[u8; N]`, `Body` | `200` as `application/octet-stream`, a binary string (a `Blob` in the TypeScript client) |
 | `HeaderMap`, `[(K, V); N]`, `AppendHeaders<I>`, `Extension<T>` alone | an empty `200`                              |
-| `(Extension<T>, U)`, parts followed by `U`, with an optional leading `StatusCode` | as `U`, or `U` under `default` with a leading `StatusCode`; up to four parts of `HeaderMap`, arrays, `AppendHeaders` and `Extension`, plus `TypedHeader` and the cookie jars with `extra` |
+| `(Extension<T>, U)`, parts followed by `U`, with an optional leading `StatusCode` | as `U`, or `U` under `default` with a leading `StatusCode`; one to sixteen parts, each of `HeaderMap`, arrays, `AppendHeaders`, `Option<P>` (its headers become optional), `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, plus `TypedHeader` and the cookie jars with `extra`. The four lead forms are the one above (none or a `StatusCode`) and the two rows below |
+| `(Parts, P1.., U)`                     | `http::response::Parts` as the lead, one to sixteen parts: like a leading `StatusCode`, the body of `U` moves to `default`, since the status is not known from the type |
+| `(Response<()>, P1.., U)`              | `Response<()>` as the lead, one to sixteen parts: documented like `(Parts, P1.., U)` |
 | `Result<T, E>` where `E` is `StatusCode`, `(StatusCode, String)`, `(StatusCode, &'static str)`, `(StatusCode, Json<U>)`, `Infallible`, `Response` or `Redirect` | `T`'s responses, plus for `E` respectively: `default` with no body, `default` as `text/plain`, `default` as `text/plain`, `default` with `U`'s JSON, nothing, `default` with no body, `303`, `307` and `308` |
 | `JsonLines<S>` as a response           | `200` as `application/jsonl` with the stream's `Ok` item schema, written like the input above (`application/x-ndjson` and `application/json-seq` too, with any media type parameters) |
 | `ErasedJson`                           | `200` as `application/json` with an open schema, plus a `500` as plain text |
 | `Attachment<T>`                        | as `T`                                                       |
 | `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it), and the description of a shared status is the last side's non-empty one |
+| `axum::response::NoContent`            | `204` with no content and no `content-type`, as the crate's own `NoContent` does; both stay |
+| `JavaScript<T>`                        | what `T` documents with every content type replaced by `application/javascript`, a string body (feature `extra`) |
+| `Css<T>`                               | what `T` documents with every content type replaced by `text/css`, a string body (feature `extra`) |
+| `Wasm<T>`                              | what `T` documents with every content type replaced by `application/wasm`, a binary string body (feature `extra`) |
+| `Response<B>`                          | nothing, for every body type axum accepts, as `Response` does: the status, headers and body are not known from the type |
+| `Parts` returned alone                 | nothing, the same: add the statuses with `#[api(response(..))]` or `Documented` |
+
+### Errors
+
+The `E` of a `Result<T, E>` documents the statuses it can produce next to the success response of `T`. Besides the `E` types in the table above, derived and hand-written `DocError` types ([Error responses](/guide/error-responses)), these are covered. Rejections answer a `text/plain` string body.
+
+| Type                                   | In the document                                              |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `ErrorResponse`                        | an empty `default`, as `Response` is as an error; also `axum::response::Result<T>` |
+| `Result<T, String>`                    | a `200` as `text/plain`, since axum sends a string error with status 200 |
+| `Result<T, &'static str>`              | a `200` as `text/plain`, the same                            |
+| `Result<T, Box<str>>`                  | a `200` as `text/plain`, the same                            |
+| `Result<T, Cow<'static, str>>`         | a `200` as `text/plain`, the same                            |
+| `Result<T, Json<E>>`                   | a `200` as `application/json` with `E`'s schema, the same: axum sends the status 200 ([the `200` trap](/guide/error-responses#text-and-json-errors-are-sent-with-status-200)) |
+| `JsonRejection`                        | `422`, `400`, `415` and `413`                                |
+| `FormRejection`                        | `415`, `400`, `422` and `413`                                |
+| `RawFormRejection`                     | `415`, `413` and `400`                                       |
+| `QueryRejection`                       | `400`                                                        |
+| `PathRejection`                        | `400` and `500`                                              |
+| `RawPathParamsRejection`               | `400` and `500`                                              |
+| `BytesRejection`                       | `413` and `400`                                              |
+| `StringRejection`                      | `413` and `400`                                              |
+| `ExtensionRejection`                   | `500`                                                        |
+| `MatchedPathRejection`                 | `500`                                                        |
+| `NestedPathRejection`                  | `500`                                                        |
+| `MultipartRejection`                   | `400` (feature `multipart`)                                  |
+| `MultipartError`                       | `400`, `413` and `500` (feature `multipart`)                 |
+| `axum_extra::typed_header::TypedHeaderRejection` | `400` (feature `extra`)                            |
+| `axum_extra::extract::QueryRejection`  | `400` (feature `extra`)                                      |
+| `axum_extra::extract::OptionalQueryRejection` | `400` (feature `extra`)                               |
+| `axum_extra::extract::FormRejection`   | `415`, `413`, `400` and `422` (feature `extra`)              |
 
 ### What the document does not see
 
@@ -150,6 +188,8 @@ These are written by the type at run time, so the document and the wire can diff
 - `WithRejection<E, R>` documents `E`'s input and a `default` response with no body for the rejection, since `R` is yours.
 - `HeaderMap`, `[(K, V); N]` and `AppendHeaders` document no response header, since their names are known at run time only. Declare them with `header(..)` or `Detail::response_header`.
 - The header of a response part (`TypedHeader`, a cookie jar) is documented on every status below `400` that the tuple documents.
+- `Response<B>` and `Parts` returned alone document nothing, and a leading `Parts` or `Response<()>` moves the body to `default`, like a leading `StatusCode`.
+- A string or `Json<E>` error is sent with status 200 by axum, and that is what the document says. Use `(StatusCode, Json<E>)` or a derived `DocError` for a real error status.
 
 ## Operations
 

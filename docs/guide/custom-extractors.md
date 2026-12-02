@@ -41,9 +41,11 @@ For an enum, derive it instead: one `#[doc_error(status = ..)]` per variant, its
 
 ## Responses: `DocOutput`
 
-`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>` and `Result<T, E: DocError>` are already covered; implement it for your own `IntoResponse` types.
+`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>`, `Result<T, E: DocError>` and every response tuple axum accepts are already covered ([Inference](/guide/inference#axum-and-axum-extra-coverage) lists them); implement it for your own `IntoResponse` types.
 
 To document the response of a value you return without a type of its own, wrap it: `Documented::new(value)` is a `Documented<R, D>` that forwards `IntoResponse` from `R` and documents `D: DocOutput`. `#[api(response(.., body = ..))]` on a handler that returns `impl IntoResponse` writes that wrapper for you ([Route details](/guide/route-details#impl-intoresponse)).
+
+The same wrapper is the way to document your own `IntoResponseParts` type: put it in a tuple with the body, and wrap the tuple in `Documented`, naming the response it adds. The trait that documents a part inside a tuple is internal, so a part type of your own has no `DocOutput` of its own to implement.
 
 ## `DocContext`
 

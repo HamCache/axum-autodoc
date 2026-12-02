@@ -89,6 +89,23 @@ async fn profile_settings(Auth(claims): Auth<Claims>) -> Json<Vec<String>> {
 
 `Detail` has the same call for a route you describe with `.detail(..)`: `Detail::new().response_with::<Json<ErrorResponse>>(500, "Profile store unavailable")`.
 
+## Text and JSON errors are sent with status 200
+
+axum never changes the status of a `Result`: `Err(e)` answers `e.into_response()`. A `String`, `&'static str`, `Box<str>` or `Cow<'static, str>` answers `200` as `text/plain`, and a `Json<E>` answers `200` as `application/json`. So a handler that returns `Result<T, String>` or `Result<T, Json<E>>` sends its error with status 200, and the document says `200`, because that is what is on the wire.
+
+For a real error status, return `(StatusCode, Json<E>)`, or derive `DocError` on an enum as above and send each variant with its status.
+
+<!-- unchecked -->
+```rust
+async fn find(Path(id): Path<u32>) -> Result<Json<User>, (StatusCode, Json<ApiError>)> {
+    Err((StatusCode::NOT_FOUND, Json(ApiError::not_found(id))))
+}
+```
+
+## axum's own error types
+
+`axum::response::Result<T>` (its error is `ErrorResponse`) documents an empty `default`, since the error is a finished response. axum's rejections (`JsonRejection`, `FormRejection`, `QueryRejection`, `PathRejection` and the others) document each status they can produce, with a `text/plain` string body. [Inference](/guide/inference#errors) lists them all.
+
 ## Register the routes
 
 Nothing changes in how the routes are added; the statuses come from the types and the attribute. Add both to the `ApiRouter` chain:
