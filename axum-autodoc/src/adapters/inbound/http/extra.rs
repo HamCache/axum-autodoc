@@ -231,11 +231,11 @@ mod documented {
     }
 
     fn add_alternative(cx: &mut DocContext<'_>, status: u16, response: Response) {
-        if response.headers.is_empty() {
-            if let Some(existing) = cx.operation().responses.get_mut(&status) {
-                for header in existing.headers.values_mut() {
-                    header.required = false;
-                }
+        if response.headers.is_empty()
+            && let Some(existing) = cx.operation().responses.get_mut(&status)
+        {
+            for header in existing.headers.values_mut() {
+                header.required = false;
             }
         }
         cx.operation().add_response(status, response);

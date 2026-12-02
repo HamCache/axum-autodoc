@@ -260,10 +260,10 @@ impl IntoDeserializer<'_, DeError> for Field {
 
 impl Field {
     fn single(mut self) -> Result<PartDe, Self> {
-        if self.0.len() == 1 {
-            if let Some(part) = self.0.pop() {
-                return Ok(PartDe(part));
-            }
+        if self.0.len() == 1
+            && let Some(part) = self.0.pop()
+        {
+            return Ok(PartDe(part));
         }
         Err(self)
     }

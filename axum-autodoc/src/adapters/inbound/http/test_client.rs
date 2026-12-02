@@ -241,10 +241,10 @@ impl TestRequest {
             .uri(&self.uri);
         if let Some(headers) = builder.headers_mut() {
             *headers = self.headers.clone();
-            if let Some(content_type) = self.content_type {
-                if !headers.contains_key(CONTENT_TYPE) {
-                    headers.insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
-                }
+            if let Some(content_type) = self.content_type
+                && !headers.contains_key(CONTENT_TYPE)
+            {
+                headers.insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
             }
         }
         let request = builder

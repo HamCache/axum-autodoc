@@ -34,10 +34,10 @@ pub(crate) fn describe_moved<T: DocOutput>(cx: &mut DocContext<'_>, target: u16)
         .and_then(|code| code.canonical_reason());
     for (status, mut response) in added {
         let key = if (200..300).contains(&status) {
-            if let Some(phrase) = phrase {
-                if response.description == describe_status(status, "") {
-                    response.description = phrase.to_string();
-                }
+            if let Some(phrase) = phrase
+                && response.description == describe_status(status, "")
+            {
+                response.description = phrase.to_string();
             }
             target
         } else {
