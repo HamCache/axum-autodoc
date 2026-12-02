@@ -1,0 +1,27 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/greet": {
+      "get": {
+        "summary": "Custom text",
+        "operationId": "local_greet",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

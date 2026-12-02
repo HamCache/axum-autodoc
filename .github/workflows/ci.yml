@@ -39,6 +39,16 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets ${{ matrix.features }} -- -D warnings
       - run: cargo test --workspace ${{ matrix.features }}
+      - name: Doc build is warning-free
+        if: matrix.features == '--all-features'
+        run: cargo doc --workspace --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Macros crate has no unused dependency
+        if: matrix.features == '--all-features'
+        run: cargo check -p axum-autodoc-macros
+        env:
+          CARGO_BUILD_WARNINGS: deny
 
   disabled:
     runs-on: ubuntu-latest
@@ -92,6 +102,9 @@ jobs:
           cargo check -p axum-autodoc --example websocket --no-default-features --features macros,ws
           cargo check -p axum-autodoc --example upload --no-default-features --features macros,multipart
           cargo check -p axum-autodoc --example typed_paths --no-default-features --features macros,extra
+          cargo check -p axum-autodoc --example responses --no-default-features --features macros,extra
+          cargo check -p axum-autodoc --example errors --no-default-features --features macros
+          cargo check -p axum-autodoc --example inputs --no-default-features --features macros,extra,multipart
 
   rust-1-100-0:
     runs-on: ubuntu-latest
@@ -121,6 +134,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --all-features
+
+  docs-rs:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      RUSTUP_TOOLCHAIN: nightly
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo doc -p axum-autodoc --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+      - name: Feature badges show and no item page names the internal cfg
+        run: |
+          grep -q 'crate feature <code>garde' target/doc/axum_autodoc/struct.Body.html
+          ! grep -rl --exclude-dir=src autodoc_disabled target/doc
 
   downstream:
     runs-on: ubuntu-latest
@@ -154,6 +184,22 @@ jobs:
         working-directory: e2e
       - name: Exported file matches served client
         run: diff "$RUNNER_TEMP/api.ts" e2e/api.ts
+      - run: cargo build -p axum-autodoc --example readme --all-features
+      - name: Start readme example
+        run: |
+          API_KEY=dev target/debug/examples/readme &
+          for i in $(seq 1 50); do curl -sf http://127.0.0.1:3001/client.ts -o "$RUNNER_TEMP/readme-api.ts" && break; sleep 0.2; done
+          test -s "$RUNNER_TEMP/readme-api.ts"
+      - name: Type-check the guide's TypeScript snippets
+        run: bun ../docs/check-ts-snippets.ts
+        working-directory: e2e
+        env:
+          README_CLIENT: ${{ runner.temp }}/readme-api.ts
+      - name: ts snippet checker rejects bad docs
+        run: |
+          bun install --frozen-lockfile
+          bun test check-ts-snippets.test.ts
+        working-directory: docs
       - name: Generated clients run under bun and tsc
         run: cargo test -p axum-autodoc --all-features --test typescript_runtime -- --ignored
 

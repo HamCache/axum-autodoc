@@ -16,7 +16,84 @@ use std::any::type_name;
 use std::borrow::Cow;
 use std::future::Future;
 
+/// A handler a documented typed route accepts: its first argument is the typed path `P`, the
+/// others are [`DocInput`](crate::DocInput)s and its return type is a
+/// [`DocOutput`](crate::DocOutput), as for a [`DocHandler`](crate::DocHandler).
+///
+/// You never implement it; it shows in a compile error when the path, an argument or the return
+/// type cannot describe itself.
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use axum_extra::routing::TypedPath;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(TypedPath, Deserialize, JsonSchema)]
+/// #[typed_path("/users/{id}")]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// async fn find_user(UserPath { id }: UserPath) -> Json<u32> {
+///     Json(id)
+/// }
+///
+/// let document = ApiRouter::<()>::new().typed_get(find_user).document();
+/// assert!(document.paths["/users/{id}"].contains_key(&Method::Get));
+/// ```
+///
+/// Each method has its own `typed_*` function on [`ApiRouter`], and routes added at one typed path
+/// share its path item:
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use axum_extra::routing::TypedPath;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(TypedPath, Deserialize, JsonSchema)]
+/// #[typed_path("/users/{id}")]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// async fn user(UserPath { id }: UserPath) -> Json<u32> {
+///     Json(id)
+/// }
+///
+/// let document = ApiRouter::<()>::new()
+///     .typed_get(user)
+///     .typed_post(user)
+///     .typed_put(user)
+///     .typed_patch(user)
+///     .typed_delete(user)
+///     .typed_head(user)
+///     .typed_options(user)
+///     .typed_trace(user)
+///     .typed_connect(user)
+///     .document();
+///
+/// let item = &document.paths["/users/{id}"];
+/// for method in [
+///     Method::Get,
+///     Method::Post,
+///     Method::Put,
+///     Method::Patch,
+///     Method::Delete,
+///     Method::Head,
+///     Method::Options,
+///     Method::Trace,
+///     Method::Connect,
+/// ] {
+///     assert!(item.contains_key(&method));
+/// }
+/// ```
 pub trait DocTypedHandler<P, Args> {
+    /// Describes the typed path's parameters, the handler's inputs, then its output, into the
+    /// operation.
     fn describe(cx: &mut DocContext<'_>);
 }
 
@@ -66,6 +143,10 @@ impl_doc_typed_handler!(
 macro_rules! typed_fns {
     ($($name:ident => $method:ident, $mount:ident),* $(,)?) => {
         $(
+            #[doc = concat!("Adds a documented route at the typed path `P`, as axum-extra's `RouterExt::", stringify!($name), "` does.")]
+            ///
+            /// The path parameters are documented from `P`, with axum-extra's plain-text 400 for a
+            /// path that does not parse. [`DocTypedHandler`] shows each `typed_*` function used.
             #[must_use]
             #[track_caller]
             pub fn $name<H, T, P, D>(self, handler: H) -> Self
@@ -120,9 +201,27 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Adds `method_router` at `path` and a route at the same path with its trailing slash
+    /// toggled that redirects there permanently, as axum-extra's `RouterExt::route_with_tsr`
+    /// does. The redirect is served only.
+    ///
     /// # Panics
     ///
     /// Panics when `path` is `/`, as axum-extra's `route_with_tsr` does.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, routing};
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// let api = ApiRouter::<()>::new().route_with_tsr("/users", routing::get(list_users));
+    ///
+    /// let document = api.document();
+    /// assert!(document.paths.contains_key("/users"));
+    /// assert!(!document.paths.contains_key("/users/"));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn route_with_tsr(self, path: &str, method_router: ApiMethodRouter<S>) -> Self {

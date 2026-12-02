@@ -32,7 +32,7 @@ axum = "0.8"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
 axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing"], optional = true }
-axum-autodoc-macros = { version = "=0.3.2", path = "../axum-autodoc-macros", optional = true }
+axum-autodoc-macros = { version = "=0.3.3", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
@@ -48,13 +48,15 @@ tower-service = "0.3"
 
 [dev-dependencies]
 async-trait = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 garde = { version = "0.23", features = ["derive", "email"] }
 http-body-util = "0.1"
 proptest = "1.12"
-schemars = { version = "1", features = ["uuid1"] }
+schemars = { version = "1", features = ["chrono04", "uuid1"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }
+trybuild = "1"
 
 [[example]]
 name = "readme"
@@ -90,6 +92,21 @@ required-features = ["macros", "multipart"]
 name = "typed_paths"
 path = "examples/typed_paths.rs"
 required-features = ["macros", "extra"]
+
+[[example]]
+name = "responses"
+path = "examples/responses.rs"
+required-features = ["macros", "extra"]
+
+[[example]]
+name = "errors"
+path = "examples/errors.rs"
+required-features = ["macros"]
+
+[[example]]
+name = "inputs"
+path = "examples/inputs.rs"
+required-features = ["macros", "extra", "multipart"]
 
 [[example]]
 name = "users"

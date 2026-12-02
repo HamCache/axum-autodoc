@@ -8,7 +8,7 @@ use axum::body::Body;
 use axum::extract::FromRef;
 use axum::http::{Request, StatusCode};
 use axum_autodoc::{ApiRouter, Auth, JwtKeys};
-use common::send;
+use common::{PinDocument, send};
 use jsonwebtoken::Algorithm;
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +58,7 @@ fn claims() -> Claims {
 async fn call(keys: JwtKeys, token: &str) -> common::Reply {
     let app = ApiRouter::new()
         .get("/me", me)
+        .pinned()
         .finish(AppState { jwt: keys });
     let request = Request::get("/me")
         .header("authorization", format!("Bearer {token}"))

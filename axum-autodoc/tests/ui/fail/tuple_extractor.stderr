@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `(axum::Json<User>, axum::Json<User>): DocInput` is not satisfied
+  --> tests/ui/fail/tuple_extractor.rs:14:13
+   |
+14 |     input::<(Json<User>, Json<User>)>();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^ the trait `DocInput` is not implemented for `(axum::Json<User>, axum::Json<User>)`
+   |
+   = help: the following other types implement trait `DocInput`:
+             Auth<C>
+             ConnectInfo<T>
+             Cookies<T>
+             Extension<T>
+             Form<T>
+             HeaderMap
+             Headers<T>
+             MatchedPath
+           and $N others
+note: required by a bound in `input`
+  --> tests/ui/fail/tuple_extractor.rs:11:13
+   |
+11 | fn input<T: DocInput>() {}
+   |             ^^^^^^^^ required by this bound in `input`

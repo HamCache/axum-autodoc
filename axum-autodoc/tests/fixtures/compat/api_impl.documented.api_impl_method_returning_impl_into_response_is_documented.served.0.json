@@ -1,0 +1,27 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/u": {
+      "get": {
+        "summary": "One",
+        "operationId": "one",
+        "responses": {
+          "200": {
+            "description": "One user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

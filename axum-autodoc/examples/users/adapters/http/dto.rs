@@ -1,5 +1,6 @@
 use crate::domain::User;
 use axum_autodoc::File;
+use chrono::{DateTime, Utc};
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,7 @@ pub struct UserResponse {
     pub id: Uuid,
     pub name: String,
     pub email: String,
+    pub created_at: DateTime<Utc>,
 }
 
 impl From<User> for UserResponse {
@@ -18,6 +20,7 @@ impl From<User> for UserResponse {
             id: user.id.0,
             name: user.name.as_str().to_string(),
             email: user.email.as_str().to_string(),
+            created_at: user.created_at,
         }
     }
 }

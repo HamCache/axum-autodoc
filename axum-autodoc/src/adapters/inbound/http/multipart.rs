@@ -19,13 +19,83 @@ use std::fmt;
 
 type DeError = de::value::Error;
 
+/// A validated extractor for a `multipart/form-data` body: reads the parts into `T`, runs
+/// garde's validation, then calls the handler.
+///
+/// Text fields, numbers, booleans and lists are plain fields; a file is a [`File`], a `Vec<File>`
+/// takes several under one name and an `Option<File>` makes one optional. Documented as a
+/// required `multipart/form-data` body, and a request rejection for 400, 413 and 415.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, File, Upload};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct NewAvatar {
+///     #[garde(length(min = 1))]
+///     name: String,
+///     #[garde(skip)]
+///     image: File,
+/// }
+///
+/// async fn upload(Upload(form): Upload<NewAvatar>) -> String {
+///     format!("{}: {} bytes", form.name, form.image.bytes.len())
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/avatars", upload).finish(());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Upload<T>(pub T);
 
+/// A file part of an [`Upload`] form, documented as `{ "type": "string", "format": "binary" }`.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, File, Upload};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Gallery {
+///     #[garde(skip)]
+///     cover: Option<File>,
+///     #[garde(skip)]
+///     photos: Vec<File>,
+/// }
+///
+/// async fn publish(Upload(gallery): Upload<Gallery>) -> String {
+///     let cover = gallery.cover.map_or(0, |cover| cover.bytes.len());
+///     let names: Vec<_> = gallery
+///         .photos
+///         .iter()
+///         .map(|photo| photo.file_name.as_deref().unwrap_or("unnamed"))
+///         .collect();
+///     format!("cover {cover} bytes, photos {names:?}")
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/galleries", publish).finish(());
+///
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// let document = ApiRouter::<()>::new().post("/galleries", publish).document();
+/// let document = serde_json::to_value(&document).unwrap();
+/// let body = &document["paths"]["/galleries"]["post"]["requestBody"];
+/// assert_eq!(body["required"], true);
+///
+/// let reference = body["content"]["multipart/form-data"]["schema"]["$ref"].as_str().unwrap();
+/// let gallery = &document["components"]["schemas"][reference.rsplit('/').next().unwrap()];
+/// assert_eq!(gallery["properties"]["photos"]["items"]["format"], "binary");
+/// # }
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct File {
+    /// The file name the client sent, if any.
     pub file_name: Option<String>,
+    /// The part's content type, if the client sent one.
     pub content_type: Option<String>,
+    /// The file's contents.
     pub bytes: Bytes,
 }
 

@@ -3,7 +3,28 @@ use super::input::DocInput;
 use super::output::DocOutput;
 use std::future::Future;
 
+/// A handler whose arguments are all inputs and whose return type is an output: what a
+/// documented route accepts.
+///
+/// It is implemented for every `async fn` of up to sixteen arguments that are [`DocInput`]s,
+/// returning a [`DocOutput`](crate::DocOutput). You never implement it; it shows in a compile
+/// error when an argument or the return type cannot describe itself.
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Path;
+/// use axum_autodoc::DocHandler;
+///
+/// fn documented<H: DocHandler<Args>, Args>(_handler: H) {}
+///
+/// async fn find_user(Path(id): Path<u32>) -> Json<u32> {
+///     Json(id)
+/// }
+///
+/// documented(find_user);
+/// ```
 pub trait DocHandler<Args> {
+    /// Describes the handler's inputs, then its output, into the operation.
     fn describe(cx: &mut DocContext<'_>);
 }
 

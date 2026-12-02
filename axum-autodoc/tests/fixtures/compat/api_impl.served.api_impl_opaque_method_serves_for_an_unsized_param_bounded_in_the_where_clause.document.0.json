@@ -1,0 +1,49 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/slice": {
+      "get": {
+        "summary": "Get slice",
+        "operationId": "getSlice",
+        "responses": {
+          "200": {
+            "description": "n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/str": {
+      "get": {
+        "summary": "Boxed",
+        "operationId": "Boxed",
+        "responses": {
+          "200": {
+            "description": "n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

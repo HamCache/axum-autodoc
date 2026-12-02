@@ -1,6 +1,8 @@
 #![cfg(all(feature = "ts", not(autodoc_disabled)))]
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use axum::Json;
 use axum::extract::{Form, Path};
 use axum_autodoc::openapi::{
@@ -61,7 +63,7 @@ fn form_body_is_sent_urlencoded() {
     let d = dir("form");
     let (ok, out) = bun(
         &d,
-        &typescript_client(&router.document()),
+        &typescript_client(&common::document(&router)),
         r#"import { createClient } from "./api.ts";
 const seen: Record<string, string> = {};
 const fetch = async (url: string, init: RequestInit) => {
@@ -102,7 +104,7 @@ fn static_segment_named_name_beside_param() {
     let d = dir("assign");
     let (ok, out) = bun(
         &d,
-        &typescript_client(&router.document()),
+        &typescript_client(&common::document(&router)),
         r#"import { createClient } from "./api.ts";
 createClient("http://x");
 "#,
@@ -125,7 +127,11 @@ async fn client() -> Json<Client> {
 fn schema_named_client_type_checks() {
     let router = ApiRouter::<()>::new().get("/clients", client);
     let d = dir("tsc");
-    std::fs::write(d.join("api.ts"), typescript_client(&router.document())).unwrap();
+    std::fs::write(
+        d.join("api.ts"),
+        typescript_client(&common::document(&router)),
+    )
+    .unwrap();
     let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
     let out = Command::new(tsc)
         .args([
@@ -174,7 +180,7 @@ async fn item() -> Json<Item> {
 #[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
 fn flattened_enum_keeps_struct_properties() {
     let router = ApiRouter::<()>::new().get("/items", item);
-    let ts = typescript_client(&router.document());
+    let ts = typescript_client(&common::document(&router));
     let start = ts.find("export type Item = ").unwrap();
     let rest = &ts[start..];
     let end = rest[1..].find("export ").map_or(rest.len(), |e| e + 1);
@@ -197,7 +203,7 @@ async fn tags() -> Json<Vec<Option<Tag>>> {
 fn array_of_nullable_inline_object_type_checks() {
     let router = ApiRouter::<()>::new().get("/tags", tags);
     let d = dir("wrap");
-    let client = typescript_client(&router.document());
+    let client = typescript_client(&common::document(&router));
     std::fs::write(d.join("api.ts"), &client).unwrap();
     let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
     std::fs::write(d.join("check.ts"), "import type { Client } from \"./api.ts\";\nexport const v: Extract<Awaited<ReturnType<Client[\"tags\"][\"get\"]>>, { status: 200 }>[\"data\"] = [null];\n").unwrap();
@@ -247,7 +253,7 @@ fn differing_param_names_share_one_level() {
     let router = ApiRouter::<()>::new()
         .get("/a/{x}", a_x)
         .get("/a/{y}/b", a_y);
-    let ts = typescript_client(&router.document());
+    let ts = typescript_client(&common::document(&router));
     let _app = router.try_finish(()).unwrap();
     let lines: Vec<&str> = ts.lines().filter(|l| l.contains("p0")).collect();
     assert!(
@@ -1467,7 +1473,10 @@ fn runtime_alone_has_no_unused_declarations() {
 #[ignore = "needs e2e/node_modules; CI's e2e job runs it with --ignored"]
 fn client_without_sockets_path_params_or_dates_has_no_unused_declarations() {
     let router = ApiRouter::<()>::new().get("/tags", tags);
-    assert_no_unused_declarations("unused-plain", &typescript_client(&router.document()));
+    assert_no_unused_declarations(
+        "unused-plain",
+        &typescript_client(&common::document(&router)),
+    );
 }
 
 #[test]
@@ -1517,7 +1526,7 @@ const room = await call({ kind: "Room", at: "2026-11-30T10:00:00Z" });
 if (room.at !== "2026-11-30T10:00:00Z") throw new Error(`Room.at typed string arrived as ${Object.prototype.toString.call(room.at)}`);
 "#;
     let d = dir("tagged-newtype");
-    let (ok, out) = bun(&d, &typescript_client(&router.document()), script);
+    let (ok, out) = bun(&d, &typescript_client(&common::document(&router)), script);
     std::fs::remove_dir_all(d).unwrap();
     assert!(ok, "{out}");
 }
@@ -1777,7 +1786,7 @@ mod typed_error_runtime {
     #[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
     async fn error_value_follows_the_response_media_type() {
         let app = ApiRouter::<()>::new().post("/users", create_user);
-        let client = typescript_client(&app.document());
+        let client = typescript_client(&common::document(&app));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let served = tokio::spawn(async move {

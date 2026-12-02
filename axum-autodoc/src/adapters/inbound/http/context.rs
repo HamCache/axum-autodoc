@@ -6,6 +6,60 @@ use axum::http::StatusCode;
 use schemars::JsonSchema;
 use std::collections::BTreeMap;
 
+/// What every `describe` receives: through it an input, output or typed error adds bodies,
+/// parameters, responses and security requirements to the operation of its route.
+///
+/// Schemas added through it are registered in the router's registry, so a named type becomes a
+/// `$ref` to `#/components/schemas`.
+///
+/// ```
+/// use axum::extract::FromRequestParts;
+/// use axum::http::request::Parts;
+/// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+/// use schemars::JsonSchema;
+/// use std::convert::Infallible;
+///
+/// #[derive(JsonSchema)]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// #[derive(JsonSchema)]
+/// struct Rename {
+///     name: String,
+/// }
+///
+/// #[derive(JsonSchema)]
+/// struct ApiError {
+///     message: String,
+/// }
+///
+/// struct RenameUser;
+///
+/// impl<S: Send + Sync> FromRequestParts<S> for RenameUser {
+///     type Rejection = Infallible;
+///
+///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+///         Ok(Self)
+///     }
+/// }
+///
+/// impl DocInput for RenameUser {
+///     fn describe(cx: &mut DocContext<'_>) {
+///         cx.path_params_from::<UserPath>();
+///         cx.body::<Rename>("application/json");
+///         cx.json_response::<ApiError>(404, "No such user");
+///     }
+/// }
+///
+/// async fn rename(_input: RenameUser) {}
+///
+/// let document = ApiRouter::<()>::new().put("/users/{id}", rename).document();
+/// let (_, _, operation) = document.operations().next().unwrap();
+/// assert_eq!(operation.parameters[0].name, "id");
+/// assert!(operation.request_body.is_some());
+/// assert!(operation.responses.contains_key(&404));
+/// ```
 #[derive(Debug)]
 pub struct DocContext<'a> {
     method: Method,
@@ -61,50 +115,135 @@ impl<'a> DocContext<'a> {
         self.operation.require_one_of(&alternatives);
     }
 
+    /// The method of the operation being described.
     pub fn method(&self) -> Method {
         self.method
     }
 
+    /// The names of the path parameters in the route, in order: `["id"]` for `/users/{id}`.
     pub fn path_params(&self) -> &[String] {
         self.path.params()
     }
 
+    /// The operation itself, for what the other methods do not cover.
+    ///
+    /// The disabled build leaves this method out; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
+    ///
+    /// ```
+    /// use axum::extract::FromRequestParts;
+    /// use axum::http::request::Parts;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+    /// use std::convert::Infallible;
+    ///
+    /// struct Legacy;
+    ///
+    /// impl<S: Send + Sync> FromRequestParts<S> for Legacy {
+    ///     type Rejection = Infallible;
+    ///
+    ///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+    ///         Ok(Self)
+    ///     }
+    /// }
+    ///
+    /// impl DocInput for Legacy {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         let operation = cx.operation();
+    ///         operation.deprecated = true;
+    ///         operation.summary = Some("Kept for old clients".to_string());
+    ///     }
+    /// }
+    ///
+    /// async fn old(_input: Legacy) {}
+    ///
+    /// let document = ApiRouter::<()>::new().get("/old", old).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// assert!(operation.deprecated);
+    /// assert_eq!(operation.summary.as_deref(), Some("Kept for old clients"));
+    /// ```
     pub fn operation(&mut self) -> &mut Operation {
         &mut self.operation
     }
 
+    /// `T`'s request schema, registered as a component when `T` is a named type.
     pub fn input_schema<T: JsonSchema + ?Sized>(&mut self) -> Json {
         self.schemas.input::<T>()
     }
 
+    /// `T`'s response schema, registered as a component when `T` is a named type.
     pub fn output_schema<T: JsonSchema + ?Sized>(&mut self) -> Json {
         self.schemas.output::<T>()
     }
 
+    /// `T`'s request schema written inline, with no `$ref` at its top.
     pub fn inline_input_schema<T: JsonSchema + ?Sized>(&mut self) -> Json {
         self.schemas.inline_input::<T>()
     }
 
+    /// Documents a required request body of `content_type` with `T`'s request schema.
     pub fn body<T: JsonSchema + ?Sized>(&mut self, content_type: &str) {
         let schema = self.input_schema::<T>();
         self.operation.set_request_body(content_type, schema, true);
     }
 
+    /// Documents a required request body of `content_type` with `schema`.
+    ///
+    /// The disabled build has no `openapi::Json` to build `schema` from; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
+    ///
+    /// ```
+    /// use axum::extract::FromRequestParts;
+    /// use axum::http::request::Parts;
+    /// use axum_autodoc::openapi::Json;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+    /// use std::convert::Infallible;
+    ///
+    /// fn binary() -> Json {
+    ///     Json::object([("type", Json::string("string")), ("format", Json::string("binary"))])
+    /// }
+    ///
+    /// struct Avatar;
+    ///
+    /// impl<S: Send + Sync> FromRequestParts<S> for Avatar {
+    ///     type Rejection = Infallible;
+    ///
+    ///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+    ///         Ok(Self)
+    ///     }
+    /// }
+    ///
+    /// impl DocInput for Avatar {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         cx.raw_body("image/png", binary());
+    ///     }
+    /// }
+    ///
+    /// async fn upload(_input: Avatar) {}
+    ///
+    /// let document = ApiRouter::<()>::new().put("/avatar", upload).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// let body = operation.request_body.as_ref().unwrap();
+    /// assert!(body.required);
+    /// assert_eq!(body.content["image/png"].schema, binary());
+    /// ```
     pub fn raw_body(&mut self, content_type: &str, schema: Json) {
         self.operation.set_request_body(content_type, schema, true);
     }
 
+    /// Documents a response for `status` with no content; an empty `description` becomes the
+    /// status's reason phrase.
     pub fn response(&mut self, status: u16, description: &str) {
         let description = describe_status(status, description);
         self.operation
             .add_response(status, Response::empty(&description));
     }
 
+    /// Documents a response for `status` whose `content_type` body has `T`'s response schema.
     pub fn content_response<T: JsonSchema + ?Sized>(&mut self, status: u16, content_type: &str) {
         let schema = self.output_schema::<T>();
         self.raw_response(status, content_type, schema);
     }
 
+    /// Documents an `application/json` response for `status` with `T`'s response schema; an empty
+    /// `description` becomes the status's reason phrase.
     pub fn json_response<T: JsonSchema + ?Sized>(&mut self, status: u16, description: &str) {
         let schema = self.output_schema::<T>();
         let description = describe_status(status, description);
@@ -114,12 +253,46 @@ impl<'a> DocContext<'a> {
         );
     }
 
+    /// Documents one `application/json` response with `T`'s schema for each `(status,
+    /// description)`.
     pub fn error_responses<T: JsonSchema + ?Sized>(&mut self, responses: &[(u16, &str)]) {
         for (status, description) in responses {
             self.json_response::<T>(*status, description);
         }
     }
 
+    /// Documents a response for `status` whose `content_type` body has `schema`.
+    ///
+    /// The disabled build has no `openapi::Json` to build `schema` from; the [compile-time switch guide](https://axum-autodoc.hamcache.work/guide/compile-time-switch) lists what it removes.
+    ///
+    /// ```
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::openapi::Json;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocOutput};
+    ///
+    /// struct Csv;
+    ///
+    /// impl IntoResponse for Csv {
+    ///     fn into_response(self) -> Response {
+    ///         ([("content-type", "text/csv")], "id,name\n1,Ann\n").into_response()
+    ///     }
+    /// }
+    ///
+    /// impl DocOutput for Csv {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         cx.raw_response(200, "text/csv", Json::object([("type", Json::string("string"))]));
+    ///     }
+    /// }
+    ///
+    /// async fn export() -> Csv {
+    ///     Csv
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new().get("/export", export).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// let schema = &operation.responses[&200].content["text/csv"].schema;
+    /// assert_eq!(schema.get("type").and_then(Json::as_str), Some("string"));
+    /// ```
     pub fn raw_response(&mut self, status: u16, content_type: &str, schema: Json) {
         let description = describe_status(status, "");
         self.operation.add_response(
@@ -128,6 +301,8 @@ impl<'a> DocContext<'a> {
         );
     }
 
+    /// Documents the route's path parameters from `T`: the fields of a struct, the items of a
+    /// tuple, the values of a map, or `T` itself for every parameter.
     pub fn path_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
         let names = self.path.params().to_vec();
@@ -164,6 +339,7 @@ impl<'a> DocContext<'a> {
         }
     }
 
+    /// Documents one query parameter per field of `T`, required when the field is.
     pub fn query_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
         for (name, field) in self.input_fields(&inline) {
@@ -180,6 +356,8 @@ impl<'a> DocContext<'a> {
         )
     }
 
+    /// Registers the security scheme `scheme` under `name`, unless one is already registered
+    /// there, and requires it for this operation.
     pub fn security_scheme(&mut self, name: &str, scheme: SecurityScheme) {
         self.security_schemes
             .entry(name.to_string())
@@ -187,6 +365,7 @@ impl<'a> DocContext<'a> {
         self.operation.require_security(name);
     }
 
+    /// Requires the security scheme registered under `name` for this operation.
     pub fn require_security(&mut self, name: &str) {
         self.operation.require_security(name);
     }

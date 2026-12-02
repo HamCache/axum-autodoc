@@ -14,7 +14,7 @@ struct Limit {
 }
 
 fn document_of(router: &ApiRouter<()>) -> Value {
-    serde_json::to_value(router.document()).expect("document serializes")
+    serde_json::to_value(common::document(router)).expect("document serializes")
 }
 
 struct SlowDown;

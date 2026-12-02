@@ -78,7 +78,11 @@ pub use meta::{RouteMeta, example_value, scope_key};
 pub use output::{DocError, DocOutput};
 #[cfg(not(autodoc_disabled))]
 pub use router::{ApiRouter, FinishError};
+#[cfg(all(feature = "extra", not(autodoc_disabled)))]
+pub use typed_routing::DocTypedHandler;
 
+#[cfg(all(feature = "extra", autodoc_disabled))]
+pub use disabled::DocTypedHandler;
 #[cfg(all(feature = "macros", autodoc_disabled))]
 pub use disabled::describe_response;
 #[cfg(autodoc_disabled)]

@@ -1,5 +1,7 @@
 #![cfg(not(autodoc_disabled))]
 
+mod common;
+
 use axum::Json;
 use axum_autodoc::openapi::{Document, OAuthFlow, OAuthFlows};
 use axum_autodoc::{ApiRouter, Detail, OpenApi, SecurityScheme};
@@ -78,7 +80,7 @@ fn oauth2(flows: OAuthFlows) -> SecurityScheme {
 }
 
 fn schemes_of(openapi: OpenApi) -> Document {
-    ApiRouter::<()>::new().openapi(openapi).document()
+    common::document(&ApiRouter::<()>::new().openapi(openapi))
 }
 
 #[test]
@@ -87,7 +89,7 @@ fn detail_response_with_matches_the_macro() {
         .get("/users/{id}", find_user)
         .detail(&Detail::new().response_with::<Json<Limit>>(429, "slow down"));
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["paths"]["/users/{id}"]["get"]["responses"]["429"],
@@ -110,7 +112,7 @@ fn header_schemas_are_walked_by_the_schema_visitors() {
         .get("/users/{id}", find_user)
         .detail(&Detail::new().response_header::<Tier>(200, "x-tier", "The caller's plan"));
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["paths"]["/users/{id}"]["get"]["responses"]["200"]["headers"]["x-tier"],
@@ -129,7 +131,7 @@ fn header_schemas_are_walked_by_the_schema_visitors() {
 fn schemars_examples_pass_through() {
     let router = ApiRouter::<()>::new().get("/pages/first", first_page);
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["components"]["schemas"]["Page"]["properties"]["size"]["examples"],
@@ -143,7 +145,7 @@ fn response_example_documented_by_name() {
         .get("/users/{id}", find_user)
         .detail(&Detail::new().response_example(200, "ann", json!({"name": "ann"})));
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["paths"]["/users/{id}"]["get"]["responses"]["200"]["content"]["application/json"]
@@ -158,7 +160,7 @@ fn request_example_documented_by_name() {
         .post("/users", create_user)
         .detail(&Detail::new().request_example("small", json!({"size": 1})));
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["paths"]["/users"]["post"]["requestBody"]["content"]["application/json"]["examples"]
@@ -178,7 +180,7 @@ fn oauth2_scheme_with_scopes_documented() {
         .get("/users/{id}", find_user)
         .detail(&Detail::new().security_scopes("oauth", ["read"]));
 
-    let document = as_json(&router.document());
+    let document = as_json(&common::document(&router));
 
     assert_eq!(
         document["components"]["securitySchemes"]["oauth"],
@@ -280,7 +282,7 @@ mod extra {
             .get("/users/{id}", find_user)
             .detail(&Detail::new().response_with::<(TypedHeader<ETag>, Json<User>)>(200, "ok"));
 
-        let document = as_json(&router.document());
+        let document = as_json(&common::document(&router));
         let response = &document["paths"]["/users/{id}"]["get"]["responses"]["200"];
 
         assert_eq!(response["headers"]["etag"]["required"], true);

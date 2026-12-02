@@ -1,4 +1,5 @@
 use super::errors::{InvalidEmail, InvalidName};
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -54,6 +55,7 @@ pub struct User {
     pub id: UserId,
     pub name: Name,
     pub email: Email,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

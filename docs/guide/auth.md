@@ -112,8 +112,27 @@ An operation's `security` is a list of alternatives: any one object in it is eno
 
 - **Required schemes go into one object.** A required input (`Auth<C>`, an extractor whose `describe` calls `cx.security_scheme` or `cx.require_security`), a route's `.detail(Detail::new().security(..))` and a group's `.guard(..)` each add their scheme to it. `Auth<C>` beside the `ApiKey` extractor below gives `[{ apiKeyAuth: [], bearerAuth: [] }]`: the request needs both.
 - **`Either` sides and `Option` are alternatives.** Each side of an `Either`, and for an `Option<T>` both `T` and nothing, is a separate object, and the required schemes are added to every one of them. `Either<Auth<C>, ApiKey>` alone gives `[{ apiKeyAuth: [] }, { bearerAuth: [] }]`; with `.security("tenant")` on the route it gives `[{ apiKeyAuth: [], tenant: [] }, { bearerAuth: [], tenant: [] }]`.
-- **The anonymous `{}` is left only when nothing is required.** An alternative that needs no security holds just the required schemes, so `Option<Auth<C>>` alone gives `[{}, { bearerAuth: [] }]`, and with `.security("apiKey")` on the route `[{ apiKey: [] }, { apiKey: [], bearerAuth: [] }]`.
+- **The anonymous `{}` is left only when nothing is required.** An alternative that needs no security holds just the required schemes, so `Option<Auth<C>>` alone gives `[{}, { bearerAuth: [] }]`, and with `.security("apiKeyAuth")` on the route `[{ apiKeyAuth: [] }, { apiKeyAuth: [], bearerAuth: [] }]`.
 - **Order.** Objects with fewer schemes come first, then by scheme name, and a duplicate is dropped.
+
+An `Either` input, with `ApiKey` the extractor of [API keys](#api-keys):
+
+```rust
+async fn either_auth(_auth: Either<Auth<Claims>, ApiKey>) -> &'static str {
+    "ok"
+}
+```
+
+An optional `Auth<C>` on a route that also requires the `apiKeyAuth` scheme:
+
+```rust
+async fn me_keyed(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
+    Json(auth.map(|Auth(claims)| claims.sub))
+}
+
+.get("/me/keyed", me_keyed)
+.detail(&Detail::new().security("apiKeyAuth"))
+```
 
 A public route keeps `security: []`.
 

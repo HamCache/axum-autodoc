@@ -1,0 +1,44 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/wrapped": {
+      "get": {
+        "summary": "Wrapped",
+        "operationId": "wrapped",
+        "responses": {
+          "429": {
+            "description": "slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Limit"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Limit": {
+        "properties": {
+          "retry_after": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retry_after"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

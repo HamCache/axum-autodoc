@@ -1,0 +1,105 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/a": {
+      "get": {
+        "summary": "Show",
+        "operationId": "show",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/b": {
+      "get": {
+        "summary": "Get b",
+        "operationId": "getB",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree2"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/c": {
+      "get": {
+        "summary": "Get c",
+        "operationId": "getC",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree2"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Tree": {
+        "properties": {
+          "kids": {
+            "items": {
+              "$ref": "#/components/schemas/Tree"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kids"
+        ],
+        "type": "object"
+      },
+      "Tree2": {
+        "properties": {
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kids": {
+            "items": {
+              "$ref": "#/components/schemas/Tree2"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kids"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

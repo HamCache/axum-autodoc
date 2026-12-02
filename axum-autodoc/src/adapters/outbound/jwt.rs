@@ -7,15 +7,19 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 use thiserror::Error;
 
+/// A key or secret `JwtKeys` could not use: it is malformed, or its algorithm does not fit the kind of key.
 #[derive(Debug, Error)]
 #[error("invalid JWT key: {0}")]
 pub struct InvalidJwtSecret(#[source] jsonwebtoken::errors::Error);
 
+/// Why `JwtKeys::sign` could not issue a token.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum SignTokenError {
+    /// The keys are verify-only and hold no private key.
     #[error("cannot sign token: this key set is verify-only and has no private key")]
     VerifyOnly,
+    /// The claims could not be encoded or signed.
     #[error("cannot sign token: {0}")]
     Encode(#[source] jsonwebtoken::errors::Error),
 }
@@ -27,6 +31,37 @@ struct Keys {
     validation: Validation,
 }
 
+/// The keys `Auth` verifies bearer tokens with and `sign` issues them with.
+///
+/// Build it from an HMAC secret, from a PEM key pair, or from a public key alone, which verifies but cannot sign. Put it in the router's state and make it reachable through `FromRef` so `Auth` finds it. Clones share the same keys.
+///
+/// A service that issues tokens holds the key pair, and a service that only checks them holds the public key:
+///
+/// ```
+/// use axum_autodoc::JwtKeys;
+/// use axum_autodoc::error::SignTokenError;
+/// use axum_autodoc::jsonwebtoken::Algorithm;
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let issuer = JwtKeys::rsa_pem(
+///     include_bytes!("../../../tests/keys/rsa-test-private.pem"),
+///     include_bytes!("../../../tests/keys/rsa-test-public.pem"),
+///     Algorithm::RS256,
+/// )?;
+/// let token = issuer.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
+/// assert_eq!(token.split('.').count(), 3);
+///
+/// let checker = JwtKeys::rsa_verifier_pem(
+///     include_bytes!("../../../tests/keys/rsa-test-public.pem"),
+///     Algorithm::RS256,
+/// )?;
+/// assert!(matches!(
+///     checker.sign(&serde_json::json!({ "sub": "ann" })),
+///     Err(SignTokenError::VerifyOnly)
+/// ));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Clone)]
 pub struct JwtKeys {
     keys: Arc<Keys>,
@@ -41,10 +76,24 @@ impl std::fmt::Debug for JwtKeys {
 }
 
 impl JwtKeys {
+    /// HMAC keys with HS256 from `secret`. Shorthand for `JwtKeys::hmac(secret, Algorithm::HS256)`.
     pub fn hs256(secret: &[u8]) -> Result<Self, InvalidJwtSecret> {
         Self::hmac(secret, Algorithm::HS256)
     }
 
+    /// HMAC keys from `secret` with `algorithm`, which must be HS256, HS384 or HS512.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::jsonwebtoken::{Algorithm, decode_header};
+    ///
+    /// let keys = JwtKeys::hmac(b"a secret of enough length", Algorithm::HS384)?;
+    /// let token = keys.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
+    /// assert_eq!(decode_header(&token)?.alg, Algorithm::HS384);
+    ///
+    /// assert!(JwtKeys::hmac(b"a secret of enough length", Algorithm::RS256).is_err());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn hmac(secret: &[u8], algorithm: Algorithm) -> Result<Self, InvalidJwtSecret> {
         require_family(algorithm, AlgorithmFamily::Hmac)?;
         Ok(Self {
@@ -57,6 +106,19 @@ impl JwtKeys {
         })
     }
 
+    /// A signing and verifying pair from PEM-encoded RSA keys; `algorithm` must be an RSA one. Fails when the two keys do not match.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::jsonwebtoken::Algorithm;
+    ///
+    /// let private_pem = include_bytes!("../../../tests/keys/rsa-test-private.pem");
+    /// let public_pem = include_bytes!("../../../tests/keys/rsa-test-public.pem");
+    /// assert!(JwtKeys::rsa_pem(private_pem, public_pem, Algorithm::RS256).is_ok());
+    ///
+    /// let other_public_pem = include_bytes!("../../../tests/keys/rsa-other-test-public.pem");
+    /// assert!(JwtKeys::rsa_pem(private_pem, other_public_pem, Algorithm::RS256).is_err());
+    /// ```
     pub fn rsa_pem(
         private_pem: &[u8],
         public_pem: &[u8],
@@ -68,6 +130,17 @@ impl JwtKeys {
         Self::assemble_pair(encoding, decoding, algorithm)
     }
 
+    /// A signing and verifying pair from PEM-encoded EC keys; `algorithm` must be ES256 or ES384 and fit the key's curve. Fails when the two keys do not match.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::jsonwebtoken::Algorithm;
+    ///
+    /// let private_pem = include_bytes!("../../../tests/keys/ec-test-private.pem");
+    /// let public_pem = include_bytes!("../../../tests/keys/ec-test-public.pem");
+    /// assert!(JwtKeys::ec_pem(private_pem, public_pem, Algorithm::ES256).is_ok());
+    /// assert!(JwtKeys::ec_pem(private_pem, public_pem, Algorithm::ES384).is_err());
+    /// ```
     pub fn ec_pem(
         private_pem: &[u8],
         public_pem: &[u8],
@@ -80,12 +153,42 @@ impl JwtKeys {
         Self::assemble_pair(encoding, decoding, algorithm)
     }
 
+    /// A signing and verifying pair from PEM-encoded Ed25519 keys, using `EdDSA`. Fails when the two keys do not match.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    ///
+    /// let keys = JwtKeys::ed_pem(
+    ///     include_bytes!("../../../tests/keys/ed-test-private.pem"),
+    ///     include_bytes!("../../../tests/keys/ed-test-public.pem"),
+    /// )?;
+    /// let token = keys.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
+    /// assert_eq!(token.split('.').count(), 3);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn ed_pem(private_pem: &[u8], public_pem: &[u8]) -> Result<Self, InvalidJwtSecret> {
         let encoding = EncodingKey::from_ed_pem(private_pem).map_err(InvalidJwtSecret)?;
         let decoding = DecodingKey::from_ed_pem(public_pem).map_err(InvalidJwtSecret)?;
         Self::assemble_pair(encoding, decoding, Algorithm::EdDSA)
     }
 
+    /// Verify-only keys from a PEM-encoded RSA public key; `algorithm` must be an RSA one. `sign` answers `SignTokenError::VerifyOnly`.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::error::SignTokenError;
+    /// use axum_autodoc::jsonwebtoken::Algorithm;
+    ///
+    /// let keys = JwtKeys::rsa_verifier_pem(
+    ///     include_bytes!("../../../tests/keys/rsa-test-public.pem"),
+    ///     Algorithm::RS256,
+    /// )?;
+    /// assert!(matches!(
+    ///     keys.sign(&serde_json::json!({ "sub": "ann" })),
+    ///     Err(SignTokenError::VerifyOnly)
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn rsa_verifier_pem(
         public_pem: &[u8],
         algorithm: Algorithm,
@@ -95,6 +198,23 @@ impl JwtKeys {
         Ok(Self::assemble(None, decoding, algorithm))
     }
 
+    /// Verify-only keys from a PEM-encoded EC public key; `algorithm` must be ES256 or ES384 and fit the key's curve. `sign` answers `SignTokenError::VerifyOnly`.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::error::SignTokenError;
+    /// use axum_autodoc::jsonwebtoken::Algorithm;
+    ///
+    /// let keys = JwtKeys::ec_verifier_pem(
+    ///     include_bytes!("../../../tests/keys/ec384-test-public.pem"),
+    ///     Algorithm::ES384,
+    /// )?;
+    /// assert!(matches!(
+    ///     keys.sign(&serde_json::json!({ "sub": "ann" })),
+    ///     Err(SignTokenError::VerifyOnly)
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn ec_verifier_pem(
         public_pem: &[u8],
         algorithm: Algorithm,
@@ -105,6 +225,19 @@ impl JwtKeys {
         Ok(Self::assemble(None, decoding, algorithm))
     }
 
+    /// Verify-only keys from a PEM-encoded Ed25519 public key, using `EdDSA`. `sign` answers `SignTokenError::VerifyOnly`.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::error::SignTokenError;
+    ///
+    /// let keys = JwtKeys::ed_verifier_pem(include_bytes!("../../../tests/keys/ed-test-public.pem"))?;
+    /// assert!(matches!(
+    ///     keys.sign(&serde_json::json!({ "sub": "ann" })),
+    ///     Err(SignTokenError::VerifyOnly)
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn ed_verifier_pem(public_pem: &[u8]) -> Result<Self, InvalidJwtSecret> {
         let decoding = DecodingKey::from_ed_pem(public_pem).map_err(InvalidJwtSecret)?;
         Ok(Self::assemble(None, decoding, Algorithm::EdDSA))
@@ -153,6 +286,67 @@ impl JwtKeys {
         }
     }
 
+    /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm. Returns the adjusted keys.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::extract::FromRef;
+    /// use axum::http::{Request, StatusCode};
+    /// use axum_autodoc::{ApiRouter, Auth, JwtKeys};
+    /// use serde::Deserialize;
+    /// use tower::ServiceExt;
+    ///
+    /// #[derive(Clone)]
+    /// struct AppState {
+    ///     jwt: JwtKeys,
+    /// }
+    ///
+    /// impl FromRef<AppState> for JwtKeys {
+    ///     fn from_ref(state: &AppState) -> Self {
+    ///         state.jwt.clone()
+    ///     }
+    /// }
+    ///
+    /// #[derive(Deserialize)]
+    /// struct Claims {
+    ///     sub: String,
+    /// }
+    ///
+    /// async fn me(Auth(claims): Auth<Claims>) -> String {
+    ///     claims.sub
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let keys = JwtKeys::hs256(b"a secret of enough length")?.with_validation(|validation| {
+    ///     validation.set_audience(&["billing"]);
+    ///     validation.set_issuer(&["https://auth.example.com"]);
+    ///     validation.leeway = 30;
+    /// });
+    /// let app: axum::Router = ApiRouter::new()
+    ///     .get("/me", me)
+    ///     .finish(AppState { jwt: keys.clone() });
+    ///
+    /// let status = |audience: &'static str| {
+    ///     let token = keys.sign(&serde_json::json!({
+    ///         "sub": "ann",
+    ///         "aud": audience,
+    ///         "iss": "https://auth.example.com",
+    ///         "exp": 4_102_444_800_u64,
+    ///     }));
+    ///     let app = app.clone();
+    ///     async move {
+    ///         let request = Request::get("/me")
+    ///             .header("authorization", format!("Bearer {}", token?))
+    ///             .body(Body::empty())?;
+    ///         Ok::<_, Box<dyn std::error::Error>>(app.oneshot(request).await?.status())
+    ///     }
+    /// };
+    /// assert_eq!(status("billing").await?, StatusCode::OK);
+    /// assert_eq!(status("shipping").await?, StatusCode::UNAUTHORIZED);
+    /// # Ok(())
+    /// # }
+    /// ```
     #[must_use]
     pub fn with_validation(self, configure: impl FnOnce(&mut Validation)) -> Self {
         let mut validation = self.keys.validation.clone();
@@ -167,6 +361,18 @@ impl JwtKeys {
         }
     }
 
+    /// Signs `claims` into a compact JWT with the key's algorithm.
+    ///
+    /// Fails with `SignTokenError::VerifyOnly` when the keys hold no private key.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    ///
+    /// let keys = JwtKeys::hs256(b"a secret of enough length")?;
+    /// let token = keys.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
+    /// assert_eq!(token.split('.').count(), 3);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn sign<C: Serialize>(&self, claims: &C) -> Result<String, SignTokenError> {
         let encoding = self
             .keys
@@ -176,6 +382,8 @@ impl JwtKeys {
         jsonwebtoken::encode(&self.keys.header, claims, encoding).map_err(SignTokenError::Encode)
     }
 
+    /// A verifier for tokens whose claims decode into `C`, built on these keys.
+    #[doc(hidden)]
     pub fn verifier<C>(&self) -> JwtVerifier<C> {
         JwtVerifier {
             keys: self.clone(),

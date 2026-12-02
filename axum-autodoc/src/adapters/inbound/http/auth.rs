@@ -14,6 +14,43 @@ use std::sync::Arc;
 
 pub const BEARER_AUTH: &str = "bearerAuth";
 
+/// The bearer extractor: verifies a JWT with the `JwtKeys` in state and decodes its claims into
+/// `C`.
+///
+/// A missing or invalid token gets 401 without saying why; `Option<Auth<C>>` makes the token
+/// optional. Documented as the `bearerAuth` security scheme and a request rejection for 401.
+///
+/// ```
+/// use axum::extract::FromRef;
+/// use axum_autodoc::{ApiRouter, Auth, JwtKeys};
+/// use serde::Deserialize;
+///
+/// #[derive(Clone)]
+/// struct AppState {
+///     jwt: JwtKeys,
+/// }
+///
+/// impl FromRef<AppState> for JwtKeys {
+///     fn from_ref(state: &AppState) -> Self {
+///         state.jwt.clone()
+///     }
+/// }
+///
+/// #[derive(Deserialize)]
+/// struct Claims {
+///     sub: String,
+/// }
+///
+/// async fn me(Auth(claims): Auth<Claims>) -> String {
+///     claims.sub
+/// }
+///
+/// # fn main() -> Result<(), axum_autodoc::error::InvalidJwtSecret> {
+/// let state = AppState { jwt: JwtKeys::hs256(b"a secret of at least 32 bytes long")? };
+/// let app: axum::Router = ApiRouter::new().get("/me", me).finish(state);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Auth<C>(pub C);
 

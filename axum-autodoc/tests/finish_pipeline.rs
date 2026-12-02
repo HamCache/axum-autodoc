@@ -11,7 +11,7 @@ use axum_autodoc::error::FinishError;
 use axum_autodoc::openapi::Document;
 use axum_autodoc::routing::{MethodFilter, any, get_service, on_service};
 use axum_autodoc::{ApiRouter, DocsPage, DocsRenderer, Method, OpenApi, Provider};
-use common::get;
+use common::{PinDocument, get};
 use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::path::PathBuf;
@@ -87,7 +87,7 @@ async fn transform_runs_before_serve_export_and_client() {
             }),
     );
     #[cfg(feature = "ts")]
-    let client = axum_autodoc::typescript_client(&router.document());
+    let client = axum_autodoc::typescript_client(&common::document(&router));
     let app = router.try_finish(()).unwrap();
 
     let served = get(&app, "/openapi/json").await.json();
@@ -141,7 +141,7 @@ async fn export_spec_failure_is_returned_or_printed() {
     let target = format!("{blocker}/openapi.json");
     let openapi = || OpenApi::new().export_spec(&target).export_in_release(true);
 
-    let error = pinged(openapi()).try_finish(()).unwrap_err();
+    let error = pinged(openapi()).pinned().try_finish(()).unwrap_err();
     let app = pinged(openapi()).finish(());
 
     assert!(matches!(error, FinishError::Export(_)), "{error}");
@@ -153,6 +153,7 @@ async fn export_spec_failure_is_returned_or_printed() {
 async fn map_docs_layers_only_the_docs_routes() {
     let app = pinged(OpenApi::new())
         .map_docs(|docs| docs.layer(from_fn(deny)))
+        .pinned()
         .finish(());
 
     assert_eq!(get(&app, "/openapi").await.status, StatusCode::UNAUTHORIZED);
@@ -174,12 +175,14 @@ async fn docs_route_conflict_returns_route_conflict() {
         ApiRouter::new()
             .get("/openapi/json", mine)
             .get("/ping", ping)
+            .pinned()
     };
 
     let error = conflicting().try_finish(()).unwrap_err();
     let app = conflicting().finish(());
     let nested = ApiRouter::new()
         .nest("/openapi", ApiRouter::new().get("/json", mine))
+        .pinned()
         .try_finish(())
         .unwrap_err();
 
@@ -203,6 +206,7 @@ async fn trailing_slash_twin_on_a_docs_path_returns_route_conflict() {
         ApiRouter::new()
             .route_with_tsr("/openapi/json/", axum_autodoc::routing::get(mine))
             .get("/ping", ping)
+            .pinned()
     };
 
     let error = conflicting().try_finish(()).unwrap_err();
@@ -212,6 +216,7 @@ async fn trailing_slash_twin_on_a_docs_path_returns_route_conflict() {
             "/openapi",
             ApiRouter::new().route_with_tsr("/json/", axum_autodoc::routing::get(mine)),
         )
+        .pinned()
         .try_finish(())
         .unwrap_err();
 
@@ -234,6 +239,7 @@ async fn a_service_route_on_a_docs_path_returns_route_conflict() {
         ApiRouter::new()
             .route_service("/openapi/json", served())
             .get("/ping", ping)
+            .pinned()
     };
 
     let error = conflicting().try_finish(()).unwrap_err();
@@ -242,10 +248,12 @@ async fn a_service_route_on_a_docs_path_returns_route_conflict() {
             "/openapi",
             ApiRouter::new().route_service("/json", served()),
         )
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let merged = ApiRouter::new()
         .merge(ApiRouter::new().route_service("/openapi/json", served()))
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let app = conflicting().finish(());
@@ -262,6 +270,7 @@ async fn a_service_route_on_a_docs_path_returns_route_conflict() {
 async fn a_method_service_on_a_docs_path_returns_route_conflict() {
     let error = ApiRouter::new()
         .route("/openapi/json", get_service(served()))
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let nested = ApiRouter::new()
@@ -269,6 +278,7 @@ async fn a_method_service_on_a_docs_path_returns_route_conflict() {
             "/openapi",
             ApiRouter::new().route("/json", get_service(served())),
         )
+        .pinned()
         .try_finish(())
         .unwrap_err();
 
@@ -280,6 +290,7 @@ async fn a_method_service_on_a_docs_path_returns_route_conflict() {
 async fn a_fallback_service_only_method_router_on_a_docs_path_returns_route_conflict() {
     let error = ApiRouter::new()
         .route("/openapi/json", any(mine).fallback_service(served()))
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let nested = ApiRouter::new()
@@ -287,6 +298,7 @@ async fn a_fallback_service_only_method_router_on_a_docs_path_returns_route_conf
             "/openapi",
             ApiRouter::new().route("/json", any(mine).fallback_service(served())),
         )
+        .pinned()
         .try_finish(())
         .unwrap_err();
 
@@ -298,6 +310,7 @@ async fn a_fallback_service_only_method_router_on_a_docs_path_returns_route_conf
 async fn a_served_only_on_route_on_a_docs_path_returns_route_conflict() {
     let error = ApiRouter::new()
         .route("/openapi", on_service(MethodFilter::POST, served()))
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let nested = ApiRouter::new()
@@ -306,6 +319,7 @@ async fn a_served_only_on_route_on_a_docs_path_returns_route_conflict() {
             ApiRouter::new().route("/", on_service(MethodFilter::POST, served())),
         )
         .openapi(OpenApi::new().path("/api"))
+        .pinned()
         .try_finish(())
         .unwrap_err();
 
@@ -317,15 +331,18 @@ async fn a_served_only_on_route_on_a_docs_path_returns_route_conflict() {
 async fn a_nested_service_claims_every_docs_path_under_its_prefix() {
     let at_docs_root = ApiRouter::new()
         .nest_service("/openapi", served())
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let through_nest = ApiRouter::new()
         .nest("/openapi", ApiRouter::new().nest_service("/json", served()))
+        .pinned()
         .try_finish(())
         .unwrap_err();
     let beside = ApiRouter::new()
         .nest_service("/static", served())
         .get("/ping", ping)
+        .pinned()
         .try_finish(())
         .unwrap();
 
@@ -351,6 +368,7 @@ async fn docs_routes_of_a_disabled_openapi_never_conflict() {
     let app = ApiRouter::new()
         .openapi(OpenApi::new().enabled(false))
         .get("/openapi/json", mine)
+        .pinned()
         .try_finish(())
         .unwrap();
 
@@ -363,9 +381,11 @@ async fn export_in_release_enables_exports_in_release_builds() {
     let forced = scratch.file("forced.json");
     let plain = scratch.file("plain.json");
     let _forced = pinged(OpenApi::new().export_spec(&forced).export_in_release(true))
+        .pinned()
         .try_finish(())
         .unwrap();
     let _plain = pinged(OpenApi::new().export_spec(&plain))
+        .pinned()
         .try_finish(())
         .unwrap();
 
@@ -394,6 +414,7 @@ async fn custom_renderer_serves_its_page() {
             .title("Shop")
             .provider(Provider::custom(MyRedoc)),
     )
+    .pinned()
     .finish(());
 
     let page = get(&app, "/openapi").await;
@@ -417,7 +438,7 @@ fn version_3_2_fields_written_under_3_2_and_dropped_below() {
                 .tag("Pets", "Pets"),
         )
         .get("/ping", ping);
-    let mut document = router.document();
+    let mut document = common::document(&router);
     document.self_url = Some("https://api.example.com/openapi.json".to_string());
     document.servers[0].name = Some("production".to_string());
     let tag = &mut document.tags[0];

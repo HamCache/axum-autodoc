@@ -28,7 +28,7 @@ async fn tunnel() {}
 #[tokio::test]
 async fn connect_documented_through_additional_operations_under_3_2_only() {
     let router = ApiRouter::new().route_method(Method::Connect, "/tunnel", tunnel);
-    let document = router.document();
+    let document = common::document(&router);
     let app = router.finish(());
 
     let current = as_version(document.clone(), "3.2.0");
@@ -84,7 +84,7 @@ async fn profile(_session: SessionCookie) -> &'static str {
 
 #[test]
 fn cookie_style_only_under_3_2() {
-    let document = ApiRouter::<()>::new().get("/profile", profile).document();
+    let document = common::document(&ApiRouter::<()>::new().get("/profile", profile));
     let parameter = |version| {
         as_version(document.clone(), version)["paths"]["/profile"]["get"]["parameters"][0].clone()
     };
@@ -130,7 +130,7 @@ async fn lines() -> Lines {
 
 #[test]
 fn sequential_media_type_with_parameters_gets_item_schema() {
-    let document = ApiRouter::<()>::new().get("/lines", lines).document();
+    let document = common::document(&ApiRouter::<()>::new().get("/lines", lines));
 
     let content =
         &as_version(document, "3.2.0")["paths"]["/lines"]["get"]["responses"]["200"]["content"];

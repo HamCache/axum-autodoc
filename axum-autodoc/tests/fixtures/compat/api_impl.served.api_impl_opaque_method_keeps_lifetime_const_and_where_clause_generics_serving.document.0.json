@@ -1,0 +1,33 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/w": {
+      "get": {
+        "summary": "Window",
+        "operationId": "Window",
+        "responses": {
+          "200": {
+            "description": "window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "format": "uint8",
+                    "maximum": 255,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

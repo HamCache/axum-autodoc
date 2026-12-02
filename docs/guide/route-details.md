@@ -184,4 +184,10 @@ Inside `group`, a route at `"/"` maps to the group prefix itself, so `/users` ab
 
 ## Plain axum routers
 
-`ApiRouter` has axum's services, fallbacks and layers directly ([Composing routers](/guide/composition#served-not-documented)), and `map_router(..)` still gives you the underlying `axum::Router` for anything else axum offers. Routes added there are served but not documented, and a path added there that collides with a docs route is axum's panic, not a `RouteConflict`, because the crate cannot read it.
+`ApiRouter` has axum's services, fallbacks and layers directly ([Composing routers](/guide/composition#served-not-documented)), and `map_router(..)` still gives you the underlying `axum::Router` for anything else axum offers:
+
+```rust
+.map_router(|router| router.route("/ping", axum::routing::get(plain)))
+```
+
+Routes added there are served but not documented, and a path added there that collides with a docs route is axum's panic, not a `RouteConflict`, because the crate cannot read it.

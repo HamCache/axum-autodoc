@@ -1,5 +1,6 @@
 use axum::extract::State;
-use axum::response::sse::KeepAlive;
+use axum::response::Sse;
+use axum::response::sse::{Event, KeepAlive};
 use axum_autodoc::{ApiRouter, EventStream, OpenApi, api};
 use futures_util::stream;
 use schemars::JsonSchema;
@@ -35,6 +36,23 @@ pub async fn user_events(State(state): State<AppState>) -> EventStream<UserEvent
     EventStream::new(events).keep_alive(KeepAlive::default())
 }
 
+#[api(
+    summary = "Follow user changes with axum's own Sse",
+    description = "The same events, from a raw stream of axum's Event."
+)]
+pub async fn raw_user_events(
+    State(state): State<AppState>,
+) -> Sse<impl futures_util::Stream<Item = Result<Event, axum::Error>>> {
+    let receiver = state.events.subscribe();
+    let events = stream::unfold(receiver, |mut receiver| async move {
+        match receiver.recv().await {
+            Ok(event) => Some((Event::default().json_data(event), receiver)),
+            Err(RecvError::Lagged(_) | RecvError::Closed) => None,
+        }
+    });
+    Sse::new(events).keep_alive(KeepAlive::default())
+}
+
 async fn publish_forever(events: Sender<UserEvent>) {
     let mut id = 0;
     loop {
@@ -61,12 +79,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = ApiRouter::new()
         .openapi(OpenApi::new().title("Event stream API").version("1.0.0"))
         .get("/events", user_events)
+        .get("/raw-events", raw_user_events)
         .try_finish(AppState { events })?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3002").await?;
     println!("docs page: http://127.0.0.1:3002/openapi");
     println!("document: http://127.0.0.1:3002/openapi/json");
     println!("GET /events: http://127.0.0.1:3002/events");
+    println!("GET /raw-events: http://127.0.0.1:3002/raw-events");
     axum::serve(listener, app).await?;
     Ok(())
 }

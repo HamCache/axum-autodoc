@@ -1,0 +1,26 @@
+error[E0277]: the trait bound `Protobuf: DocOutput` is not satisfied
+  --> tests/ui/fail/output_without_doc_output.rs:15:14
+   |
+15 |     output::<Protobuf>();
+   |              ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `DocOutput` is not implemented for `Protobuf`
+  --> tests/ui/fail/output_without_doc_output.rs:4:1
+   |
+ 4 | struct Protobuf;
+   | ^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `DocOutput`:
+             ()
+             (T,)
+             (P1, T)
+             (StatusCode, T)
+             (axum::http::Response<()>, T)
+             (axum::http::response::Parts, T)
+             (P1, P2, T)
+             (StatusCode, P1, T)
+           and $N others
+note: required by a bound in `output`
+  --> tests/ui/fail/output_without_doc_output.rs:12:14
+   |
+12 | fn output<T: DocOutput>() {}
+   |              ^^^^^^^^^ required by this bound in `output`

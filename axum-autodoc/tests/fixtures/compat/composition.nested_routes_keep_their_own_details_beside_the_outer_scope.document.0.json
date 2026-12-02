@@ -1,0 +1,54 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "API",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "V1"
+    },
+    {
+      "name": "Inner"
+    }
+  ],
+  "paths": {
+    "/v1/note": {
+      "get": {
+        "tags": [
+          "V1",
+          "Inner"
+        ],
+        "summary": "Own summary",
+        "operationId": "read_note",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Note": {
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

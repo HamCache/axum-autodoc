@@ -83,7 +83,7 @@ async fn require_token(request: Request, next: Next) -> Response {
 }
 
 fn document(router: &ApiRouter) -> Value {
-    serde_json::to_value(router.document()).unwrap()
+    serde_json::to_value(common::document(router)).unwrap()
 }
 
 fn methods(item: &Value) -> Vec<String> {

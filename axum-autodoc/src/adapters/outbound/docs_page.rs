@@ -5,11 +5,28 @@ use std::fmt::Write;
 pub const SCALAR_VERSION: &str = "1.79.0";
 pub const SWAGGER_VERSION: &str = "5.35.0";
 
+/// Renders the docs page with Scalar's API reference, loaded from a CDN.
+///
+/// This is the default provider. Build it with `ScalarRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
+///
+/// ```
+/// use axum_autodoc::{OpenApi, Provider, ScalarRenderer};
+///
+/// let scalar = ScalarRenderer::default()
+///     .version("1.80.0")
+///     .config("theme", "purple")
+///     .config("hideDownloadButton", true);
+///
+/// let config = OpenApi::new().provider(Provider::Scalar(scalar));
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ScalarRenderer {
+    /// The `@scalar/api-reference` version the default CDN URL names.
     pub version: String,
+    /// The full URL of the Scalar script, replacing the default CDN URL.
     pub cdn: Option<String>,
+    /// Scalar configuration passed to `Scalar.createApiReference`. The page sets `url` (or `content` when the document is embedded) itself, over any value here.
     pub configuration: Map<String, Value>,
 }
 
@@ -24,18 +41,44 @@ impl Default for ScalarRenderer {
 }
 
 impl ScalarRenderer {
+    /// Sets the `@scalar/api-reference` version the default CDN URL names. Has no effect once `cdn` is set.
+    ///
+    /// ```
+    /// use axum_autodoc::ScalarRenderer;
+    ///
+    /// let scalar = ScalarRenderer::default().version("1.80.0");
+    /// assert_eq!(scalar.version, "1.80.0");
+    /// ```
     #[must_use]
     pub fn version(mut self, version: &str) -> Self {
         self.version = version.to_string();
         self
     }
 
+    /// Loads the Scalar script from the full URL `url` instead of the default CDN.
+    ///
+    /// ```
+    /// use axum_autodoc::ScalarRenderer;
+    ///
+    /// let scalar = ScalarRenderer::default().cdn("https://assets.example.com/scalar.js");
+    /// assert_eq!(scalar.cdn.as_deref(), Some("https://assets.example.com/scalar.js"));
+    /// ```
     #[must_use]
     pub fn cdn(mut self, url: &str) -> Self {
         self.cdn = Some(url.to_string());
         self
     }
 
+    /// Sets one Scalar configuration key, replacing an earlier value for the same key.
+    ///
+    /// ```
+    /// use axum_autodoc::ScalarRenderer;
+    ///
+    /// let scalar = ScalarRenderer::default()
+    ///     .config("theme", "purple")
+    ///     .config("theme", "moon");
+    /// assert_eq!(scalar.configuration["theme"], "moon");
+    /// ```
     #[must_use]
     pub fn config(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.configuration.insert(key.to_string(), value.into());
@@ -65,13 +108,32 @@ impl DocsRenderer for ScalarRenderer {
     }
 }
 
+/// Renders the docs page with Swagger UI, loaded from a CDN.
+///
+/// Build it with `SwaggerRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
+///
+/// ```
+/// use axum_autodoc::{OpenApi, Provider, SwaggerRenderer};
+///
+/// let swagger = SwaggerRenderer::default()
+///     .option("docExpansion", "none")
+///     .theme("/assets/swagger-theme.css")
+///     .dark_theme("/assets/swagger-dark.css");
+///
+/// let config = OpenApi::new().provider(Provider::SwaggerUi(swagger));
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct SwaggerRenderer {
+    /// The `swagger-ui-dist` version the default CDN URL names.
     pub version: String,
+    /// A base URL replacing the default `swagger-ui-dist` location; the page loads `swagger-ui.css` and `swagger-ui-bundle.js` from it.
     pub cdn: Option<String>,
+    /// Swagger UI options passed to `SwaggerUIBundle`. The page sets `url` (or `spec` when the document is embedded) and `dom_id` itself, over any value here.
     pub options: Map<String, Value>,
+    /// A stylesheet URL added after the Swagger UI stylesheet.
     pub theme: Option<String>,
+    /// A stylesheet URL added after the Swagger UI stylesheet for browsers that prefer a dark color scheme.
     pub dark_theme: Option<String>,
 }
 
@@ -88,30 +150,74 @@ impl Default for SwaggerRenderer {
 }
 
 impl SwaggerRenderer {
+    /// Sets the `swagger-ui-dist` version the default CDN URL names. Has no effect once `cdn` is set.
+    ///
+    /// ```
+    /// use axum_autodoc::SwaggerRenderer;
+    ///
+    /// let swagger = SwaggerRenderer::default().version("5.30.0");
+    /// assert_eq!(swagger.version, "5.30.0");
+    /// ```
     #[must_use]
     pub fn version(mut self, version: &str) -> Self {
         self.version = version.to_string();
         self
     }
 
+    /// Loads `swagger-ui.css` and `swagger-ui-bundle.js` from the base URL `url` instead of the default CDN.
+    ///
+    /// ```
+    /// use axum_autodoc::SwaggerRenderer;
+    ///
+    /// let swagger = SwaggerRenderer::default().cdn("https://assets.example.com/swagger-ui");
+    /// assert_eq!(swagger.cdn.as_deref(), Some("https://assets.example.com/swagger-ui"));
+    /// ```
     #[must_use]
     pub fn cdn(mut self, url: &str) -> Self {
         self.cdn = Some(url.to_string());
         self
     }
 
+    /// Sets one Swagger UI option, replacing an earlier value for the same key.
+    ///
+    /// ```
+    /// use axum_autodoc::SwaggerRenderer;
+    ///
+    /// let swagger = SwaggerRenderer::default()
+    ///     .option("docExpansion", "list")
+    ///     .option("docExpansion", "none");
+    /// assert_eq!(swagger.options["docExpansion"], "none");
+    /// ```
     #[must_use]
     pub fn option(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.options.insert(key.to_string(), value.into());
         self
     }
 
+    /// Adds a stylesheet that restyles the page.
+    ///
+    /// ```
+    /// use axum_autodoc::SwaggerRenderer;
+    ///
+    /// let swagger = SwaggerRenderer::default().theme("/assets/swagger-theme.css");
+    /// assert_eq!(swagger.theme.as_deref(), Some("/assets/swagger-theme.css"));
+    /// ```
     #[must_use]
     pub fn theme(mut self, stylesheet: &str) -> Self {
         self.theme = Some(stylesheet.to_string());
         self
     }
 
+    /// Adds a stylesheet that applies when the browser prefers a dark color scheme.
+    ///
+    /// ```
+    /// use axum_autodoc::SwaggerRenderer;
+    ///
+    /// let swagger = SwaggerRenderer::default()
+    ///     .theme("/assets/swagger-theme.css")
+    ///     .dark_theme("/assets/swagger-dark.css");
+    /// assert_eq!(swagger.dark_theme.as_deref(), Some("/assets/swagger-dark.css"));
+    /// ```
     #[must_use]
     pub fn dark_theme(mut self, stylesheet: &str) -> Self {
         self.dark_theme = Some(stylesheet.to_string());

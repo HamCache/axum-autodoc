@@ -45,20 +45,30 @@ pub fn component_name(reference: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+/// The `OpenAPI` document assembled from the documented routes.
+///
+/// It serializes with `serde_json`, shaped by `openapi`: `OpenAPI` 3.2.0 by default, 3.1.x or 3.0.x when set. A field that a version has no place for is left out of that version's output.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(remote = "Self")]
 #[non_exhaustive]
 pub struct Document {
+    /// The `OpenAPI` version the document is written as, `3.2.0` unless `openapi_version` changed it.
     pub openapi: String,
+    /// The document's own URL, written as `$self`. Written only in a 3.2 document.
     #[serde(rename = "$self", skip_serializing_if = "skip_self_url")]
     pub self_url: Option<String>,
+    /// The API's title, version and other facts.
     pub info: Info,
+    /// The servers the API is served from.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub servers: Vec<Server>,
+    /// The tags the document describes, in the order they are written.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<Tag>,
+    /// The operations of each path, keyed by the path template, for example `/users/{id}`.
     #[serde(serialize_with = "serialize_paths")]
     pub paths: BTreeMap<String, PathItem>,
+    /// The schemas and security schemes the operations refer to by name.
     #[serde(skip_serializing_if = "Components::is_empty")]
     pub components: Components,
     #[serde(
@@ -66,13 +76,16 @@ pub struct Document {
         serialize_with = "serialize_security_requirements"
     )]
     pub(crate) security: Option<Vec<SecurityRequirement>>,
+    /// A link to documentation outside the document.
     #[serde(rename = "externalDocs", skip_serializing_if = "Option::is_none")]
     pub external_docs: Option<ExternalDocs>,
+    /// Extension fields written at the top level of the document, keyed by their `x-` names.
     #[serde(flatten)]
     pub extensions: BTreeMap<String, Json>,
 }
 
 impl Document {
+    /// A document for `info` at `OpenAPI` 3.2.0, with no servers, tags, paths or components.
     pub fn new(info: Info) -> Self {
         Self {
             openapi: OPENAPI_VERSION.to_string(),
@@ -100,6 +113,39 @@ impl Document {
             .collect()
     }
 
+    /// Every operation with its path and method, in path order and then method order.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::{ApiRouter, Method};
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct User {
+    ///     id: u32,
+    ///     name: String,
+    /// }
+    ///
+    /// async fn list_users() -> Json<Vec<User>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// async fn create_user(Json(user): Json<serde_json::Value>) -> Json<serde_json::Value> {
+    ///     Json(user)
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .post("/users", create_user)
+    ///     .document();
+    ///
+    /// let routes: Vec<(&str, Method)> = document
+    ///     .operations()
+    ///     .map(|(path, method, _operation)| (path, method))
+    ///     .collect();
+    /// assert_eq!(routes, [("/users", Method::Get), ("/users", Method::Post)]);
+    /// ```
     pub fn operations(&self) -> impl Iterator<Item = (&str, Method, &Operation)> {
         self.paths.iter().flat_map(|(path, item)| {
             item.iter()
@@ -291,6 +337,7 @@ fn skip_response_summary(summary: &Option<String>) -> bool {
     summary.is_none() || !writes(has_response_summary)
 }
 
+/// The operations of one path, by method.
 pub type PathItem = BTreeMap<Method, Operation>;
 
 fn serialize_paths<S: serde::Serializer>(
@@ -333,36 +380,50 @@ impl Serialize for VersionedPathItem<'_> {
     }
 }
 
+/// The API's title, version and descriptive facts. `Info::default()` is the title `API` at version `1.0.0`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Info {
+    /// The API's title.
     pub title: String,
+    /// The API's version, which is not the `OpenAPI` version.
     pub version: String,
+    /// A description of the API. `CommonMark` is allowed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// A URL of the API's terms of service.
     #[serde(rename = "termsOfService", skip_serializing_if = "Option::is_none")]
     pub terms_of_service: Option<String>,
+    /// Who to contact about the API.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contact: Option<Contact>,
+    /// The API's license.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub license: Option<License>,
 }
 
+/// Contact details for the API.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Contact {
+    /// The contact's name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// A URL of the contact's page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// The contact's email address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
 }
 
+/// A link to documentation outside the document.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct ExternalDocs {
+    /// The documentation's URL.
     pub url: String,
+    /// A description of the documentation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
@@ -380,11 +441,17 @@ impl Default for Info {
     }
 }
 
+/// The API's license.
+///
+/// A 3.1 or later document writes `identifier` as given. A 3.0 document has no identifier field, so it writes `url` instead, filling it with the SPDX page of a single SPDX identifier when no `url` is set.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct License {
+    /// The license's name.
     pub name: String,
+    /// An SPDX license identifier or expression.
     pub identifier: Option<String>,
+    /// A URL of the license text.
     pub url: Option<String>,
 }
 
@@ -426,39 +493,54 @@ impl Serialize for License {
     }
 }
 
+/// A server the API is served from.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Server {
+    /// The server's URL.
     pub url: String,
+    /// A description of the server.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// A name for the server. Written only in a 3.2 document.
     #[serde(skip_serializing_if = "skip_server_name")]
     pub name: Option<String>,
 }
 
+/// A tag the document describes. Operations refer to it by `name`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Tag {
+    /// The tag's name, as operations list it.
     pub name: String,
+    /// A short summary of the tag. Written only in a 3.2 document.
     #[serde(skip_serializing_if = "skip_tag_hierarchy_field")]
     pub summary: Option<String>,
+    /// A description of the tag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The name of the tag this one sits under. Written only in a 3.2 document.
     #[serde(skip_serializing_if = "skip_tag_hierarchy_field")]
     pub parent: Option<String>,
+    /// What kind of tag this is, such as `nav` or `badge`. Written only in a 3.2 document.
     #[serde(skip_serializing_if = "skip_tag_hierarchy_field")]
     pub kind: Option<String>,
 }
 
+/// The reusable parts of the document that operations refer to by name.
 #[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Components {
+    /// The schemas, by component name: what `#/components/schemas/{name}` points to.
     pub schemas: BTreeMap<String, Json>,
+    /// The security schemes, by name.
     pub security_schemes: BTreeMap<String, SecurityScheme>,
+    /// A description for a security scheme, by scheme name, written into the scheme when it has none of its own. Written for OAuth 2.0, `OpenID` Connect, mutual TLS and the HTTP and API key schemes.
     pub security_scheme_descriptions: BTreeMap<String, String>,
 }
 
 impl Components {
+    /// Whether the components hold no schemas and no security schemes. A document leaves an empty `components` out.
     pub fn is_empty(&self) -> bool {
         self.schemas.is_empty() && self.security_schemes.is_empty()
     }
@@ -553,33 +635,71 @@ fn scheme_for_version<'a>(
     }
 }
 
+/// One security requirement: scheme names mapped to the scopes each needs, every scheme in the map being needed together.
 pub type SecurityRequirement = BTreeMap<String, Vec<String>>;
 
+/// The document's entry for one route and method: parameters, body, responses, security, operation id, summary and tags.
+///
+/// Read one from the document a router assembles, for example in a test:
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Path;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use schemars::JsonSchema;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, JsonSchema)]
+/// struct User {
+///     id: u32,
+/// }
+///
+/// async fn find_user(Path(id): Path<u32>) -> Json<User> {
+///     Json(User { id })
+/// }
+///
+/// let document = ApiRouter::<()>::new().get("/users/{id}", find_user).document();
+///
+/// let (path, method, operation) = document.operations().next().expect("one operation");
+/// assert_eq!((path, method), ("/users/{id}", Method::Get));
+/// assert!(operation.responses.contains_key(&200));
+/// assert!(!operation.deprecated);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Operation {
+    /// The operation's tags, which group it in a docs page.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// A short summary of the operation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
+    /// A longer description of the operation. `CommonMark` is allowed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The operation id, unique across the document.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// The operation's path, query, header and cookie parameters.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parameters: Vec<Parameter>,
+    /// The request body, when the operation takes one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_body: Option<RequestBody>,
+    /// The responses, keyed by status. The key `Operation::DEFAULT_STATUS` is the `default` response.
     #[serde(serialize_with = "serialize_responses")]
     pub responses: BTreeMap<u16, Response>,
+    /// Whether the operation is deprecated.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub deprecated: bool,
+    /// The operation's security requirements: alternatives, any one of which is enough. `None` inherits the document's; `Some` of an empty list writes `security: []`, which makes the operation anonymous.
     #[serde(
         skip_serializing_if = "skip_security",
         serialize_with = "serialize_security_requirements"
     )]
     pub security: Option<Vec<SecurityRequirement>>,
+    /// Extension fields written inside the operation, keyed by their `x-` names.
     #[serde(flatten)]
     pub extensions: BTreeMap<String, Json>,
 }
@@ -707,12 +827,15 @@ fn merge_headers(into: &mut Response, from: &Response) {
 }
 
 impl Operation {
+    /// The key of the `default` response in `Operation::responses`: status `0` stands for a response whose status is known only at run time.
     pub const DEFAULT_STATUS: u16 = 0;
 
+    /// Sets the extension field `name`, which should start with `x-`, replacing an earlier value.
     pub fn set_extension(&mut self, name: &str, value: Json) {
         self.extensions.insert(name.to_string(), value);
     }
 
+    /// Adds `parameter`, unless the operation already has one with the same name and location.
     pub fn add_parameter(&mut self, parameter: Parameter) {
         let exists = self
             .parameters
@@ -723,6 +846,7 @@ impl Operation {
         }
     }
 
+    /// Sets the request body to one media type, `content_type`, described by `schema`, replacing any body the operation had.
     pub fn set_request_body(&mut self, content_type: &str, schema: Json, required: bool) {
         self.request_body = Some(RequestBody {
             required,
@@ -730,6 +854,7 @@ impl Operation {
         });
     }
 
+    /// Adds the response for `status`. When one exists already, the new response's headers and media types are merged into it and its description replaces the old one unless empty; an empty new response changes nothing.
     pub fn add_response(&mut self, status: u16, response: Response) {
         let Some(existing) = self.responses.get_mut(&status) else {
             self.responses.insert(status, response);
@@ -745,11 +870,13 @@ impl Operation {
         merge_media(existing, response);
     }
 
+    /// Requires the security scheme `scheme` with no scopes, in addition to what the operation already requires.
     pub fn require_security(&mut self, scheme: &str) {
         let required = SecurityRequirement::from([(scheme.to_string(), Vec::new())]);
         self.require_one_of(&[required]);
     }
 
+    /// Requires any one of `alternatives`, in addition to what the operation already requires: each existing alternative is combined with each new one. Does nothing when every alternative is empty.
     pub fn require_one_of(&mut self, alternatives: &[SecurityRequirement]) {
         if alternatives.iter().all(SecurityRequirement::is_empty) {
             return;
@@ -772,10 +899,12 @@ impl Operation {
         self.security = Some(combined);
     }
 
+    /// Makes the operation anonymous by writing an empty security list, unless it already has security. A requirement added later replaces the empty list.
     pub fn mark_public(&mut self) {
         self.security.get_or_insert_with(Vec::new);
     }
 
+    /// Calls `visit` on every schema the operation holds: parameters, request body media types, response headers and response media types, their item schemas, and extension values.
     pub fn for_each_schema(&self, mut visit: impl FnMut(&Json)) {
         for parameter in &self.parameters {
             visit(&parameter.schema);
@@ -804,6 +933,7 @@ impl Operation {
         }
     }
 
+    /// Calls `visit` on every schema the operation holds, as `for_each_schema` does, with mutable access.
     pub fn for_each_schema_mut(&mut self, mut visit: impl FnMut(&mut Json)) {
         for parameter in &mut self.parameters {
             visit(&mut parameter.schema);
@@ -832,12 +962,14 @@ impl Operation {
         }
     }
 
+    /// Adds `tag`, unless the operation already has it.
     pub fn add_tag(&mut self, tag: &str) {
         if !self.tags.iter().any(|t| t == tag) {
             self.tags.push(tag.to_string());
         }
     }
 
+    /// Whether the operation carries `tag`.
     #[deprecated(
         since = "0.3.1",
         note = "use the public `tags` field; removed in 0.4.0"
@@ -847,13 +979,19 @@ impl Operation {
     }
 }
 
+/// One parameter of an operation.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Parameter {
+    /// The parameter's name.
     pub name: String,
+    /// Where the request carries the parameter.
     pub location: ParameterLocation,
+    /// Whether the request must carry the parameter. A path parameter is always required.
     pub required: bool,
+    /// A description of the parameter.
     pub description: Option<String>,
+    /// The schema of the parameter's value.
     pub schema: Json,
 }
 
@@ -876,6 +1014,7 @@ impl Serialize for Parameter {
 }
 
 impl Parameter {
+    /// A required path parameter.
     pub fn path(name: &str, schema: Json) -> Self {
         Self {
             name: name.to_string(),
@@ -886,6 +1025,7 @@ impl Parameter {
         }
     }
 
+    /// A header parameter, required or not.
     pub fn header(name: &str, schema: Json, required: bool) -> Self {
         Self {
             name: name.to_string(),
@@ -896,6 +1036,7 @@ impl Parameter {
         }
     }
 
+    /// Sets the description.
     #[deprecated(
         since = "0.3.1",
         note = "use the public `description` field; removed in 0.4.0"
@@ -906,6 +1047,7 @@ impl Parameter {
         self
     }
 
+    /// A query parameter, required or not.
     pub fn query(name: &str, schema: Json, required: bool) -> Self {
         Self {
             name: name.to_string(),
@@ -916,6 +1058,7 @@ impl Parameter {
         }
     }
 
+    /// A cookie parameter, required or not. A 3.2 document writes it with `style: cookie`.
     pub fn cookie(name: &str, schema: Json, required: bool) -> Self {
         Self {
             name: name.to_string(),
@@ -927,10 +1070,13 @@ impl Parameter {
     }
 }
 
+/// The body an operation takes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct RequestBody {
+    /// Whether the request must carry a body.
     pub required: bool,
+    /// The body's media types, keyed by content type.
     #[serde(serialize_with = "serialize_content")]
     pub content: BTreeMap<String, MediaType>,
 }
@@ -977,19 +1123,26 @@ fn serialize_content<S: serde::Serializer>(
     map.end()
 }
 
+/// What one content type of a body carries.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct MediaType {
+    /// The schema of the whole body.
     pub schema: Json,
+    /// The schema of one item, for a stream: `text/event-stream` and the sequential JSON types. A 3.2 document writes it as `itemSchema`; an older one writes `x-autodoc-item-schema` beside `schema`.
     pub item_schema: Option<Json>,
+    /// Examples of the body, keyed by name.
     pub examples: BTreeMap<String, Example>,
 }
 
+/// An example of a body.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Example {
+    /// A short summary of the example.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
+    /// The example value.
     pub value: Json,
 }
 
@@ -1067,6 +1220,7 @@ fn event_schema(item: Option<&Json>) -> Json {
 }
 
 impl MediaType {
+    /// A media type with `schema`, no item schema and no examples.
     pub fn new(schema: Json) -> Self {
         Self {
             schema,
@@ -1075,6 +1229,7 @@ impl MediaType {
         }
     }
 
+    /// Sets the item schema of a stream's items.
     #[must_use]
     pub fn with_item_schema(mut self, item_schema: Json) -> Self {
         self.item_schema = Some(item_schema);
@@ -1082,14 +1237,19 @@ impl MediaType {
     }
 }
 
+/// One response of an operation.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct Response {
+    /// A short summary of the response. Written only in a 3.2 document.
     #[serde(skip_serializing_if = "skip_response_summary")]
     pub summary: Option<String>,
+    /// A description of the response.
     pub description: String,
+    /// The headers the response carries, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub headers: BTreeMap<String, ResponseHeader>,
+    /// The response's media types, keyed by content type. Empty for a response with no body.
     #[serde(
         skip_serializing_if = "BTreeMap::is_empty",
         serialize_with = "serialize_content"
@@ -1097,13 +1257,17 @@ pub struct Response {
     pub content: BTreeMap<String, MediaType>,
 }
 
+/// A header a response carries.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[non_exhaustive]
 pub struct ResponseHeader {
+    /// A description of the header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Whether the response always carries the header.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,
+    /// The schema of the header's value.
     #[serde(serialize_with = "serialize_schema")]
     pub schema: Json,
 }
@@ -1130,6 +1294,7 @@ impl ResponseHeader {
 }
 
 impl Response {
+    /// A response with `description` and no body.
     pub fn empty(description: &str) -> Self {
         Self {
             summary: None,
@@ -1139,6 +1304,7 @@ impl Response {
         }
     }
 
+    /// A response with `description` and one media type, `content_type`, described by `schema`.
     pub fn with_content(description: &str, content_type: &str, schema: Json) -> Self {
         Self {
             summary: None,
@@ -1148,6 +1314,7 @@ impl Response {
         }
     }
 
+    /// The schema of the first media type, in content type order; `None` for a response with no body.
     pub fn schema(&self) -> Option<&Json> {
         self.content.values().next().map(|m| &m.schema)
     }

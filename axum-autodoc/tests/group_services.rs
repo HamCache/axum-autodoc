@@ -5,7 +5,7 @@ mod common;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum_autodoc::ApiRouter;
-use common::get;
+use common::{PinDocument, get};
 use std::convert::Infallible;
 use tower::service_fn;
 
@@ -18,6 +18,7 @@ async fn route_service_in_group_takes_the_group_prefix() {
                 service_fn(|_: Request| async { Ok::<_, Infallible>("healthy") }),
             )
         })
+        .pinned()
         .finish(());
 
     let reply = get(&app, "/api/health").await;
@@ -35,6 +36,7 @@ async fn nest_service_in_group_takes_the_group_prefix() {
                 service_fn(|_: Request| async { Ok::<_, Infallible>("static file") }),
             )
         })
+        .pinned()
         .finish(());
 
     let reply = get(&app, "/api/static/app.css").await;

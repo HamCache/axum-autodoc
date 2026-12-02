@@ -20,9 +20,57 @@ use std::fmt::{self, Write};
 use std::future::{Future, ready};
 use std::sync::{Arc, LazyLock, RwLock};
 
+/// A validated extractor for request headers: reads `T`'s fields from the headers, matched to
+/// the field names without regard to case, runs garde's validation, then calls the handler.
+///
+/// Documented as one header parameter per field, and a request rejection for 400. Name a field
+/// the way the header is written with `#[serde(rename = "x-request-id")]`.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, Headers};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Client {
+///     #[serde(rename = "x-request-id")]
+///     #[garde(length(min = 1))]
+///     request_id: String,
+/// }
+///
+/// async fn echo(Headers(client): Headers<Client>) -> String {
+///     client.request_id
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/echo", echo).finish(());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Headers<T>(pub T);
 
+/// A validated extractor for cookies: reads `T`'s fields from the `Cookie` header, runs garde's
+/// validation, then calls the handler.
+///
+/// Documented as one cookie parameter per field, and a request rejection for 400.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, Cookies};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Session {
+///     #[garde(length(min = 1))]
+///     session: String,
+/// }
+///
+/// async fn whoami(Cookies(cookies): Cookies<Session>) -> String {
+///     cookies.session
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/me", whoami).finish(());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Cookies<T>(pub T);
 

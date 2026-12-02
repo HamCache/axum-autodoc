@@ -6,12 +6,29 @@ use serde::Serialize;
 use std::convert::Infallible;
 use std::fmt;
 
+/// A server-sent event stream whose items are `T`: each item is sent as one event whose data is
+/// the item as JSON.
+///
+/// Documented as a 200 `text/event-stream` response whose item schema is `T`'s. An item that
+/// cannot be serialized is skipped.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, EventStream};
+/// use futures_util::stream;
+///
+/// async fn ticks() -> EventStream<u32> {
+///     EventStream::new(stream::iter([1, 2, 3]))
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/ticks", ticks).finish(());
+/// ```
 pub struct EventStream<T> {
     items: BoxStream<'static, T>,
     keep_alive: Option<KeepAlive>,
 }
 
 impl<T> EventStream<T> {
+    /// An event stream that sends each item of `stream`.
     pub fn new<S>(stream: S) -> Self
     where
         S: Stream<Item = T> + Send + 'static,
@@ -22,6 +39,21 @@ impl<T> EventStream<T> {
         }
     }
 
+    /// Sends keep-alive comments as axum's `KeepAlive` says, to hold idle connections open.
+    ///
+    /// ```
+    /// use axum::response::sse::KeepAlive;
+    /// use axum_autodoc::{ApiRouter, EventStream};
+    /// use futures_util::stream;
+    /// use std::time::Duration;
+    ///
+    /// async fn ticks() -> EventStream<u32> {
+    ///     let keep_alive = KeepAlive::new().interval(Duration::from_secs(15)).text("ping");
+    ///     EventStream::new(stream::iter([1, 2, 3])).keep_alive(keep_alive)
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/ticks", ticks).finish(());
+    /// ```
     #[must_use]
     pub fn keep_alive(mut self, keep_alive: KeepAlive) -> Self {
         self.keep_alive = Some(keep_alive);

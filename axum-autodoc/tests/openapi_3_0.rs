@@ -1,6 +1,8 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use axum::Json as JsonBody;
 use axum::extract::Query;
 use axum_autodoc::openapi::{Json, MediaType, Method, Parameter, Response};
@@ -19,16 +21,17 @@ async fn moved() -> axum::response::Redirect {
 }
 
 fn base(version: &str) -> axum_autodoc::openapi::Document {
-    ApiRouter::<()>::new()
-        .openapi(
-            OpenApi::new()
-                .title("Versions")
-                .openapi_version(version)
-                .license("MIT"),
-        )
-        .get("/ping", ping)
-        .get("/moved", moved)
-        .document()
+    common::document(
+        &ApiRouter::<()>::new()
+            .openapi(
+                OpenApi::new()
+                    .title("Versions")
+                    .openapi_version(version)
+                    .license("MIT"),
+            )
+            .get("/ping", ping)
+            .get("/moved", moved),
+    )
 }
 
 fn json_of(value: &Value) -> Json {
@@ -64,10 +67,11 @@ fn license_identifier_is_replaced_by_its_url_under_3_0_only() {
 }
 
 fn license_of(version: &str, license: OpenApi) -> Value {
-    let document = ApiRouter::<()>::new()
-        .openapi(license.title("Versions").openapi_version(version))
-        .get("/ping", ping)
-        .document();
+    let document = common::document(
+        &ApiRouter::<()>::new()
+            .openapi(license.title("Versions").openapi_version(version))
+            .get("/ping", ping),
+    );
     serde_json::to_value(document).unwrap()["info"]["license"].clone()
 }
 
@@ -449,10 +453,11 @@ async fn listing(Query(_): Query<Listing>) -> JsonBody<Event> {
 }
 
 fn derived(version: &str) -> Value {
-    let document = ApiRouter::<()>::new()
-        .openapi(OpenApi::new().openapi_version(version))
-        .get("/listing", listing)
-        .document();
+    let document = common::document(
+        &ApiRouter::<()>::new()
+            .openapi(OpenApi::new().openapi_version(version))
+            .get("/listing", listing),
+    );
     serde_json::to_value(&document).unwrap()
 }
 

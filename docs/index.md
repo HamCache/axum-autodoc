@@ -204,6 +204,7 @@ let app = ApiRouter::new()
 </template>
 <template #right>
 
+<!-- client: readme -->
 ```ts
 import { createClient } from "./api";
 

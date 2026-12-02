@@ -1,6 +1,8 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use axum_autodoc::openapi::{OAuthFlow, OAuthFlows, ParameterLocation};
 use axum_autodoc::{ApiRouter, Detail, DocContext, DocInput, OpenApi, SecurityScheme};
 use serde_json::{Value, json};
@@ -62,10 +64,11 @@ fn mutual_tls(description: Option<&str>) -> SecurityScheme {
 }
 
 fn served(openapi: OpenApi) -> Value {
-    let document = ApiRouter::<()>::new()
-        .openapi(openapi.title("Schemes"))
-        .get("/ping", ping)
-        .document();
+    let document = common::document(
+        &ApiRouter::<()>::new()
+            .openapi(openapi.title("Schemes"))
+            .get("/ping", ping),
+    );
     serde_json::to_value(document).unwrap()
 }
 
@@ -182,10 +185,11 @@ fn a_description_reaches_a_scheme_an_extractor_registers() {
     let openapi = OpenApi::new()
         .title("Extractor")
         .security_scheme_description("session", "Browser session cookie");
-    let document = ApiRouter::<()>::new()
-        .openapi(openapi)
-        .get("/me", with_session)
-        .document();
+    let document = common::document(
+        &ApiRouter::<()>::new()
+            .openapi(openapi)
+            .get("/me", with_session),
+    );
     let document = serde_json::to_value(document).unwrap();
 
     assert_eq!(
@@ -199,14 +203,15 @@ fn mutual_tls_document(version: &str) -> Value {
         .openapi_version(version)
         .security_scheme("mtls", mutual_tls(None))
         .security_scheme("bearerAuth", bearer());
-    let document = ApiRouter::<()>::new()
-        .openapi(openapi.title("Mutual"))
-        .get("/only", ping)
-        .detail(&Detail::new().security("mtls"))
-        .get("/either", ping)
-        .detail(&Detail::new().security("mtls").security("bearerAuth"))
-        .get("/open", ping)
-        .document();
+    let document = common::document(
+        &ApiRouter::<()>::new()
+            .openapi(openapi.title("Mutual"))
+            .get("/only", ping)
+            .detail(&Detail::new().security("mtls"))
+            .get("/either", ping)
+            .detail(&Detail::new().security("mtls").security("bearerAuth"))
+            .get("/open", ping),
+    );
     serde_json::to_value(document).unwrap()
 }
 

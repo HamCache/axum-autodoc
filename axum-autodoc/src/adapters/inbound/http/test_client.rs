@@ -67,6 +67,32 @@ async fn record_matched(request: axum::extract::Request, next: Next) -> Response
     response
 }
 
+/// The test client from [`ApiRouter::test_client`](crate::ApiRouter::test_client): calls the
+/// routes in memory, without a server, and panics when a route answers with a status its
+/// operation does not document.
+///
+/// A route that is not in the document, such as a hidden one, an operation with no responses and
+/// an operation with a `default` response are not checked; [`unchecked`](Self::unchecked) turns
+/// the check off.
+///
+/// ```
+/// use axum::Json;
+/// use axum::http::StatusCode;
+/// use axum_autodoc::ApiRouter;
+///
+/// async fn health() -> Json<&'static str> {
+///     Json("ok")
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// let client = ApiRouter::new().get("/health", health).test_client(());
+///
+/// let response = client.get("/health").send().await;
+/// assert_eq!(response.status(), StatusCode::OK);
+/// assert_eq!(response.json::<String>(), "ok");
+/// # }
+/// ```
 #[derive(Debug, Clone)]
 pub struct TestClient {
     router: Router,
@@ -83,12 +109,32 @@ impl TestClient {
         }
     }
 
+    /// Turns off the check of answered statuses against the document.
+    ///
+    /// ```
+    /// use axum::http::StatusCode;
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::{ApiRouter, Documented};
+    ///
+    /// async fn stale() -> Documented<Response, String> {
+    ///     Documented::new((StatusCode::SERVICE_UNAVAILABLE, "stale").into_response())
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let client = ApiRouter::new().get("/stale", stale).test_client(()).unchecked();
+    ///
+    /// let response = client.get("/stale").send().await;
+    /// assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    /// # }
+    /// ```
     #[must_use]
     pub fn unchecked(mut self) -> Self {
         self.checked = false;
         self
     }
 
+    /// Starts a request with `method` to `path`, which may hold a query string.
     pub fn request(&self, method: Method, path: &str) -> TestRequest {
         TestRequest {
             client: self.clone(),
@@ -100,30 +146,37 @@ impl TestClient {
         }
     }
 
+    /// Starts a `GET` request to `path`.
     pub fn get(&self, path: &str) -> TestRequest {
         self.request(Method::GET, path)
     }
 
+    /// Starts a `POST` request to `path`.
     pub fn post(&self, path: &str) -> TestRequest {
         self.request(Method::POST, path)
     }
 
+    /// Starts a `PUT` request to `path`.
     pub fn put(&self, path: &str) -> TestRequest {
         self.request(Method::PUT, path)
     }
 
+    /// Starts a `PATCH` request to `path`.
     pub fn patch(&self, path: &str) -> TestRequest {
         self.request(Method::PATCH, path)
     }
 
+    /// Starts a `DELETE` request to `path`.
     pub fn delete(&self, path: &str) -> TestRequest {
         self.request(Method::DELETE, path)
     }
 
+    /// Starts a `HEAD` request to `path`.
     pub fn head(&self, path: &str) -> TestRequest {
         self.request(Method::HEAD, path)
     }
 
+    /// Starts an `OPTIONS` request to `path`.
     pub fn options(&self, path: &str) -> TestRequest {
         self.request(Method::OPTIONS, path)
     }
@@ -165,6 +218,53 @@ impl TestClient {
     }
 }
 
+/// A request being built by a [`TestClient`]; [`send`](Self::send) runs it.
+///
+/// ```
+/// use axum::Json;
+/// use axum::extract::Query;
+/// use axum::http::HeaderMap;
+/// use axum_autodoc::ApiRouter;
+/// use schemars::JsonSchema;
+/// use serde::{Deserialize, Serialize};
+///
+/// #[derive(Serialize, Deserialize, JsonSchema)]
+/// struct Note {
+///     text: String,
+/// }
+///
+/// #[derive(Serialize, Deserialize, JsonSchema)]
+/// struct Draft {
+///     draft: bool,
+/// }
+///
+/// async fn save(
+///     headers: HeaderMap,
+///     Query(draft): Query<Draft>,
+///     Json(note): Json<Note>,
+/// ) -> String {
+///     format!(
+///         "{} draft={} {} {}",
+///         note.text, draft.draft, headers["authorization"].to_str().unwrap(),
+///         headers["x-request-id"].to_str().unwrap(),
+///     )
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// let client = ApiRouter::new().post("/notes", save).test_client(());
+///
+/// let response = client
+///     .post("/notes")
+///     .query(&Draft { draft: true })
+///     .bearer("token")
+///     .header("x-request-id", "r1")
+///     .json(&Note { text: "hello".to_string() })
+///     .send()
+///     .await;
+/// assert_eq!(response.text(), "hello draft=true Bearer token r1");
+/// # }
+/// ```
 #[derive(Debug)]
 pub struct TestRequest {
     client: TestClient,
@@ -176,6 +276,11 @@ pub struct TestRequest {
 }
 
 impl TestRequest {
+    /// Sets the body to `value` as JSON, with `content-type: application/json`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `value` cannot be serialized.
     #[must_use]
     pub fn json<T: Serialize>(mut self, value: &T) -> Self {
         let bytes = serde_json::to_vec(value)
@@ -185,6 +290,11 @@ impl TestRequest {
         self
     }
 
+    /// Sets the body to `value` urlencoded, with `content-type: application/x-www-form-urlencoded`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `value` does not serialize to a flat struct or map.
     #[must_use]
     pub fn form<T: Serialize>(mut self, value: &T) -> Self {
         self.body = Bytes::from(encode_pairs(value));
@@ -192,6 +302,7 @@ impl TestRequest {
         self
     }
 
+    /// Sets the body to `text`, with `content-type: text/plain; charset=utf-8`.
     #[must_use]
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.body = Bytes::from(text.into());
@@ -199,6 +310,7 @@ impl TestRequest {
         self
     }
 
+    /// Sets the body to `bytes`, with `content-type: application/octet-stream`.
     #[must_use]
     pub fn bytes(mut self, bytes: impl Into<Bytes>) -> Self {
         self.body = bytes.into();
@@ -206,6 +318,11 @@ impl TestRequest {
         self
     }
 
+    /// Adds a request header; a `content-type` set here wins over the one a body setter chose.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `name` or `value` is not a valid header name or value.
     #[must_use]
     pub fn header(mut self, name: &str, value: &str) -> Self {
         let name = HeaderName::from_bytes(name.as_bytes())
@@ -216,6 +333,11 @@ impl TestRequest {
         self
     }
 
+    /// Sets `Authorization: Bearer {token}`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `token` is not a valid header value.
     #[must_use]
     pub fn bearer(mut self, token: &str) -> Self {
         let value = HeaderValue::from_str(&format!("Bearer {token}"))
@@ -224,6 +346,11 @@ impl TestRequest {
         self
     }
 
+    /// Appends `value` urlencoded to the query string.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `value` does not serialize to a flat struct or map.
     #[must_use]
     pub fn query<T: Serialize>(mut self, value: &T) -> Self {
         let encoded = encode_pairs(value);
@@ -235,6 +362,12 @@ impl TestRequest {
         self
     }
 
+    /// Sends the request and reads the whole response.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the route answers with a status its operation does not document, unless the
+    /// client is unchecked.
     pub async fn send(self) -> TestResponse {
         let mut builder = Request::builder()
             .method(self.method.clone())
@@ -274,6 +407,30 @@ impl TestRequest {
     }
 }
 
+/// The response to a [`TestRequest`], with its body read.
+///
+/// ```
+/// use axum::Json;
+/// use axum::http::StatusCode;
+/// use axum::http::header::CONTENT_TYPE;
+/// use axum_autodoc::ApiRouter;
+///
+/// async fn names() -> Json<Vec<String>> {
+///     Json(vec!["Ann".to_string()])
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() {
+/// let client = ApiRouter::new().get("/names", names).test_client(());
+///
+/// let response = client.get("/names").send().await;
+/// assert_eq!(response.status(), StatusCode::OK);
+/// assert_eq!(response.header("content-type"), Some("application/json"));
+/// assert!(response.headers().contains_key(CONTENT_TYPE));
+/// assert_eq!(response.json::<Vec<String>>(), ["Ann"]);
+/// assert_eq!(response.text(), r#"["Ann"]"#);
+/// # }
+/// ```
 #[derive(Debug)]
 pub struct TestResponse {
     status: StatusCode,
@@ -282,26 +439,36 @@ pub struct TestResponse {
 }
 
 impl TestResponse {
+    /// The response status.
     pub fn status(&self) -> StatusCode {
         self.status
     }
 
+    /// The response headers.
     pub fn headers(&self) -> &HeaderMap {
         &self.headers
     }
 
+    /// The value of the header `name`, when it is present and visible ASCII.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).and_then(|value| value.to_str().ok())
     }
 
+    /// The body as text, with invalid UTF-8 replaced.
     pub fn text(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
+    /// The body as bytes.
     pub fn bytes(&self) -> Bytes {
         self.body.clone()
     }
 
+    /// The body decoded as JSON into `T`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the body is not JSON of type `T`.
     pub fn json<T: DeserializeOwned>(&self) -> T {
         serde_json::from_slice(&self.body).unwrap_or_else(|error| {
             panic!(

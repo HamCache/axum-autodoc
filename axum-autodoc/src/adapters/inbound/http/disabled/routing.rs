@@ -7,6 +7,7 @@ use std::convert::Infallible;
 use tower_layer::Layer;
 use tower_service::Service;
 
+/// The handlers of one path by method, shaped like axum's `MethodRouter`.
 #[derive(Debug)]
 pub struct ApiMethodRouter<S = ()> {
     pub(in crate::adapters::inbound::http) router: MethodRouter<S>,
@@ -21,6 +22,7 @@ impl<S: Clone + Send + Sync + 'static> Default for ApiMethodRouter<S> {
 macro_rules! chained_fns {
     ($($name:ident => $filter:ident),* $(,)?) => {
         $(
+            #[doc = concat!("Adds `handler` as the `", stringify!($filter), "` handler.")]
             #[must_use]
             #[track_caller]
             pub fn $name<H, T>(self, handler: H) -> Self
@@ -37,6 +39,7 @@ macro_rules! chained_fns {
 macro_rules! chained_service_fns {
     ($($name:ident => $filter:ident),* $(,)?) => {
         $(
+            #[doc = concat!("Serves `service` for `", stringify!($filter), "` requests.")]
             #[must_use]
             #[track_caller]
             pub fn $name<T>(self, service: T) -> Self
@@ -52,6 +55,7 @@ macro_rules! chained_service_fns {
 }
 
 impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
+    /// A method router with no handlers.
     pub fn new() -> Self {
         Self {
             router: MethodRouter::new(),
@@ -70,6 +74,7 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         connect => CONNECT,
     }
 
+    /// Adds `handler` as the handler of every method in `filter`.
     #[must_use]
     #[track_caller]
     pub fn on<H, T>(mut self, filter: MethodFilter, handler: H) -> Self
@@ -93,6 +98,7 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         connect_service => CONNECT,
     }
 
+    /// Serves `service` for every method in `filter`.
     #[must_use]
     #[track_caller]
     pub fn on_service<T>(mut self, filter: MethodFilter, service: T) -> Self
@@ -105,6 +111,8 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         self
     }
 
+    /// Serves `service` for the methods no handler takes, as axum's
+    /// `MethodRouter::fallback_service`.
     #[must_use]
     pub fn fallback_service<T>(mut self, service: T) -> Self
     where
@@ -116,6 +124,7 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         self
     }
 
+    /// Wraps the handlers added so far in `layer`, as axum's `MethodRouter::layer`.
     #[must_use]
     pub fn layer<L>(mut self, layer: L) -> Self
     where
@@ -129,6 +138,8 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         self
     }
 
+    /// Wraps the handlers added so far in `layer` only when a method matches, as axum's
+    /// `MethodRouter::route_layer`.
     #[must_use]
     #[track_caller]
     pub fn route_layer<L>(mut self, layer: L) -> Self
@@ -142,6 +153,7 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
         self
     }
 
+    /// Serves `handler` for the methods no handler takes, as axum's `MethodRouter::fallback`.
     #[must_use]
     pub fn fallback<H, T>(mut self, handler: H) -> Self
     where
@@ -156,6 +168,7 @@ impl<S: Clone + Send + Sync + 'static> ApiMethodRouter<S> {
 macro_rules! top_level_fns {
     ($($name:ident => $filter:ident),* $(,)?) => {
         $(
+            #[doc = concat!("A method router whose `", stringify!($filter), "` handler is `handler`.")]
             pub fn $name<H, T, S>(handler: H) -> ApiMethodRouter<S>
             where
                 H: Handler<T, S>,
@@ -180,6 +193,7 @@ top_level_fns! {
     connect => CONNECT,
 }
 
+/// A method router whose handler for every method in `filter` is `handler`.
 pub fn on<H, T, S>(filter: MethodFilter, handler: H) -> ApiMethodRouter<S>
 where
     H: Handler<T, S>,
@@ -189,6 +203,7 @@ where
     ApiMethodRouter::new().on(filter, handler)
 }
 
+/// A method router that answers every method with `handler`.
 pub fn any<H, T, S>(handler: H) -> ApiMethodRouter<S>
 where
     H: Handler<T, S>,
@@ -203,6 +218,7 @@ where
 macro_rules! top_level_service_fns {
     ($($name:ident => $filter:ident),* $(,)?) => {
         $(
+            #[doc = concat!("A method router that serves `service` for `", stringify!($filter), "` requests.")]
             pub fn $name<T, S>(service: T) -> ApiMethodRouter<S>
             where
                 T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
@@ -228,6 +244,7 @@ top_level_service_fns! {
     connect_service => CONNECT,
 }
 
+/// A method router that serves `service` for every method in `filter`.
 pub fn on_service<T, S>(filter: MethodFilter, service: T) -> ApiMethodRouter<S>
 where
     T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
@@ -238,6 +255,7 @@ where
     ApiMethodRouter::new().on_service(filter, service)
 }
 
+/// A method router that serves `service` for every method.
 pub fn any_service<T, S>(service: T) -> ApiMethodRouter<S>
 where
     T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,

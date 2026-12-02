@@ -7,6 +7,8 @@
 ))]
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 #[allow(dead_code, clippy::print_stdout)]
 #[path = "../examples/readme.rs"]
 mod readme;
@@ -23,7 +25,7 @@ fn document() -> Value {
     let router = ApiRouter::<readme::AppState>::new()
         .get("/profile", readme::profile)
         .get("/profile/settings", readme::profile_settings);
-    serde_json::to_value(router.document()).unwrap()
+    serde_json::to_value(common::document(&router)).unwrap()
 }
 
 fn error_response(description: &str) -> Value {
@@ -129,7 +131,7 @@ async fn create_user(Json(user): Json<NewUser>) -> Result<Json<NewUser>, CreateU
 #[test]
 fn typed_error_400_merges_with_extractor_400() {
     let router = ApiRouter::<()>::new().post("/users", create_user);
-    let document = serde_json::to_value(router.document()).unwrap();
+    let document = serde_json::to_value(common::document(&router)).unwrap();
 
     assert_eq!(
         document["paths"]["/users"]["post"]["responses"]["400"],
