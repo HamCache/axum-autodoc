@@ -82,6 +82,18 @@ impl JwtKeys {
     }
 
     /// HMAC keys from `secret` with `algorithm`, which must be HS256, HS384 or HS512.
+    ///
+    /// ```
+    /// use axum_autodoc::JwtKeys;
+    /// use axum_autodoc::jsonwebtoken::{Algorithm, decode_header};
+    ///
+    /// let keys = JwtKeys::hmac(b"a secret of enough length", Algorithm::HS384)?;
+    /// let token = keys.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
+    /// assert_eq!(decode_header(&token)?.alg, Algorithm::HS384);
+    ///
+    /// assert!(JwtKeys::hmac(b"a secret of enough length", Algorithm::RS256).is_err());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn hmac(secret: &[u8], algorithm: Algorithm) -> Result<Self, InvalidJwtSecret> {
         require_family(algorithm, AlgorithmFamily::Hmac)?;
         Ok(Self {
@@ -277,14 +289,63 @@ impl JwtKeys {
     /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm. Returns the adjusted keys.
     ///
     /// ```
-    /// use axum_autodoc::JwtKeys;
+    /// use axum::body::Body;
+    /// use axum::extract::FromRef;
+    /// use axum::http::{Request, StatusCode};
+    /// use axum_autodoc::{ApiRouter, Auth, JwtKeys};
+    /// use serde::Deserialize;
+    /// use tower::ServiceExt;
     ///
+    /// #[derive(Clone)]
+    /// struct AppState {
+    ///     jwt: JwtKeys,
+    /// }
+    ///
+    /// impl FromRef<AppState> for JwtKeys {
+    ///     fn from_ref(state: &AppState) -> Self {
+    ///         state.jwt.clone()
+    ///     }
+    /// }
+    ///
+    /// #[derive(Deserialize)]
+    /// struct Claims {
+    ///     sub: String,
+    /// }
+    ///
+    /// async fn me(Auth(claims): Auth<Claims>) -> String {
+    ///     claims.sub
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let keys = JwtKeys::hs256(b"a secret of enough length")?.with_validation(|validation| {
     ///     validation.set_audience(&["billing"]);
     ///     validation.set_issuer(&["https://auth.example.com"]);
     ///     validation.leeway = 30;
     /// });
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// let app: axum::Router = ApiRouter::new()
+    ///     .get("/me", me)
+    ///     .finish(AppState { jwt: keys.clone() });
+    ///
+    /// let status = |audience: &'static str| {
+    ///     let token = keys.sign(&serde_json::json!({
+    ///         "sub": "ann",
+    ///         "aud": audience,
+    ///         "iss": "https://auth.example.com",
+    ///         "exp": 4_102_444_800_u64,
+    ///     }));
+    ///     let app = app.clone();
+    ///     async move {
+    ///         let request = Request::get("/me")
+    ///             .header("authorization", format!("Bearer {}", token?))
+    ///             .body(Body::empty())?;
+    ///         Ok::<_, Box<dyn std::error::Error>>(app.oneshot(request).await?.status())
+    ///     }
+    /// };
+    /// assert_eq!(status("billing").await?, StatusCode::OK);
+    /// assert_eq!(status("shipping").await?, StatusCode::UNAUTHORIZED);
+    /// # Ok(())
+    /// # }
     /// ```
     #[must_use]
     pub fn with_validation(self, configure: impl FnOnce(&mut Validation)) -> Self {
@@ -322,6 +383,7 @@ impl JwtKeys {
     }
 
     /// A verifier for tokens whose claims decode into `C`, built on these keys.
+    #[doc(hidden)]
     pub fn verifier<C>(&self) -> JwtVerifier<C> {
         JwtVerifier {
             keys: self.clone(),

@@ -126,6 +126,38 @@ impl<'a> DocContext<'a> {
     }
 
     /// The operation itself, for what the other methods do not cover.
+    ///
+    /// ```
+    /// use axum::extract::FromRequestParts;
+    /// use axum::http::request::Parts;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+    /// use std::convert::Infallible;
+    ///
+    /// struct Legacy;
+    ///
+    /// impl<S: Send + Sync> FromRequestParts<S> for Legacy {
+    ///     type Rejection = Infallible;
+    ///
+    ///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+    ///         Ok(Self)
+    ///     }
+    /// }
+    ///
+    /// impl DocInput for Legacy {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         let operation = cx.operation();
+    ///         operation.deprecated = true;
+    ///         operation.summary = Some("Kept for old clients".to_string());
+    ///     }
+    /// }
+    ///
+    /// async fn old(_input: Legacy) {}
+    ///
+    /// let document = ApiRouter::<()>::new().get("/old", old).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// assert!(operation.deprecated);
+    /// assert_eq!(operation.summary.as_deref(), Some("Kept for old clients"));
+    /// ```
     pub fn operation(&mut self) -> &mut Operation {
         &mut self.operation
     }
@@ -152,6 +184,42 @@ impl<'a> DocContext<'a> {
     }
 
     /// Documents a required request body of `content_type` with `schema`.
+    ///
+    /// ```
+    /// use axum::extract::FromRequestParts;
+    /// use axum::http::request::Parts;
+    /// use axum_autodoc::openapi::Json;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocInput};
+    /// use std::convert::Infallible;
+    ///
+    /// fn binary() -> Json {
+    ///     Json::object([("type", Json::string("string")), ("format", Json::string("binary"))])
+    /// }
+    ///
+    /// struct Avatar;
+    ///
+    /// impl<S: Send + Sync> FromRequestParts<S> for Avatar {
+    ///     type Rejection = Infallible;
+    ///
+    ///     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+    ///         Ok(Self)
+    ///     }
+    /// }
+    ///
+    /// impl DocInput for Avatar {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         cx.raw_body("image/png", binary());
+    ///     }
+    /// }
+    ///
+    /// async fn upload(_input: Avatar) {}
+    ///
+    /// let document = ApiRouter::<()>::new().put("/avatar", upload).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// let body = operation.request_body.as_ref().unwrap();
+    /// assert!(body.required);
+    /// assert_eq!(body.content["image/png"].schema, binary());
+    /// ```
     pub fn raw_body(&mut self, content_type: &str, schema: Json) {
         self.operation.set_request_body(content_type, schema, true);
     }
@@ -190,6 +258,35 @@ impl<'a> DocContext<'a> {
     }
 
     /// Documents a response for `status` whose `content_type` body has `schema`.
+    ///
+    /// ```
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::openapi::Json;
+    /// use axum_autodoc::{ApiRouter, DocContext, DocOutput};
+    ///
+    /// struct Csv;
+    ///
+    /// impl IntoResponse for Csv {
+    ///     fn into_response(self) -> Response {
+    ///         ([("content-type", "text/csv")], "id,name\n1,Ann\n").into_response()
+    ///     }
+    /// }
+    ///
+    /// impl DocOutput for Csv {
+    ///     fn describe(cx: &mut DocContext<'_>) {
+    ///         cx.raw_response(200, "text/csv", Json::object([("type", Json::string("string"))]));
+    ///     }
+    /// }
+    ///
+    /// async fn export() -> Csv {
+    ///     Csv
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new().get("/export", export).document();
+    /// let (_, _, operation) = document.operations().next().unwrap();
+    /// let schema = &operation.responses[&200].content["text/csv"].schema;
+    /// assert_eq!(schema.get("type").and_then(Json::as_str), Some("string"));
+    /// ```
     pub fn raw_response(&mut self, status: u16, content_type: &str, schema: Json) {
         let description = describe_status(status, "");
         self.operation.add_response(
