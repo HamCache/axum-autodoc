@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-02
+
+A patch release: the workspace moves to Rust edition 2024 and is tested on Rust 1.100, with no change to the public API.
+
 ### Changed
 
 - The workspace is on Rust edition 2024 (internal: macro output compiles in the caller's edition, so a crate on edition 2021 is unaffected) and resolver 3.
@@ -172,7 +176,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/HamCache/axum-autodoc/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HamCache/axum-autodoc/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/HamCache/axum-autodoc/compare/v0.1.0...v0.2.0
