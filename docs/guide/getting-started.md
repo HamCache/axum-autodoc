@@ -127,7 +127,7 @@ fn openapi() -> OpenApi {
 
 ## Open the docs
 
-Run the example from the repository root and open `http://localhost:3001/openapi`:
+Run the [`readme` example](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs) from the repository root and open `http://localhost:3001/openapi`:
 
 ```bash
 API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt

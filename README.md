@@ -92,6 +92,7 @@ need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff
 | OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead, each a valid document (3.0 gets its own Schema Object) |
 
 The [coverage table](https://axum-autodoc.hamcache.work/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
+
 ## Guide
 
 Every topic has a page on the [documentation site](https://axum-autodoc.hamcache.work/).

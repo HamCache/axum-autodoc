@@ -80,4 +80,4 @@ A `format: date-time` or `date` string is typed `Date` in the [TypeScript client
 
 ## Rust
 
-Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog. CI builds the library, the tests and the examples on 1.89, runs clippy and the tests on 1.100.0, and runs them on the latest stable without blocking a merge.
+Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog. CI checks the library, the tests and the examples on 1.89 (`cargo check --all-targets`), runs clippy and the tests on 1.100.0, and runs them on the latest stable without blocking a merge.
