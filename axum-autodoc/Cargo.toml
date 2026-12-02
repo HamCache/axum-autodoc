@@ -48,11 +48,10 @@ tower-service = "0.3"
 
 [dev-dependencies]
 async-trait = "0.1"
-chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 garde = { version = "0.23", features = ["derive", "email"] }
 http-body-util = "0.1"
 proptest = "1.12"
-schemars = { version = "1", features = ["chrono04", "uuid1"] }
+schemars = { version = "1", features = ["uuid1"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }

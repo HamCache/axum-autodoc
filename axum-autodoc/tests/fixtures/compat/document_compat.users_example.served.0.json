@@ -915,10 +915,6 @@
       },
       "UserResponse": {
         "properties": {
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
           "email": {
             "type": "string"
           },
@@ -933,8 +929,7 @@
         "required": [
           "id",
           "name",
-          "email",
-          "created_at"
+          "email"
         ],
         "type": "object"
       }
