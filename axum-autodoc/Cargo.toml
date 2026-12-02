@@ -55,6 +55,7 @@ schemars = { version = "1", features = ["uuid1"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.5", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }
+trybuild = "1"
 
 [[example]]
 name = "readme"
