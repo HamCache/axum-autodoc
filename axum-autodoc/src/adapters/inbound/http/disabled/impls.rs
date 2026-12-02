@@ -3,13 +3,19 @@ use crate::adapters::inbound::http::Status;
 use crate::adapters::inbound::http::{Created, NoContent};
 use axum::Json;
 use axum::body::{Body, Bytes};
+use axum::extract::rejection::{
+    BytesRejection, ExtensionRejection, FormRejection, JsonRejection, MatchedPathRejection,
+    NestedPathRejection, PathRejection, QueryRejection, RawFormRejection, RawPathParamsRejection,
+    StringRejection,
+};
 use axum::extract::{
     ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
     RawPathParams, RawQuery, Request, State,
 };
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, Method, StatusCode, Uri, Version};
-use axum::response::{AppendHeaders, Html, Redirect, Response};
+use axum::http::response::Parts as ResponseParts;
+use axum::http::{HeaderMap, Method, Response as HttpResponse, StatusCode, Uri, Version};
+use axum::response::{AppendHeaders, ErrorResponse, Html, Redirect, Response};
 use std::borrow::Cow;
 use std::convert::Infallible;
 
@@ -50,7 +56,10 @@ impl<T: DocOutput, E: DocError> DocOutput for Result<T, E> {}
 impl<const CODE: u16, T> DocOutput for Status<CODE, T> {}
 impl DocOutput for StatusCode {}
 impl DocOutput for Redirect {}
-impl DocOutput for Response {}
+impl<B> DocOutput for HttpResponse<B> {}
+impl DocOutput for ResponseParts {}
+impl DocOutput for axum::response::NoContent {}
+impl<T> DocOutput for (T,) {}
 impl DocOutput for Infallible {}
 impl DocOutput for Cow<'static, str> {}
 impl DocOutput for Box<str> {}
@@ -81,12 +90,57 @@ impl_tuples! {
     A, B, C, D;
     A, B, C, D, E;
     A, B, C, D, E, F;
+    A, B, C, D, E, F, G;
+    A, B, C, D, E, F, G, H;
+    A, B, C, D, E, F, G, H, I;
+    A, B, C, D, E, F, G, H, I, J;
+    A, B, C, D, E, F, G, H, I, J, K;
+    A, B, C, D, E, F, G, H, I, J, K, L;
+    A, B, C, D, E, F, G, H, I, J, K, L, M;
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N;
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O;
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P;
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q;
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R;
 }
 
-impl DocError for StatusCode {
-    fn responses() -> Vec<(u16, &'static str)> {
-        Vec::new()
-    }
+macro_rules! empty_errors {
+    ($($error:ty),+ $(,)?) => {
+        $(impl DocError for $error {
+            fn responses() -> Vec<(u16, &'static str)> {
+                Vec::new()
+            }
+        })+
+    };
+}
+
+empty_errors! {
+    StatusCode,
+    Infallible,
+    Redirect,
+    Response,
+    ErrorResponse,
+    String,
+    &'static str,
+    Box<str>,
+    Cow<'static, str>,
+    JsonRejection,
+    FormRejection,
+    RawFormRejection,
+    QueryRejection,
+    PathRejection,
+    RawPathParamsRejection,
+    BytesRejection,
+    StringRejection,
+    ExtensionRejection,
+    MatchedPathRejection,
+    NestedPathRejection,
+}
+
+#[cfg(feature = "multipart")]
+empty_errors! {
+    axum::extract::multipart::MultipartRejection,
+    axum::extract::multipart::MultipartError,
 }
 
 impl<T> DocError for (StatusCode, T) {
@@ -95,19 +149,7 @@ impl<T> DocError for (StatusCode, T) {
     }
 }
 
-impl DocError for Infallible {
-    fn responses() -> Vec<(u16, &'static str)> {
-        Vec::new()
-    }
-}
-
-impl DocError for Redirect {
-    fn responses() -> Vec<(u16, &'static str)> {
-        Vec::new()
-    }
-}
-
-impl DocError for Response {
+impl<E> DocError for Json<E> {
     fn responses() -> Vec<(u16, &'static str)> {
         Vec::new()
     }

@@ -327,15 +327,19 @@ mod documented {
 
 #[cfg(autodoc_disabled)]
 mod empty {
-    use crate::adapters::inbound::http::{DocInput, DocOutput};
+    use crate::adapters::inbound::http::{DocError, DocInput, DocOutput};
     use axum_extra::TypedHeader;
     use axum_extra::either::{Either, Either3, Either4, Either5, Either6, Either7, Either8};
     #[allow(deprecated)]
     use axum_extra::extract::Host;
     use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
-    use axum_extra::extract::{Form, JsonLines, OptionalQuery, Query, WithRejection};
+    use axum_extra::extract::{
+        Form, FormRejection, JsonLines, OptionalQuery, OptionalQueryRejection, Query,
+        QueryRejection, WithRejection,
+    };
     use axum_extra::json_lines::{AsExtractor, AsResponse};
-    use axum_extra::response::{Attachment, ErasedJson};
+    use axum_extra::response::{Attachment, Css, ErasedJson, JavaScript, Wasm};
+    use axum_extra::typed_header::TypedHeaderRejection;
     use futures_util::stream::TryStream;
     use schemars::JsonSchema;
 
@@ -362,6 +366,26 @@ mod empty {
     }
     impl DocOutput for ErasedJson {}
     impl<T> DocOutput for Attachment<T> {}
+    impl<T> DocOutput for JavaScript<T> {}
+    impl<T> DocOutput for Css<T> {}
+    impl<T> DocOutput for Wasm<T> {}
+
+    macro_rules! empty_errors {
+        ($($error:ty),+ $(,)?) => {
+            $(impl DocError for $error {
+                fn responses() -> Vec<(u16, &'static str)> {
+                    Vec::new()
+                }
+            })+
+        };
+    }
+
+    empty_errors! {
+        TypedHeaderRejection,
+        QueryRejection,
+        OptionalQueryRejection,
+        FormRejection,
+    }
 
     macro_rules! empty_either {
         ($either:ident => [$($side:ident),+]) => {
