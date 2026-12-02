@@ -554,6 +554,34 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Serves `handler` when a path matches but its method does not, as axum's
     /// `Router::method_not_allowed_fallback`; not documented.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::http::{Request, StatusCode};
+    /// use axum_autodoc::ApiRouter;
+    /// use tower::ServiceExt;
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn wrong_method() -> (StatusCode, &'static str) {
+    ///     (StatusCode::METHOD_NOT_ALLOWED, "use GET")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let api = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .method_not_allowed_fallback(wrong_method);
+    /// assert_eq!(api.document().paths.len(), 1);
+    ///
+    /// let app: axum::Router = api.finish(());
+    /// let request = Request::post("/users").body(Body::empty()).unwrap();
+    /// let response = app.oneshot(request).await.unwrap();
+    /// assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    /// # }
+    /// ```
     #[must_use]
     pub fn method_not_allowed_fallback<H, T>(mut self, handler: H) -> Self
     where
@@ -565,6 +593,34 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Removes the fallback, as axum's `Router::reset_fallback`.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::http::{Request, StatusCode};
+    /// use axum_autodoc::ApiRouter;
+    /// use tower::ServiceExt;
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn not_found() -> &'static str {
+    ///     "no such page"
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let app: axum::Router = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .fallback(not_found)
+    ///     .reset_fallback()
+    ///     .finish(());
+    ///
+    /// let request = Request::get("/missing").body(Body::empty()).unwrap();
+    /// let response = app.oneshot(request).await.unwrap();
+    /// assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    /// # }
+    /// ```
     #[must_use]
     pub fn reset_fallback(mut self) -> Self {
         self.router = self.router.reset_fallback();
@@ -602,6 +658,35 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Serves `service` for requests no route matches, as axum's `Router::fallback_service`.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::http::{Request, StatusCode};
+    /// use axum::routing::get;
+    /// use axum_autodoc::ApiRouter;
+    /// use tower::ServiceExt;
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn not_found() -> (StatusCode, &'static str) {
+    ///     (StatusCode::NOT_FOUND, "no such page")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let api = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .fallback_service(get(not_found));
+    /// assert_eq!(api.document().paths.len(), 1);
+    ///
+    /// let app: axum::Router = api.finish(());
+    /// let request = Request::get("/missing").body(Body::empty()).unwrap();
+    /// let response = app.oneshot(request).await.unwrap();
+    /// assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    /// # }
+    /// ```
     #[must_use]
     pub fn fallback_service<T>(mut self, service: T) -> Self
     where
@@ -629,6 +714,45 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Wraps the routes added so far in `layer` only when a route matches, as axum's
     /// `Router::route_layer`.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::extract::Request;
+    /// use axum::http::{HeaderValue, StatusCode};
+    /// use axum::middleware::{self, Next};
+    /// use axum::response::Response;
+    /// use axum_autodoc::ApiRouter;
+    /// use tower::ServiceExt;
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn mark(request: Request, next: Next) -> Response {
+    ///     let mut response = next.run(request).await;
+    ///     response
+    ///         .headers_mut()
+    ///         .insert("x-api", HeaderValue::from_static("users"));
+    ///     response
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let app: axum::Router = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .route_layer(middleware::from_fn(mark))
+    ///     .finish(());
+    ///
+    /// let found = Request::get("/users").body(Body::empty()).unwrap();
+    /// let response = app.clone().oneshot(found).await.unwrap();
+    /// assert_eq!(response.headers()["x-api"], "users");
+    ///
+    /// let missing = Request::get("/missing").body(Body::empty()).unwrap();
+    /// let response = app.oneshot(missing).await.unwrap();
+    /// assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    /// assert!(response.headers().get("x-api").is_none());
+    /// # }
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn route_layer<L>(mut self, layer: L) -> Self

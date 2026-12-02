@@ -43,6 +43,54 @@ use std::future::Future;
 /// let document = ApiRouter::<()>::new().typed_get(find_user).document();
 /// assert!(document.paths["/users/{id}"].contains_key(&Method::Get));
 /// ```
+///
+/// Each method has its own `typed_*` function on [`ApiRouter`], and routes added at one typed path
+/// share its path item:
+///
+/// ```
+/// use axum::Json;
+/// use axum_autodoc::{ApiRouter, Method};
+/// use axum_extra::routing::TypedPath;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(TypedPath, Deserialize, JsonSchema)]
+/// #[typed_path("/users/{id}")]
+/// struct UserPath {
+///     id: u32,
+/// }
+///
+/// async fn user(UserPath { id }: UserPath) -> Json<u32> {
+///     Json(id)
+/// }
+///
+/// let document = ApiRouter::<()>::new()
+///     .typed_get(user)
+///     .typed_post(user)
+///     .typed_put(user)
+///     .typed_patch(user)
+///     .typed_delete(user)
+///     .typed_head(user)
+///     .typed_options(user)
+///     .typed_trace(user)
+///     .typed_connect(user)
+///     .document();
+///
+/// let item = &document.paths["/users/{id}"];
+/// for method in [
+///     Method::Get,
+///     Method::Post,
+///     Method::Put,
+///     Method::Patch,
+///     Method::Delete,
+///     Method::Head,
+///     Method::Options,
+///     Method::Trace,
+///     Method::Connect,
+/// ] {
+///     assert!(item.contains_key(&method));
+/// }
+/// ```
 pub trait DocTypedHandler<P, Args> {
     /// Describes the typed path's parameters, the handler's inputs, then its output, into the
     /// operation.
@@ -98,7 +146,7 @@ macro_rules! typed_fns {
             #[doc = concat!("Adds a documented route at the typed path `P`, as axum-extra's `RouterExt::", stringify!($name), "` does.")]
             ///
             /// The path parameters are documented from `P`, with axum-extra's plain-text 400 for a
-            /// path that does not parse.
+            /// path that does not parse. [`DocTypedHandler`] shows each `typed_*` function used.
             #[must_use]
             #[track_caller]
             pub fn $name<H, T, P, D>(self, handler: H) -> Self

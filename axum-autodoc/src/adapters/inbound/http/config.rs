@@ -276,6 +276,17 @@ impl OpenApi {
     }
 
     /// Sets the document's `info.license` from a license name and the URL of its text.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, OpenApi};
+    ///
+    /// let config = OpenApi::new().license_url("Company license", "https://example.com/license");
+    /// let document = ApiRouter::<()>::new().openapi(config).document();
+    ///
+    /// let license = document.info.license.expect("the license is set");
+    /// assert_eq!(license.name, "Company license");
+    /// assert_eq!(license.url.as_deref(), Some("https://example.com/license"));
+    /// ```
     #[must_use]
     pub fn license_url(mut self, name: &str, url: &str) -> Self {
         self.document.info.license = Some(License {

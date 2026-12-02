@@ -124,6 +124,107 @@ mod documented {
     /// [`ApiRouter::route`](crate::ApiRouter::route). Each handler added with a method is
     /// documented as that method's operation; services are served only. The
     /// [`routing`](crate::routing) module shows one built.
+    ///
+    /// A method router starts empty with [`new`](Self::new) and takes one documented handler a
+    /// method, or one for every method in a [`MethodFilter`] with [`on`](Self::on):
+    ///
+    /// ```
+    /// use axum_autodoc::routing::{ApiMethodRouter, MethodFilter};
+    /// use axum_autodoc::{ApiRouter, Method};
+    ///
+    /// async fn user() -> &'static str {
+    ///     "Ann"
+    /// }
+    ///
+    /// let users = ApiMethodRouter::<()>::new()
+    ///     .get(user)
+    ///     .post(user)
+    ///     .put(user)
+    ///     .patch(user)
+    ///     .delete(user)
+    ///     .on(MethodFilter::HEAD.or(MethodFilter::OPTIONS), user)
+    ///     .trace(user)
+    ///     .connect(user);
+    ///
+    /// let document = ApiRouter::<()>::new().route("/user", users).document();
+    /// let item = &document.paths["/user"];
+    /// for method in [
+    ///     Method::Get,
+    ///     Method::Post,
+    ///     Method::Put,
+    ///     Method::Patch,
+    ///     Method::Delete,
+    ///     Method::Head,
+    ///     Method::Options,
+    ///     Method::Trace,
+    ///     Method::Connect,
+    /// ] {
+    ///     assert!(item.contains_key(&method));
+    /// }
+    /// ```
+    ///
+    /// A service is served only, so the `*_service` forms and
+    /// [`on_service`](Self::on_service) add no operation, and the fallbacks and layers wrap what
+    /// is already there:
+    ///
+    /// ```
+    /// use axum::extract::Request;
+    /// use axum::middleware::{self, Next};
+    /// use axum::response::Response;
+    /// use axum::routing::get as serve;
+    /// use axum_autodoc::routing::{ApiMethodRouter, MethodFilter};
+    /// use axum_autodoc::{ApiRouter, Method};
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// async fn unsupported() -> &'static str {
+    ///     "use GET"
+    /// }
+    ///
+    /// async fn log(request: Request, next: Next) -> Response {
+    ///     next.run(request).await
+    /// }
+    ///
+    /// let pong = || serve(|| async { "pong" });
+    ///
+    /// let served = ApiMethodRouter::<()>::new()
+    ///     .get_service(pong())
+    ///     .post_service(pong())
+    ///     .put_service(pong())
+    ///     .patch_service(pong())
+    ///     .delete_service(pong())
+    ///     .head_service(pong())
+    ///     .options_service(pong())
+    ///     .trace_service(pong())
+    ///     .connect_service(pong());
+    ///
+    /// let filtered = ApiMethodRouter::<()>::new()
+    ///     .on_service(MethodFilter::GET.or(MethodFilter::POST), pong());
+    ///
+    /// let wrapped = ApiMethodRouter::<()>::new()
+    ///     .get(list_users)
+    ///     .layer(middleware::from_fn(log))
+    ///     .route_layer(middleware::from_fn(log))
+    ///     .fallback(unsupported);
+    ///
+    /// let rest = ApiMethodRouter::<()>::new()
+    ///     .get(list_users)
+    ///     .fallback_service(serve(unsupported));
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .route("/ping", served)
+    ///     .route("/filtered", filtered)
+    ///     .route("/users", wrapped)
+    ///     .route("/teams", rest)
+    ///     .document();
+    ///
+    /// assert!(!document.paths.contains_key("/ping"));
+    /// assert!(!document.paths.contains_key("/filtered"));
+    /// assert!(document.paths["/users"].contains_key(&Method::Get));
+    /// assert!(document.paths["/teams"].contains_key(&Method::Get));
+    /// ```
     #[derive(Debug)]
     pub struct ApiMethodRouter<S = ()> {
         pub(in crate::adapters::inbound::http) router: MethodRouter<S>,
@@ -356,6 +457,35 @@ mod documented {
     }
 
     /// A method router whose documented handler for every method in `filter` is `handler`.
+    ///
+    /// The other top-level functions, [`get`], [`post`], [`put`], [`patch`], [`delete`], [`head`],
+    /// [`options`], [`trace`] and [`connect`], take one method each:
+    ///
+    /// ```
+    /// use axum_autodoc::routing::{self, MethodFilter};
+    /// use axum_autodoc::{ApiRouter, Method};
+    ///
+    /// async fn user() -> &'static str {
+    ///     "Ann"
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .route("/get", routing::get(user))
+    ///     .route("/post", routing::post(user))
+    ///     .route("/put", routing::put(user))
+    ///     .route("/patch", routing::patch(user))
+    ///     .route("/delete", routing::delete(user))
+    ///     .route("/head", routing::head(user))
+    ///     .route("/options", routing::options(user))
+    ///     .route("/trace", routing::trace(user))
+    ///     .route("/connect", routing::connect(user))
+    ///     .route("/on", routing::on(MethodFilter::GET.or(MethodFilter::POST), user))
+    ///     .document();
+    ///
+    /// assert!(document.paths["/get"].contains_key(&Method::Get));
+    /// assert!(document.paths["/connect"].contains_key(&Method::Connect));
+    /// assert!(document.paths["/on"].contains_key(&Method::Post));
+    /// ```
     pub fn on<H, T, D, S>(filter: MethodFilter, handler: H) -> ApiMethodRouter<S>
     where
         H: Handler<T, S> + DocHandler<D>,
@@ -412,6 +542,33 @@ mod documented {
     }
 
     /// A method router that serves `service` for every method in `filter`, not documented.
+    ///
+    /// The other top-level service functions, [`get_service`], [`post_service`], [`put_service`],
+    /// [`patch_service`], [`delete_service`], [`head_service`], [`options_service`],
+    /// [`trace_service`], [`connect_service`] and [`any_service`], take one method each, or every
+    /// method:
+    ///
+    /// ```
+    /// use axum::routing::get as serve;
+    /// use axum_autodoc::ApiRouter;
+    /// use axum_autodoc::routing::{self, MethodFilter};
+    ///
+    /// let pong = || serve(|| async { "pong" });
+    ///
+    /// let app: axum::Router = ApiRouter::<()>::new()
+    ///     .route("/get", routing::get_service(pong()))
+    ///     .route("/post", routing::post_service(pong()))
+    ///     .route("/put", routing::put_service(pong()))
+    ///     .route("/patch", routing::patch_service(pong()))
+    ///     .route("/delete", routing::delete_service(pong()))
+    ///     .route("/head", routing::head_service(pong()))
+    ///     .route("/options", routing::options_service(pong()))
+    ///     .route("/trace", routing::trace_service(pong()))
+    ///     .route("/connect", routing::connect_service(pong()))
+    ///     .route("/on", routing::on_service(MethodFilter::GET, pong()))
+    ///     .route("/any", routing::any_service(pong()))
+    ///     .finish(());
+    /// ```
     pub fn on_service<T, S>(filter: MethodFilter, service: T) -> ApiMethodRouter<S>
     where
         T: Service<Request, Error = Infallible> + Clone + Send + Sync + 'static,
