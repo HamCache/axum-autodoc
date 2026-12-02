@@ -94,6 +94,16 @@ path = "examples/typed_paths.rs"
 required-features = ["macros", "extra"]
 
 [[example]]
+name = "responses"
+path = "examples/responses.rs"
+required-features = ["macros", "extra"]
+
+[[example]]
+name = "errors"
+path = "examples/errors.rs"
+required-features = ["macros"]
+
+[[example]]
 name = "users"
 path = "examples/users/main.rs"
 test = true

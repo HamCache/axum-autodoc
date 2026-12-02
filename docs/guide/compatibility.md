@@ -22,7 +22,24 @@ Turn on the `extra` feature to document the axum-extra 0.12 extractors and respo
 axum-autodoc = { version = "0.3", features = ["extra"] }
 ```
 
-The [coverage tables](/guide/inference#axum-and-axum-extra-coverage) list each type and what it documents.
+A handler returns an axum-extra type like any other response:
+
+```rust
+async fn cache_control() -> (TypedHeader<CacheControl>, Json<User>) {
+    (
+        TypedHeader(CacheControl::new().with_no_store()),
+        Json(ann()),
+    )
+}
+
+async fn download() -> Attachment<String> {
+    Attachment::new("id,name\n1,Ann\n".to_string())
+        .filename("users.csv")
+        .content_type("text/csv")
+}
+```
+
+The [coverage tables](/guide/inference#axum-and-axum-extra-coverage) list each type and what it documents, and `examples/responses.rs` serves them.
 
 ## OpenAPI versions
 

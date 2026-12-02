@@ -54,6 +54,116 @@ pub async fn upload_avatar(
 
 `C` must be between 100 and 999, or the code does not build. A tuple that starts with a `StatusCode` can answer with any status at run time, so the document says `default`, which the [test client](/guide/testing) accepts for every status.
 
+### Response parts
+
+A tuple puts parts before the body, one to sixteen of them: `HeaderMap`, header arrays, `AppendHeaders`, `Option<P>`, `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, and with the `extra` feature `TypedHeader` and the cookie jars. A part whose header name is known (`TypedHeader`, a cookie jar) is documented as a response header, and `Option<P>` makes it optional. [`examples/responses.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/responses.rs) serves every form on this page:
+
+```rust
+async fn optional_header() -> (Option<TypedHeader<CacheControl>>, Json<User>) {
+    (
+        Some(TypedHeader(CacheControl::new().with_no_cache())),
+        Json(ann()),
+    )
+}
+
+async fn many_parts() -> (
+    (),
+    Extensions,
+    Extension<RequestId>,
+    (HeaderMap, [(HeaderName, &'static str); 1]),
+    Json<User>,
+) {
+    (
+        (),
+        Extensions::new(),
+        Extension(RequestId),
+        (
+            HeaderMap::new(),
+            [(HeaderName::from_static("x-region"), "eu")],
+        ),
+        Json(ann()),
+    )
+}
+```
+
+A lead of `StatusCode`, `Parts` or `Response<()>` leaves the status to run time, so the body is documented under `default`. `(T,)` is `T`, and axum's own `NoContent` is a `204`:
+
+```rust
+async fn parts_lead() -> (Parts, Extension<RequestId>, Json<User>) {
+    let mut parts = HttpResponse::new(()).into_parts().0;
+    parts.status = StatusCode::ACCEPTED;
+    (parts, Extension(RequestId), Json(ann()))
+}
+
+async fn one_element() -> (Json<User>,) {
+    (Json(ann()),)
+}
+
+async fn axum_no_content() -> NoContent {
+    NoContent
+}
+```
+
+`Extensions` and `Extension<T>` alone, like a header map alone, document an empty `200`.
+
+### Other media types
+
+`JavaScript<T>`, `Css<T>` and `Wasm<T>` (feature `extra`) document what `T` documents with their own content type, and `bytes::buf::Chain` is a binary body like `Bytes`:
+
+```rust
+async fn script() -> JavaScript<&'static str> {
+    JavaScript("console.log('ready');")
+}
+
+async fn style() -> Css<&'static str> {
+    Css("body { margin: 0 }")
+}
+
+async fn module() -> Wasm<&'static [u8]> {
+    Wasm(b"\0asm\x01\0\0\0")
+}
+
+async fn chained() -> Chain<Bytes, Bytes> {
+    Bytes::from_static(b"head").chain(Bytes::from_static(b"tail"))
+}
+```
+
+### Responses you build by hand
+
+`Response<B>` for any body type and a `Parts` returned alone document nothing, so name the statuses with `#[api(response(..))]`:
+
+```rust
+#[api(
+    response(200, "The service banner")
+)]
+async fn banner_body() -> HttpResponse<Full<Bytes>> {
+    HttpResponse::new(Full::new(Bytes::from_static(b"user-api")))
+}
+
+#[api(
+    response(202, "Accepted for processing")
+)]
+async fn accepted() -> Parts {
+    let mut parts = HttpResponse::new(()).into_parts().0;
+    parts.status = StatusCode::ACCEPTED;
+    parts
+}
+```
+
+### Results with a plain error
+
+A `Result<T, E>` whose `E` is `StatusCode`, `(StatusCode, String)`, `Infallible`, `Response` or `Redirect` documents `T` and the statuses of `E`:
+
+```rust
+async fn text_error() -> Result<Json<User>, (StatusCode, String)> {
+    Err((StatusCode::BAD_REQUEST, "no such user".to_string()))
+}
+
+async fn redirect_error() -> Result<Json<User>, Redirect> {
+    Err(Redirect::to("/login"))
+}
+```
+
 ::: tip Returning `impl IntoResponse`
 An opaque `impl IntoResponse` hides what the handler returns, so the route says it with `#[api(response(.., body = ..))]`. The macro wraps the return type in `Documented`, and the handler body stays as it is. Without a `body` the route does not compile, and the error names the fix; this holds for methods inside `#[api_impl]` too. [Route details](/guide/route-details#impl-intoresponse) has the whole example.
 
@@ -149,6 +259,54 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `Response<B>`                          | nothing, for every body type axum accepts, as `Response` does: the status, headers and body are not known from the type |
 | `Parts` returned alone                 | nothing, the same: add the statuses with `#[api(response(..))]` or `Documented` |
 
+The older axum-extra types (feature `extra`) and axum's `Html`, `Form` and `Redirect` are used like any other response:
+
+```rust
+async fn either() -> Either<Json<User>, Html<String>> {
+    Either::E1(Json(ann()))
+}
+
+async fn lines()
+-> JsonLines<futures_util::stream::Iter<std::vec::IntoIter<Result<User, Infallible>>>, AsResponse> {
+    JsonLines::new(futures_util::stream::iter(vec![Ok(ann())]))
+}
+
+async fn erased() -> ErasedJson {
+    ErasedJson::new(ann())
+}
+
+async fn download() -> Attachment<String> {
+    Attachment::new("id,name\n1,Ann\n".to_string())
+        .filename("users.csv")
+        .content_type("text/csv")
+}
+```
+
+```rust
+async fn cookie(jar: CookieJar) -> (CookieJar, Json<User>) {
+    (jar.add(Cookie::new("session", "abc")), Json(ann()))
+}
+
+async fn cache_control() -> (TypedHeader<CacheControl>, Json<User>) {
+    (
+        TypedHeader(CacheControl::new().with_no_store()),
+        Json(ann()),
+    )
+}
+
+async fn page() -> Html<&'static str> {
+    Html("<h1>Users</h1>")
+}
+
+async fn form() -> Form<User> {
+    Form(ann())
+}
+
+async fn moved() -> Redirect {
+    Redirect::permanent("/users/1")
+}
+```
+
 ### Errors
 
 The `E` of a `Result<T, E>` documents the statuses it can produce next to the success response of `T`. Besides the `E` types in the table above, derived and hand-written `DocError` types ([Error responses](/guide/error-responses)), these are covered. Rejections answer a `text/plain` string body.
@@ -178,6 +336,24 @@ The `E` of a `Result<T, E>` documents the statuses it can produce next to the su
 | `axum_extra::extract::QueryRejection`  | `400` (feature `extra`)                                      |
 | `axum_extra::extract::OptionalQueryRejection` | `400` (feature `extra`)                               |
 | `axum_extra::extract::FormRejection`   | `415`, `413`, `400` and `422` (feature `extra`)              |
+
+`axum::response::Result<T>` and a rejection as the error, and the same rejection taken as a `Result` input, which keeps `T`'s body and drops the `4xx` the extractor would add. [`examples/errors.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/errors.rs) has every error form:
+
+```rust
+async fn axum_result(Path(id): Path<u32>) -> axum::response::Result<Json<User>> {
+    match id {
+        1 => Ok(Json(user(1, "Ann"))),
+        _ => Err(ErrorResponse::from(StatusCode::NOT_FOUND)),
+    }
+}
+
+async fn reject(
+    payload: Result<Json<NewUser>, JsonRejection>,
+) -> Result<Json<User>, JsonRejection> {
+    let Json(new) = payload?;
+    Ok(Json(user(2, &new.name)))
+}
+```
 
 ### What the document does not see
 

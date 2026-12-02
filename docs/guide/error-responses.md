@@ -1,6 +1,6 @@
 # Error responses
 
-Inference documents the statuses a handler's types can produce. The wording and the body of an error are yours: one status per variant of your own error enum, or an `#[api(response(..))]` on the route. The runnable version of every snippet on this page is `examples/readme.rs`, and `tests/error_overrides.rs` checks that the served document carries each status below.
+Inference documents the statuses a handler's types can produce. The wording and the body of an error are yours: one status per variant of your own error enum, or an `#[api(response(..))]` on the route. The runnable version of the snippets is `examples/readme.rs` and, for the `Result` forms below, `examples/errors.rs`, and `tests/error_overrides.rs` checks that the served document carries each status below.
 
 ## An error enum with `#[derive(DocError)]`
 
@@ -93,18 +93,63 @@ async fn profile_settings(Auth(claims): Auth<Claims>) -> Json<Vec<String>> {
 
 axum never changes the status of a `Result`: `Err(e)` answers `e.into_response()`. A `String`, `&'static str`, `Box<str>` or `Cow<'static, str>` answers `200` as `text/plain`, and a `Json<E>` answers `200` as `application/json`. So a handler that returns `Result<T, String>` or `Result<T, Json<E>>` sends its error with status 200, and the document says `200`, because that is what is on the wire.
 
-For a real error status, return `(StatusCode, Json<E>)`, or derive `DocError` on an enum as above and send each variant with its status.
+These two handlers answer their error with status 200, and the document says so:
 
-<!-- unchecked -->
+```rust
+async fn string_error(Path(id): Path<u32>) -> Result<Json<User>, String> {
+    Err(format!("user {id} not found"))
+}
+
+async fn json_error(Path(id): Path<u32>) -> Result<Json<User>, Json<ApiError>> {
+    Err(Json(ApiError::not_found(id)))
+}
+```
+
+For a real error status, return `(StatusCode, Json<E>)`, which the document lists under `default` since the status is only known at run time, or derive `DocError` on an enum as above and send each variant with its status:
+
 ```rust
 async fn find(Path(id): Path<u32>) -> Result<Json<User>, (StatusCode, Json<ApiError>)> {
     Err((StatusCode::NOT_FOUND, Json(ApiError::not_found(id))))
 }
 ```
 
+`examples/errors.rs` serves each of these side by side, so the served document shows the difference.
+
 ## axum's own error types
 
 `axum::response::Result<T>` (its error is `ErrorResponse`) documents an empty `default`, since the error is a finished response. axum's rejections (`JsonRejection`, `FormRejection`, `QueryRejection`, `PathRejection` and the others) document each status they can produce, with a `text/plain` string body. [Inference](/guide/inference#errors) lists them all.
+
+```rust
+async fn axum_result(Path(id): Path<u32>) -> axum::response::Result<Json<User>> {
+    match id {
+        1 => Ok(Json(user(1, "Ann"))),
+        _ => Err(ErrorResponse::from(StatusCode::NOT_FOUND)),
+    }
+}
+
+async fn reject(
+    payload: Result<Json<NewUser>, JsonRejection>,
+) -> Result<Json<User>, JsonRejection> {
+    let Json(new) = payload?;
+    Ok(Json(user(2, &new.name)))
+}
+```
+
+Taken as a `Result` input, a rejection is yours to answer, and the operation drops the `4xx` the extractor would add. Map it to your own error and document that error:
+
+```rust
+async fn map_rejection(
+    payload: Result<Json<NewUser>, JsonRejection>,
+) -> Result<Json<User>, (StatusCode, Json<ApiError>)> {
+    let Json(new) = payload.map_err(|rejection| {
+        let body = ApiError {
+            message: rejection.body_text(),
+        };
+        (rejection.status(), Json(body))
+    })?;
+    Ok(Json(user(2, &new.name)))
+}
+```
 
 ## Register the routes
 

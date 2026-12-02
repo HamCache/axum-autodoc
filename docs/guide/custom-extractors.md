@@ -41,11 +41,39 @@ For an enum, derive it instead: one `#[doc_error(status = ..)]` per variant, its
 
 ## Responses: `DocOutput`
 
-`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>`, `Result<T, E: DocError>` and every response tuple axum accepts are already covered ([Inference](/guide/inference#axum-and-axum-extra-coverage) lists them); implement it for your own `IntoResponse` types.
+`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>`, `Result<T, E: DocError>` and every response tuple axum accepts are already covered ([Inference](/guide/inference#axum-and-axum-extra-coverage) lists them); implement it for your own `IntoResponse` types. Its `describe` calls the same `DocContext` methods an input does:
+
+```rust
+impl DocOutput for Maintenance {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.json_response::<Notice>(503, "Down for maintenance");
+    }
+}
+```
+
+`examples/responses.rs` serves this response next to every other form.
 
 To document the response of a value you return without a type of its own, wrap it: `Documented::new(value)` is a `Documented<R, D>` that forwards `IntoResponse` from `R` and documents `D: DocOutput`. `#[api(response(.., body = ..))]` on a handler that returns `impl IntoResponse` writes that wrapper for you ([Route details](/guide/route-details#impl-intoresponse)).
 
-The same wrapper is the way to document your own `IntoResponseParts` type: put it in a tuple with the body, and wrap the tuple in `Documented`, naming the response it adds. The trait that documents a part inside a tuple is internal, so a part type of your own has no `DocOutput` of its own to implement.
+The same wrapper is the way to document your own `IntoResponseParts` type: put it in a tuple with the body, and wrap the tuple in `Documented`, naming the response it adds. The trait that documents a part inside a tuple is internal, so a part type of your own has no `DocOutput` of its own to implement:
+
+```rust
+impl IntoResponseParts for ServedBy {
+    type Error = Infallible;
+
+    fn into_response_parts(self, mut res: ResponseParts) -> Result<ResponseParts, Self::Error> {
+        res.headers_mut().insert(
+            HeaderName::from_static("x-served-by"),
+            HeaderValue::from_static(self.0),
+        );
+        Ok(res)
+    }
+}
+
+async fn served_by() -> Documented<(ServedBy, Json<User>), Json<User>> {
+    Documented::new((ServedBy("api-1"), Json(ann())))
+}
+```
 
 ## `DocContext`
 

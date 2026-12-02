@@ -109,6 +109,12 @@ served_example!(upload_example, "upload.rs", 3004);
 #[cfg(all(feature = "macros", feature = "extra"))]
 served_example!(typed_paths_example, "typed_paths.rs", 3005);
 
+#[cfg(all(feature = "macros", feature = "extra"))]
+served_example!(responses_example, "responses.rs", 3006);
+
+#[cfg(feature = "macros")]
+served_example!(errors_example, "errors.rs", 3007);
+
 #[cfg(all(feature = "macros", feature = "garde", feature = "jwt", feature = "ts"))]
 mod readme {
     #![allow(
