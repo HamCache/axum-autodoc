@@ -133,10 +133,8 @@ impl<T: DocInput> DocInput for Option<T> {
         let security = cx.isolate_security(T::describe);
         cx.add_alternative_security([security, SecurityPart::default()]);
         let operation = cx.operation();
-        if !had_body {
-            if let Some(body) = operation.request_body.as_mut() {
-                body.required = false;
-            }
+        if !had_body && let Some(body) = operation.request_body.as_mut() {
+            body.required = false;
         }
         for parameter in operation.parameters.iter_mut().skip(before) {
             if parameter.location != ParameterLocation::Path {

@@ -701,29 +701,29 @@ fn expand_impl(mut block: ItemImpl) -> syn::Result<TokenStream2> {
             (None, Some(trait_path)) => quote!(method: <#self_ty as #trait_path>::#name),
             (None, None) => quote!(method: <#self_ty>::#name),
         };
-        if let ReturnType::Type(_, ty) = &method.sig.output {
-            if is_impl_into_response(ty) {
-                let identity = quote!(#self_ty for #trait_path).to_string();
-                let doc = quote::format_ident!(
-                    "__AutodocResponses_{}_{}_{:016x}",
-                    self_type_name(&self_ty)?,
-                    name,
-                    stable_hash(&identity)
-                );
-                if let Some(definition) = document_opaque_return(
-                    &options,
-                    &mut method.sig,
-                    &mut method.block,
-                    &method.vis,
-                    &doc,
-                    &doc_generics,
-                )? {
-                    documented.push(definition);
-                    if generic {
-                        for spec in &mut options.responses {
-                            spec.body = None;
-                            spec.headers.clear();
-                        }
+        if let ReturnType::Type(_, ty) = &method.sig.output
+            && is_impl_into_response(ty)
+        {
+            let identity = quote!(#self_ty for #trait_path).to_string();
+            let doc = quote::format_ident!(
+                "__AutodocResponses_{}_{}_{:016x}",
+                self_type_name(&self_ty)?,
+                name,
+                stable_hash(&identity)
+            );
+            if let Some(definition) = document_opaque_return(
+                &options,
+                &mut method.sig,
+                &mut method.block,
+                &method.vis,
+                &doc,
+                &doc_generics,
+            )? {
+                documented.push(definition);
+                if generic {
+                    for spec in &mut options.responses {
+                        spec.body = None;
+                        spec.headers.clear();
                     }
                 }
             }

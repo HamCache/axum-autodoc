@@ -324,10 +324,10 @@ fn downgrade_object(source: &BTreeMap<String, Json>) -> BTreeMap<String, Json> {
     if let Some(constant) = map.remove("const") {
         map.insert("enum".to_string(), Json::Array(vec![constant]));
     }
-    if let Some(Json::Array(examples)) = map.remove("examples") {
-        if let Some(first) = examples.into_iter().next() {
-            map.entry("example".to_string()).or_insert(first);
-        }
+    if let Some(Json::Array(examples)) = map.remove("examples")
+        && let Some(first) = examples.into_iter().next()
+    {
+        map.entry("example".to_string()).or_insert(first);
     }
     downgrade_bound(&mut map, "minimum", "exclusiveMinimum", false);
     downgrade_bound(&mut map, "maximum", "exclusiveMaximum", true);
@@ -336,16 +336,16 @@ fn downgrade_object(source: &BTreeMap<String, Json>) -> BTreeMap<String, Json> {
         map.entry("items".to_string())
             .or_insert_with(|| Json::Object(BTreeMap::new()));
     }
-    if map.len() > 1 {
-        if let Some(reference) = map.remove("$ref") {
-            let target = Json::object([("$ref", reference)]);
-            match map
-                .entry("allOf".to_string())
-                .or_insert_with(|| Json::Array(Vec::new()))
-            {
-                Json::Array(all) => all.insert(0, target),
-                other => *other = Json::Array(vec![target]),
-            }
+    if map.len() > 1
+        && let Some(reference) = map.remove("$ref")
+    {
+        let target = Json::object([("$ref", reference)]);
+        match map
+            .entry("allOf".to_string())
+            .or_insert_with(|| Json::Array(Vec::new()))
+        {
+            Json::Array(all) => all.insert(0, target),
+            other => *other = Json::Array(vec![target]),
         }
     }
     map
@@ -357,10 +357,10 @@ fn downgrade_children(map: &mut BTreeMap<String, Json>) {
             *value = value.downgraded_to_openapi_3_0();
         }
     }
-    if let Some(value) = map.get_mut("additionalProperties") {
-        if matches!(value, Json::Object(_)) {
-            *value = value.downgraded_to_openapi_3_0();
-        }
+    if let Some(value) = map.get_mut("additionalProperties")
+        && matches!(value, Json::Object(_))
+    {
+        *value = value.downgraded_to_openapi_3_0();
     }
     if matches!(map.get("items"), Some(Json::Array(_))) {
         map.remove("items");

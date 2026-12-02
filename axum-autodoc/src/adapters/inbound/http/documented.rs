@@ -46,9 +46,9 @@ impl<R, D: DocOutput> DocOutput for Documented<R, D> {
 #[cfg(feature = "macros")]
 pub fn describe_response<T: DocOutput>(cx: &mut DocContext<'_>, status: u16, description: &str) {
     describe_moved::<T>(cx, status);
-    if let Some(response) = cx.operation().responses.get_mut(&status) {
-        if !description.is_empty() {
-            response.description = description.to_string();
-        }
+    if let Some(response) = cx.operation().responses.get_mut(&status)
+        && !description.is_empty()
+    {
+        response.description = description.to_string();
     }
 }
