@@ -10,6 +10,7 @@ rust-version.workspace = true
 readme = "README.md"
 keywords = ["axum", "openapi", "macro"]
 categories = ["web-programming::http-server"]
+exclude = ["tests/"]
 
 [lib]
 proc-macro = true
