@@ -16,7 +16,7 @@ struct ChatOut {
 
 #[api(
     summary = "Chat",
-    description = "Every message sent is answered with its number and the same text."
+    description = "Every chat message is answered with its number and the same text; a frame that is not a chat message is skipped."
 )]
 async fn chat(socket: Socket<ChatIn, ChatOut>) -> SocketUpgrade {
     socket.on_upgrade(converse)

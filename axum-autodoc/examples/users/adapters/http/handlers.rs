@@ -133,7 +133,7 @@ pub async fn user_events(State(state): State<AppState>) -> EventStream<UserEvent
 
 #[api(
     summary = "Chat",
-    description = "Every message sent is answered with its number and the same text."
+    description = "Every chat message is answered with its number and the same text; a frame that is not a chat message is skipped."
 )]
 pub async fn chat(socket: Socket<ChatIn, ChatOut>) -> SocketUpgrade {
     socket.on_upgrade(converse)

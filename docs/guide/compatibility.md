@@ -16,7 +16,7 @@ What the crate is built and tested against, so you can tell whether it fits befo
 
 ## axum-extra
 
-Turn on the `extra` feature to document the axum-extra 0.12 extractors and responses. axum-autodoc enables axum-extra's `typed-header`, `cookie`, `cookie-signed`, `cookie-private`, `query`, `form`, `with-rejection`, `json-lines`, `erased-json` and `attachment` features itself.
+Turn on the `extra` feature to document the axum-extra 0.12 extractors and responses. axum-autodoc enables axum-extra's `typed-header`, `cookie`, `cookie-signed`, `cookie-private`, `query`, `form`, `with-rejection`, `json-lines`, `erased-json`, `attachment` and `typed-routing` features itself.
 
 ```toml
 axum-autodoc = { version = "0.3", features = ["extra"] }

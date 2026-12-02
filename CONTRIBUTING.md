@@ -23,9 +23,10 @@ cargo test --workspace --all-features
 
 ## Before you open a pull request
 
-CI runs the same commands, so running them locally saves a round trip:
+CI runs the same commands, with `CARGO_BUILD_WARNINGS=deny` set so a compiler warning fails the build, so running them the same way locally saves a round trip:
 
 ```sh
+export CARGO_BUILD_WARNINGS=deny
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
