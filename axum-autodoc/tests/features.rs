@@ -2,9 +2,9 @@
 
 mod common;
 
+use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum::Json;
 use axum_autodoc::{ApiRouter, Detail, NoContent, OpenApi, Provider, SwaggerRenderer};
 use common::{get, spec};
 use schemars::JsonSchema;

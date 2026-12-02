@@ -26,9 +26,10 @@ pub mod openapi {
 
 pub mod routing {
     pub use crate::adapters::inbound::http::routing::{
-        any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
-        head_service, on, on_service, options, options_service, patch, patch_service, post,
-        post_service, put, put_service, trace, trace_service, ApiMethodRouter, MethodFilter,
+        ApiMethodRouter, MethodFilter, any, any_service, connect, connect_service, delete,
+        delete_service, get, get_service, head, head_service, on, on_service, options,
+        options_service, patch, patch_service, post, post_service, put, put_service, trace,
+        trace_service,
     };
 }
 
@@ -72,7 +73,7 @@ pub use adapters::outbound::JwtKeys;
 pub use jsonwebtoken;
 
 #[cfg(feature = "macros")]
-pub use axum_autodoc_macros::{api, api_impl, DocError};
+pub use axum_autodoc_macros::{DocError, api, api_impl};
 
 #[cfg(all(feature = "ts", not(autodoc_disabled)))]
 pub fn typescript_client(document: &openapi::Document) -> String {
@@ -179,7 +180,7 @@ pub mod __private {
     #[cfg(feature = "macros")]
     pub use crate::adapters::inbound::http::describe_response;
     #[cfg(all(feature = "macros", not(autodoc_disabled)))]
-    pub use crate::adapters::inbound::http::{example_value, scope_key, RouteMeta};
+    pub use crate::adapters::inbound::http::{RouteMeta, example_value, scope_key};
     #[cfg(all(feature = "macros", not(autodoc_disabled)))]
     pub use inventory;
 

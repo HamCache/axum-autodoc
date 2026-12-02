@@ -130,7 +130,9 @@ mod tests {
         assert!(ts.contains(
             "post: (body: User, options?: { headers?: RequestHeaders; fetch?: RequestInit }) =>"
         ));
-        assert!(ts.contains("options?: { query?: { page?: number }; headers?: RequestHeaders; fetch?: RequestInit }"));
+        assert!(ts.contains(
+            "options?: { query?: { page?: number }; headers?: RequestHeaders; fetch?: RequestInit }"
+        ));
         assert!(ts.contains("export type Client = ReturnType<typeof createClient>;"));
     }
 }

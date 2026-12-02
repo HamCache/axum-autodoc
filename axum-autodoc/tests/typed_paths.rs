@@ -4,14 +4,14 @@
 mod common;
 
 use axum::http::StatusCode;
-use axum_autodoc::routing::get;
 use axum_autodoc::ApiRouter;
+use axum_autodoc::routing::get;
 use axum_extra::routing::TypedPath;
 use common::get as get_reply;
 use schemars::JsonSchema;
 use serde::Deserialize;
 #[cfg(not(autodoc_disabled))]
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(TypedPath, Deserialize, JsonSchema)]
 #[typed_path("/users/{id}")]

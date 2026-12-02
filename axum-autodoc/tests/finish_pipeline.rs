@@ -5,14 +5,14 @@ mod common;
 
 use axum::extract::Request;
 use axum::http::StatusCode;
-use axum::middleware::{from_fn, Next};
+use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum_autodoc::error::FinishError;
 use axum_autodoc::openapi::Document;
-use axum_autodoc::routing::{any, get_service, on_service, MethodFilter};
+use axum_autodoc::routing::{MethodFilter, any, get_service, on_service};
 use axum_autodoc::{ApiRouter, DocsPage, DocsRenderer, Method, OpenApi, Provider};
 use common::get;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::path::PathBuf;
 use tower::service_fn;
@@ -35,9 +35,9 @@ fn served() -> impl tower::Service<
     Error = Infallible,
     Future = impl Send + 'static,
 > + Clone
-       + Send
-       + Sync
-       + 'static {
++ Send
++ Sync
++ 'static {
     service_fn(|_: Request| async { Ok::<_, Infallible>("mine") })
 }
 

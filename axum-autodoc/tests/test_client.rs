@@ -1,9 +1,9 @@
 #![cfg(feature = "test-client")]
 
+use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use axum_autodoc::{ApiRouter, Status};
 use serde::{Deserialize, Serialize};
 

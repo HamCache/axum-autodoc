@@ -1,6 +1,6 @@
-use super::context::{describe_alone, DocContext};
+use super::context::{DocContext, describe_alone};
 use super::output::DocOutput;
-use crate::adapters::outbound::{to_domain_json, ScalarRenderer, Schemas, SwaggerRenderer};
+use crate::adapters::outbound::{ScalarRenderer, Schemas, SwaggerRenderer, to_domain_json};
 use crate::domain::{
     Contact, DocsRenderer, DocumentConfig, EndpointMeta, Example, ExternalDocs, Json, License,
     Method, PathPattern, ResponseHeader, SecurityScheme, Server, Tag,
@@ -616,9 +616,11 @@ mod tests {
     fn exports_run_in_debug_builds_and_in_release_only_when_asked() {
         assert!(OpenApi::new().exports_enabled(true));
         assert!(!OpenApi::new().exports_enabled(false));
-        assert!(OpenApi::new()
-            .export_in_release(true)
-            .exports_enabled(false));
+        assert!(
+            OpenApi::new()
+                .export_in_release(true)
+                .exports_enabled(false)
+        );
     }
 
     #[test]

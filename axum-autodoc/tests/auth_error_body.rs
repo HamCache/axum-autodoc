@@ -3,10 +3,10 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body;
 use axum::extract::FromRef;
 use axum::http::{Request, StatusCode};
-use axum::Json;
 use axum_autodoc::{ApiRouter, Auth, JwtKeys};
 use common::send;
 use serde::{Deserialize, Serialize};

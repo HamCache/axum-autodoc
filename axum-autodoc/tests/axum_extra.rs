@@ -3,29 +3,29 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use axum_autodoc::{ApiRouter, DocContext, DocInput};
 #[cfg(not(autodoc_disabled))]
 use axum_autodoc::{OpenApi, SecurityScheme};
+use axum_extra::TypedHeader;
 use axum_extra::either::{Either, Either3};
-use axum_extra::extract::cookie::{Cookie, CookieJar, Key, PrivateCookieJar, SignedCookieJar};
 #[allow(deprecated)]
 use axum_extra::extract::Host;
+use axum_extra::extract::cookie::{Cookie, CookieJar, Key, PrivateCookieJar, SignedCookieJar};
 use axum_extra::extract::{Form, JsonLines, OptionalQuery, Query, WithRejection};
 use axum_extra::headers::{CacheControl, UserAgent};
 use axum_extra::response::{Attachment, ErasedJson};
-use axum_extra::TypedHeader;
-use common::{get, send, Reply};
+use common::{Reply, get, send};
 #[cfg(not(autodoc_disabled))]
 use common::{spec, status_codes};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
 #[derive(Clone)]
 struct AppState {
@@ -783,11 +783,13 @@ async fn either_extractor_documents_only_the_last_sides_rejection() {
     let s = spec(&app()).await;
     let op = &s["paths"]["/either-last"]["get"];
     assert_eq!(status_codes(op), vec!["200", "401"]);
-    assert!(op["parameters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|p| p["required"] != true));
+    assert!(
+        op["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["required"] != true)
+    );
 }
 
 #[tokio::test]
@@ -796,10 +798,12 @@ async fn host_rejects_a_request_without_a_host_with_400() {
     let reply = send(&app(), request).await;
     assert_eq!(reply.status, StatusCode::BAD_REQUEST);
     assert_eq!(reply.body, "No host found in request");
-    assert!(reply.headers["content-type"]
-        .to_str()
-        .unwrap()
-        .starts_with("text/plain"));
+    assert!(
+        reply.headers["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/plain")
+    );
 }
 
 fn set_cookie_names(reply: &Reply) -> Vec<String> {

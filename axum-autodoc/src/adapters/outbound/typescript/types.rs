@@ -1,4 +1,4 @@
-use crate::domain::{component_name, Json};
+use crate::domain::{Json, component_name};
 use std::fmt::Write;
 
 const RESERVED: &[&str] = &[

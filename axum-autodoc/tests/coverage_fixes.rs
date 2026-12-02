@@ -14,10 +14,10 @@ mod extra {
     use super::*;
     use axum::extract::FromRequest;
     use axum::response::IntoResponse;
+    use axum_extra::TypedHeader;
     use axum_extra::extract::JsonLines;
     use axum_extra::headers::ContentLength;
     use axum_extra::json_lines::AsResponse;
-    use axum_extra::TypedHeader;
     use bytes::BytesMut;
     use std::convert::Infallible;
 
@@ -125,13 +125,11 @@ async fn json_lines_item_schema_from_its_stream() {
     let item = serde_json::json!({"$ref": "#/components/schemas/Entry"});
     assert_eq!(s["openapi"], "3.2.0");
     assert_eq!(
-        s["paths"]["/lines-out"]["get"]["responses"]["200"]["content"]["application/jsonl"]
-            ["itemSchema"],
+        s["paths"]["/lines-out"]["get"]["responses"]["200"]["content"]["application/jsonl"]["itemSchema"],
         item
     );
     assert_eq!(
-        s["paths"]["/lines-in"]["post"]["requestBody"]["content"]["application/jsonl"]
-            ["itemSchema"],
+        s["paths"]["/lines-in"]["post"]["requestBody"]["content"]["application/jsonl"]["itemSchema"],
         item
     );
 }

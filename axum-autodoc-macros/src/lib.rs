@@ -5,9 +5,9 @@ use syn::meta::ParseNestedMeta;
 use syn::parse::ParseStream;
 use syn::spanned::Spanned;
 use syn::{
-    parenthesized, parse_macro_input, parse_quote, Attribute, Block, Data, DeriveInput, Expr,
-    ExprLit, GenericParam, Generics, Ident, ImplItem, ImplItemFn, ItemFn, ItemImpl, Lit, LitInt,
-    LitStr, Meta, Path, ReturnType, Signature, Token, Type, TypeParamBound, Visibility,
+    Attribute, Block, Data, DeriveInput, Expr, ExprLit, GenericParam, Generics, Ident, ImplItem,
+    ImplItemFn, ItemFn, ItemImpl, Lit, LitInt, LitStr, Meta, Path, ReturnType, Signature, Token,
+    Type, TypeParamBound, Visibility, parenthesized, parse_macro_input, parse_quote,
 };
 
 struct ExampleSpec {

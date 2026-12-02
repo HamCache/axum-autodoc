@@ -3,8 +3,8 @@ mod union;
 
 use crate::domain::Json;
 use merge::{encode_ref_name, merge};
-use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::JsonSchema;
+use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde_json::Value;
 use std::collections::BTreeMap;
 

@@ -9,7 +9,7 @@ mod typed_routing;
 
 pub use config::{Detail, OpenApi, Provider};
 pub use docs::{DocContext, DocError, DocHandler, DocInput, DocOutput};
+pub use documented::Documented;
 #[cfg(feature = "macros")]
 pub use documented::describe_response;
-pub use documented::Documented;
 pub use router::{ApiRouter, FinishError};

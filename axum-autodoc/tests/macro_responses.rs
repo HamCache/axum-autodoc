@@ -6,7 +6,7 @@ mod common;
 use axum_autodoc::{ApiRouter, DocContext, DocOutput, Documented};
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Serialize, JsonSchema)]
 struct Limit {
@@ -49,9 +49,9 @@ fn documented_wrapper_documents_without_macros() {
 #[cfg(feature = "macros")]
 mod with_macros {
     use super::*;
-    use axum::response::IntoResponse;
     use axum::Json;
-    use axum_autodoc::{api, DocError};
+    use axum::response::IntoResponse;
+    use axum_autodoc::{DocError, api};
     use common::get;
 
     #[derive(Serialize, JsonSchema)]
@@ -178,8 +178,8 @@ mod with_macros {
         let document = document_of(&router);
 
         assert_eq!(
-            document["paths"]["/counted"]["get"]["responses"]["200"]["headers"]["x-rate-limit"]
-                ["schema"]["type"],
+            document["paths"]["/counted"]["get"]["responses"]["200"]["headers"]["x-rate-limit"]["schema"]
+                ["type"],
             "integer"
         );
     }
@@ -216,8 +216,8 @@ mod with_macros {
     #[cfg(feature = "extra")]
     mod typed_header_body {
         use super::*;
-        use axum_extra::headers::ETag;
         use axum_extra::TypedHeader;
+        use axum_extra::headers::ETag;
 
         #[api(response(200, "ok", body = (TypedHeader<ETag>, Json<User>)))]
         async fn tagged() -> impl IntoResponse {

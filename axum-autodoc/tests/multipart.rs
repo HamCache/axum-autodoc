@@ -3,10 +3,10 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::http::{Request, StatusCode};
-use axum::Json;
 use axum_autodoc::{ApiRouter, File, Upload};
 use common::send;
 #[cfg(not(autodoc_disabled))]
@@ -14,7 +14,7 @@ use common::spec;
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Deserialize, Validate, JsonSchema)]
 struct Profile {
@@ -329,8 +329,8 @@ async fn upload_documents_a_multipart_body_with_binary_files() {
 #[tokio::test]
 async fn a_vec_of_files_is_an_array_of_binary_strings() {
     let doc = spec(&app()).await;
-    let content = &doc["paths"]["/gallery"]["post"]["requestBody"]["content"]
-        ["multipart/form-data"]["schema"];
+    let content = &doc["paths"]["/gallery"]["post"]["requestBody"]["content"]["multipart/form-data"]
+        ["schema"];
 
     let schema = if let Some(reference) = content["$ref"].as_str() {
         let name = reference.rsplit('/').next().unwrap();

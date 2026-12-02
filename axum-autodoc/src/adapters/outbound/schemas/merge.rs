@@ -1,4 +1,4 @@
-use super::{SchemaRegistry, COMPONENTS_PREFIX, INPUT_PATH, OUTPUT_PATH};
+use super::{COMPONENTS_PREFIX, INPUT_PATH, OUTPUT_PATH, SchemaRegistry};
 use crate::domain::Json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

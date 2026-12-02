@@ -20,7 +20,7 @@ pub use garde::validate;
 #[cfg(feature = "jwt")]
 pub use jwt::{InvalidJwtSecret, JwtKeys, SignTokenError};
 #[cfg(not(autodoc_disabled))]
-pub use schemas::{to_domain_json, Schemas};
+pub use schemas::{Schemas, to_domain_json};
 #[cfg(not(autodoc_disabled))]
 pub use serde_json::JsonSpecSerializer;
 #[cfg(all(feature = "ts", not(autodoc_disabled)))]

@@ -2,9 +2,9 @@
 
 mod common;
 
+use axum::Json;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
-use axum::Json;
 use axum_autodoc::{ApiRouter, DocError, NoContent, Status};
 use common::get;
 use schemars::JsonSchema;

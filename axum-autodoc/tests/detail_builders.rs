@@ -5,7 +5,7 @@ use axum_autodoc::openapi::{Document, OAuthFlow, OAuthFlows};
 use axum_autodoc::{ApiRouter, Detail, OpenApi, SecurityScheme};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 #[derive(Serialize, JsonSchema)]
@@ -161,8 +161,8 @@ fn request_example_documented_by_name() {
     let document = as_json(&router.document());
 
     assert_eq!(
-        document["paths"]["/users"]["post"]["requestBody"]["content"]["application/json"]
-            ["examples"]["small"],
+        document["paths"]["/users"]["post"]["requestBody"]["content"]["application/json"]["examples"]
+            ["small"],
         json!({"value": {"size": 1}})
     );
 }
@@ -271,8 +271,8 @@ fn open_id_connect_and_mutual_tls_documented() {
 #[cfg(feature = "extra")]
 mod extra {
     use super::*;
-    use axum_extra::headers::ETag;
     use axum_extra::TypedHeader;
+    use axum_extra::headers::ETag;
 
     #[test]
     fn response_with_body_keeps_its_headers() {

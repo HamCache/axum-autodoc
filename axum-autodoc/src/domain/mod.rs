@@ -33,9 +33,9 @@ pub use config::Exclusion;
 pub use config::{DocumentConfig, PathPattern};
 #[cfg(not(autodoc_disabled))]
 pub use document::{
-    component_name, Components, Contact, Document, Example, ExternalDocs, Info, License, MediaType,
-    Operation, Parameter, PathItem, RequestBody, Response, ResponseHeader, SecurityRequirement,
-    Server, Tag,
+    Components, Contact, Document, Example, ExternalDocs, Info, License, MediaType, Operation,
+    Parameter, PathItem, RequestBody, Response, ResponseHeader, SecurityRequirement, Server, Tag,
+    component_name,
 };
 #[cfg(not(autodoc_disabled))]
 pub use endpoint::{Endpoint, EndpointMeta, ResponseMeta};

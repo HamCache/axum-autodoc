@@ -1,14 +1,14 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used, clippy::unused_async)]
 
-use axum::extract::Path;
 use axum::Json;
+use axum::extract::Path;
 use axum_autodoc::{ApiRouter, Detail};
 use proptest::prelude::*;
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 mod first {
     use schemars::JsonSchema;
@@ -698,9 +698,11 @@ fn model_publishes_an_unreferenced_schema() {
 
     let document = document(&router);
 
-    assert!(document["components"]["schemas"]["Event"]["properties"]
-        .get("kind")
-        .is_some());
+    assert!(
+        document["components"]["schemas"]["Event"]["properties"]
+            .get("kind")
+            .is_some()
+    );
     #[cfg(feature = "ts")]
     assert!(axum_autodoc::typescript_client(&router.document()).contains("export type Event"));
 }
@@ -1104,14 +1106,16 @@ fn guards_two_routers_deep_resolve_each_body_in_its_own_router() {
     assert_eq!(body("401"), json!("#/components/schemas/Problem"));
     assert_eq!(body("403"), json!("#/components/schemas/Problem2"));
     assert_eq!(copies(&document, &outer), vec!["Problem".to_string()]);
-    assert!(document["components"]["schemas"]["Problem2"]["properties"]
-        .get("code")
-        .is_some());
+    assert!(
+        document["components"]["schemas"]["Problem2"]["properties"]
+            .get("code")
+            .is_some()
+    );
 }
 
 #[cfg(feature = "extra")]
 mod typed {
-    use super::{denied, denied_schema, document, summary, ApiRouter, Detail};
+    use super::{ApiRouter, Detail, denied, denied_schema, document, summary};
     use axum_extra::routing::TypedPath;
     use schemars::JsonSchema;
     use serde::Deserialize;

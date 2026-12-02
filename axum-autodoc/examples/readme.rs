@@ -1,21 +1,20 @@
-use axum::extract::{FromRef, FromRequestParts, Path};
-use axum::http::request::Parts;
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
 use axum::Json;
+use axum::extract::{FromRef, FromRequestParts, Path};
+use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::response::{IntoResponse, Response};
 use axum_autodoc::error::AuthenticateError;
 use axum_autodoc::openapi::ParameterLocation;
 use axum_autodoc::routing;
 use axum_autodoc::{
-    api, api_impl, ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput,
-    DocsPage, DocsRenderer, JwtKeys, NoContent, OpenApi, Provider, Query, ScalarRenderer,
-    SecurityScheme,
+    ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput, DocsPage, DocsRenderer,
+    JwtKeys, NoContent, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme, api, api_impl,
 };
 use garde::Validate;
-use schemars::generate::SchemaSettings;
 use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
 use serde::{Deserialize, Serialize};
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
 #[derive(Serialize, JsonSchema)]
 struct User {

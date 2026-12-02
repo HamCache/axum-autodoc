@@ -2,7 +2,7 @@
 
 mod common;
 
-use axum_autodoc::{api, ApiRouter, Detail};
+use axum_autodoc::{ApiRouter, Detail, api};
 use common::spec;
 
 /// List every pet

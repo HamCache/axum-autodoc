@@ -5,16 +5,16 @@ use axum::routing::MethodFilter as AxumMethodFilter;
 pub(super) use documented::PendingEndpoint;
 #[cfg(not(autodoc_disabled))]
 pub use documented::{
-    any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
-    head_service, on, on_service, options, options_service, patch, patch_service, post,
-    post_service, put, put_service, trace, trace_service, ApiMethodRouter,
+    ApiMethodRouter, any, any_service, connect, connect_service, delete, delete_service, get,
+    get_service, head, head_service, on, on_service, options, options_service, patch,
+    patch_service, post, post_service, put, put_service, trace, trace_service,
 };
 
 #[cfg(autodoc_disabled)]
 pub use super::disabled::routing::{
-    any, any_service, connect, connect_service, delete, delete_service, get, get_service, head,
-    head_service, on, on_service, options, options_service, patch, patch_service, post,
-    post_service, put, put_service, trace, trace_service, ApiMethodRouter,
+    ApiMethodRouter, any, any_service, connect, connect_service, delete, delete_service, get,
+    get_service, head, head_service, on, on_service, options, options_service, patch,
+    patch_service, post, post_service, put, put_service, trace, trace_service,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]

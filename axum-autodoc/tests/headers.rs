@@ -3,20 +3,20 @@
 
 mod common;
 
+use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Request, StatusCode};
-use axum::Json;
 use axum_autodoc::{ApiRouter, Cookies, DocContext, DocInput, Headers, SecurityScheme};
-use common::{send, Reply};
+use common::{Reply, send};
 #[cfg(not(autodoc_disabled))]
 use common::{spec, status_codes};
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::convert::Infallible;
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
 #[derive(Deserialize, Validate, JsonSchema)]
 struct Client {

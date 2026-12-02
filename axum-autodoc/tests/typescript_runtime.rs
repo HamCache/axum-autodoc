@@ -1,12 +1,12 @@
 #![cfg(all(feature = "ts", not(autodoc_disabled)))]
 #![allow(clippy::unwrap_used)]
 
-use axum::extract::{Form, Path};
 use axum::Json;
+use axum::extract::{Form, Path};
 use axum_autodoc::openapi::{
     Document, Info, Json as Value, MediaType, Method, Operation, Parameter, Response,
 };
-use axum_autodoc::{typescript_client, ApiRouter};
+use axum_autodoc::{ApiRouter, typescript_client};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::process::Command;

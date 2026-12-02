@@ -1,23 +1,23 @@
 #[cfg(not(autodoc_disabled))]
-use super::rejection::RequestRejection;
-use super::validated::InputRejection;
-#[cfg(not(autodoc_disabled))]
 use super::DocContext;
 use super::DocInput;
+#[cfg(not(autodoc_disabled))]
+use super::rejection::RequestRejection;
+use super::validated::InputRejection;
 use crate::adapters::outbound::validate;
 use crate::domain::MalformedRequest;
 use axum::extract::FromRequestParts;
 use axum::http::header::COOKIE;
 use axum::http::request::Parts;
 use garde::Validate;
-use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::JsonSchema;
+use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde::de::{self, DeserializeOwned, Deserializer, Visitor};
 use serde_json::Value;
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Write};
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 use std::sync::{Arc, LazyLock, RwLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -64,7 +64,7 @@ impl<'de> Deserializer<'de> for Probe<'_> {
         fields: &'static [&'static str],
         _visitor: V,
     ) -> Result<V::Value, Self::Error> {
-        self.0 .0 = fields;
+        self.0.0 = fields;
         Err(Discovered(None))
     }
 

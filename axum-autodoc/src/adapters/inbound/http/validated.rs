@@ -4,13 +4,13 @@ use crate::adapters::outbound::validate;
 use crate::domain::{MalformedRequest, PayloadTooLarge, UnsupportedMediaType, ValidationError};
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, FromRequestParts, Request};
-use axum::http::request::Parts;
 use axum::http::StatusCode;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

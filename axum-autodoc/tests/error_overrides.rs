@@ -11,13 +11,13 @@
 #[path = "../examples/readme.rs"]
 mod readme;
 
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use axum_autodoc::{ApiRouter, DocError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn document() -> Value {
     let router = ApiRouter::<readme::AppState>::new()

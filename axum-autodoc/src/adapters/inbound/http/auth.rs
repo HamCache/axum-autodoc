@@ -4,12 +4,12 @@ use crate::adapters::outbound::JwtKeys;
 use crate::application::{AuthService, AuthenticateError};
 use crate::domain::{BearerToken, SecurityScheme};
 use axum::extract::{FromRef, FromRequestParts, OptionalFromRequestParts};
+use axum::http::StatusCode;
 use axum::http::header::{AUTHORIZATION, WWW_AUTHENTICATE};
 use axum::http::request::Parts;
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 use std::sync::Arc;
 
 pub const BEARER_AUTH: &str = "bearerAuth";

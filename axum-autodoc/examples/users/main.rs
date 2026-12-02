@@ -2,8 +2,8 @@ mod adapters;
 mod application;
 mod domain;
 
-use adapters::http::{router, AppState};
 use adapters::InMemoryUserRepo;
+use adapters::http::{AppState, router};
 use application::UserService;
 use axum_autodoc::JwtKeys;
 use std::sync::Arc;

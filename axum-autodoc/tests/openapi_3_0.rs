@@ -1,13 +1,13 @@
 #![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used)]
 
-use axum::extract::Query;
 use axum::Json as JsonBody;
+use axum::extract::Query;
 use axum_autodoc::openapi::{Json, MediaType, Method, Parameter, Response};
 use axum_autodoc::{ApiRouter, OpenApi};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 async fn ping() -> &'static str {

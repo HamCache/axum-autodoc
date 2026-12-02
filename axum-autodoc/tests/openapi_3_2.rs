@@ -10,9 +10,9 @@ use axum::response::{IntoResponse, Response};
 use axum_autodoc::openapi::{self, Document, Json, MediaType, Parameter};
 use axum_autodoc::{ApiRouter, DocContext, DocInput, DocOutput, Method};
 use common::send;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::convert::Infallible;
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
 fn as_version(mut document: Document, version: &str) -> Value {
     document.openapi = version.to_string();

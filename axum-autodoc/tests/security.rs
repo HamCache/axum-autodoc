@@ -4,8 +4,8 @@
 mod common;
 
 use axum::extract::{FromRef, FromRequestParts};
-use axum::http::request::Parts;
 use axum::http::StatusCode;
+use axum::http::request::Parts;
 use axum_autodoc::{ApiRouter, Auth, Detail, DocContext, DocInput, JwtKeys, SecurityScheme};
 use axum_extra::either::Either;
 use axum_extra::extract::Query;
@@ -15,7 +15,7 @@ use common::spec;
 use serde::{Deserialize, Serialize};
 #[cfg(not(autodoc_disabled))]
 use serde_json::json;
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
 #[derive(Serialize, Deserialize)]
 struct Claims {

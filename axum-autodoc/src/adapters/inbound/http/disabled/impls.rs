@@ -1,6 +1,7 @@
 use super::docs::{DocError, DocInput, DocOutput};
 use crate::adapters::inbound::http::Status;
 use crate::adapters::inbound::http::{Created, NoContent};
+use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::{
     ConnectInfo, Extension, Form, MatchedPath, NestedPath, OriginalUri, Path, Query, RawForm,
@@ -9,7 +10,6 @@ use axum::extract::{
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, StatusCode, Uri, Version};
 use axum::response::{AppendHeaders, Html, Redirect, Response};
-use axum::Json;
 use std::borrow::Cow;
 use std::convert::Infallible;
 
