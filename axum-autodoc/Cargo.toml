@@ -72,6 +72,26 @@ path = "examples/jwt_keys.rs"
 required-features = ["jwt", "test-client"]
 
 [[example]]
+name = "event_stream"
+path = "examples/event_stream.rs"
+required-features = ["macros", "sse"]
+
+[[example]]
+name = "websocket"
+path = "examples/websocket.rs"
+required-features = ["macros", "ws"]
+
+[[example]]
+name = "upload"
+path = "examples/upload.rs"
+required-features = ["macros", "multipart"]
+
+[[example]]
+name = "typed_paths"
+path = "examples/typed_paths.rs"
+required-features = ["macros", "extra"]
+
+[[example]]
 name = "users"
 path = "examples/users/main.rs"
 test = true
