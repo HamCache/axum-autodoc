@@ -18,7 +18,16 @@ fn string_schema() -> Json {
     Json::object([("type", Json::string("string"))])
 }
 
-fn plain_rejections(cx: &mut DocContext<'_>, statuses: &[u16]) {
+pub(crate) const BODY_REJECTIONS: [u16; 4] = [400, 413, 415, 422];
+pub(crate) const RAW_FORM_REJECTIONS: [u16; 3] = [400, 413, 415];
+pub(crate) const TEXT_REJECTIONS: [u16; 2] = [400, 413];
+pub(crate) const BAD_REQUEST_REJECTIONS: [u16; 1] = [400];
+pub(crate) const PATH_REJECTIONS: [u16; 2] = [400, 500];
+pub(crate) const SERVER_REJECTIONS: [u16; 1] = [500];
+#[cfg(feature = "multipart")]
+pub(crate) const MULTIPART_ERRORS: [u16; 3] = [400, 413, 500];
+
+pub(crate) fn plain_rejections(cx: &mut DocContext<'_>, statuses: &[u16]) {
     for status in statuses {
         cx.raw_response(*status, "text/plain", string_schema());
     }
@@ -27,7 +36,7 @@ fn plain_rejections(cx: &mut DocContext<'_>, statuses: &[u16]) {
 impl<T: JsonSchema> DocInput for JsonBody<T> {
     fn describe(cx: &mut DocContext<'_>) {
         cx.body::<T>("application/json");
-        plain_rejections(cx, &[400, 413, 415, 422]);
+        plain_rejections(cx, &BODY_REJECTIONS);
     }
 }
 
@@ -35,10 +44,10 @@ impl<T: JsonSchema> DocInput for Form<T> {
     fn describe(cx: &mut DocContext<'_>) {
         if matches!(cx.method(), DocMethod::Get | DocMethod::Head) {
             cx.query_params_from::<T>();
-            plain_rejections(cx, &[400]);
+            plain_rejections(cx, &BAD_REQUEST_REJECTIONS);
         } else {
             cx.body::<T>("application/x-www-form-urlencoded");
-            plain_rejections(cx, &[400, 413, 415, 422]);
+            plain_rejections(cx, &BODY_REJECTIONS);
         }
     }
 }
@@ -46,21 +55,21 @@ impl<T: JsonSchema> DocInput for Form<T> {
 impl<T: JsonSchema> DocInput for Path<T> {
     fn describe(cx: &mut DocContext<'_>) {
         cx.path_params_from::<T>();
-        plain_rejections(cx, &[400]);
+        plain_rejections(cx, &BAD_REQUEST_REJECTIONS);
     }
 }
 
 impl<T: JsonSchema> DocInput for Query<T> {
     fn describe(cx: &mut DocContext<'_>) {
         cx.query_params_from::<T>();
-        plain_rejections(cx, &[400]);
+        plain_rejections(cx, &BAD_REQUEST_REJECTIONS);
     }
 }
 
 impl DocInput for String {
     fn describe(cx: &mut DocContext<'_>) {
         cx.raw_body("text/plain", string_schema());
-        plain_rejections(cx, &[400, 413]);
+        plain_rejections(cx, &TEXT_REJECTIONS);
     }
 }
 
@@ -98,7 +107,7 @@ impl DocInput for RawForm {
                 "application/x-www-form-urlencoded",
                 Json::object([("type", Json::string("object"))]),
             );
-            plain_rejections(cx, &[400, 413, 415]);
+            plain_rejections(cx, &RAW_FORM_REJECTIONS);
         }
     }
 }
@@ -109,7 +118,7 @@ impl DocInput for RawPathParams {
             cx.operation()
                 .add_parameter(Parameter::path(&name, string_schema()));
         }
-        plain_rejections(cx, &[400]);
+        plain_rejections(cx, &BAD_REQUEST_REJECTIONS);
     }
 }
 

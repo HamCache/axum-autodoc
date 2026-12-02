@@ -1,13 +1,22 @@
 use super::context::DocContext;
-use super::input::binary_schema;
+use super::input::{
+    BAD_REQUEST_REJECTIONS, BODY_REJECTIONS, PATH_REJECTIONS, RAW_FORM_REJECTIONS,
+    SERVER_REJECTIONS, TEXT_REJECTIONS, binary_schema,
+};
 use super::responses::{Created, NoContent};
 use super::status::{describe_moved, describe_redirect};
 use crate::domain::{Json as Schema, Operation, ResponseHeader};
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::Extension;
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{AppendHeaders, Html, Redirect, Response};
+use axum::extract::rejection::{
+    BytesRejection, ExtensionRejection, FormRejection, JsonRejection, MatchedPathRejection,
+    NestedPathRejection, PathRejection, QueryRejection, RawFormRejection, RawPathParamsRejection,
+    StringRejection,
+};
+use axum::http::response::Parts as ResponseParts;
+use axum::http::{Extensions, HeaderMap, Response as HttpResponse, StatusCode};
+use axum::response::{AppendHeaders, ErrorResponse, Html, Redirect, Response};
 use schemars::JsonSchema;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -63,6 +72,19 @@ impl DocPart for HeaderMap {}
 impl<K, V, const N: usize> DocPart for [(K, V); N] {}
 impl<I> DocPart for AppendHeaders<I> {}
 impl<E> DocPart for Extension<E> {}
+impl DocPart for Extensions {}
+impl DocPart for () {}
+
+impl<P: DocPart> DocPart for Option<P> {
+    fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+        let mut added = BTreeMap::new();
+        P::add_headers(&mut added);
+        for (name, mut header) in added {
+            header.required = false;
+            header.insert_into(headers, &name);
+        }
+    }
+}
 
 fn octet_stream(cx: &mut DocContext<'_>) {
     cx.raw_response(200, "application/octet-stream", binary_schema());
@@ -198,41 +220,89 @@ impl<E> DocOutput for Extension<E> {
     }
 }
 
-impl<E, T: DocOutput> DocOutput for (Extension<E>, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        T::describe(cx);
+fn describe_one_part<T: DocOutput>(
+    cx: &mut DocContext<'_>,
+    target: Option<u16>,
+    add: impl Fn(&mut BTreeMap<String, ResponseHeader>),
+) {
+    let mut probe = BTreeMap::new();
+    add(&mut probe);
+    if !probe.is_empty() {
+        describe_with_headers::<T>(cx, target, add);
+        return;
     }
-}
-
-impl<E, T: DocOutput> DocOutput for (StatusCode, Extension<E>, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        describe_moved::<T>(cx, Operation::DEFAULT_STATUS);
+    match target {
+        Some(target) => describe_moved::<T>(cx, target),
+        None => T::describe(cx),
     }
 }
 
 macro_rules! impl_part_tuples {
-    ($($part:ident),+) => {
+    ($describe:ident; $($part:ident),+) => {
+        impl<$($part: DocPart,)+> DocPart for ($($part,)+) {
+            fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
+                $($part::add_headers(headers);)+
+            }
+        }
+
         impl<$($part: DocPart,)+ T: DocOutput> DocOutput for ($($part,)+ T) {
             fn describe(cx: &mut DocContext<'_>) {
-                describe_with_headers::<T>(cx, None, |headers| {
-                    $($part::add_headers(headers);)+
-                });
+                $describe::<T>(cx, None, <($($part,)+) as DocPart>::add_headers);
             }
         }
 
         impl<$($part: DocPart,)+ T: DocOutput> DocOutput for (StatusCode, $($part,)+ T) {
             fn describe(cx: &mut DocContext<'_>) {
-                describe_with_headers::<T>(cx, Some(Operation::DEFAULT_STATUS), |headers| {
-                    $($part::add_headers(headers);)+
-                });
+                $describe::<T>(
+                    cx,
+                    Some(Operation::DEFAULT_STATUS),
+                    <($($part,)+) as DocPart>::add_headers,
+                );
+            }
+        }
+
+        impl<$($part: DocPart,)+ T: DocOutput> DocOutput for (ResponseParts, $($part,)+ T) {
+            fn describe(cx: &mut DocContext<'_>) {
+                <(StatusCode, $($part,)+ T) as DocOutput>::describe(cx);
+            }
+        }
+
+        impl<$($part: DocPart,)+ T: DocOutput> DocOutput for (HttpResponse<()>, $($part,)+ T) {
+            fn describe(cx: &mut DocContext<'_>) {
+                <(StatusCode, $($part,)+ T) as DocOutput>::describe(cx);
             }
         }
     };
 }
 
-impl_part_tuples!(P1, P2);
-impl_part_tuples!(P1, P2, P3);
-impl_part_tuples!(P1, P2, P3, P4);
+impl_part_tuples!(describe_one_part; P1);
+impl_part_tuples!(describe_with_headers; P1, P2);
+impl_part_tuples!(describe_with_headers; P1, P2, P3);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12);
+impl_part_tuples!(describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13);
+impl_part_tuples!(
+    describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14
+);
+impl_part_tuples!(
+    describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15
+);
+impl_part_tuples!(
+    describe_with_headers; P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16
+);
+
+impl<T: DocOutput> DocOutput for (T,) {
+    fn describe(cx: &mut DocContext<'_>) {
+        T::describe(cx);
+    }
+}
 
 impl<T: DocOutput, E: DocError> DocOutput for Result<T, E> {
     fn describe(cx: &mut DocContext<'_>) {
@@ -286,6 +356,79 @@ impl DocError for Response {
     fn describe(cx: &mut DocContext<'_>) {
         cx.response(Operation::DEFAULT_STATUS, "");
     }
+}
+
+impl DocError for ErrorResponse {
+    fn responses() -> Vec<(u16, &'static str)> {
+        Vec::new()
+    }
+
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.response(Operation::DEFAULT_STATUS, "");
+    }
+}
+
+macro_rules! text_errors {
+    ($($text:ty),+) => {
+        $(impl DocError for $text {
+            fn responses() -> Vec<(u16, &'static str)> {
+                Vec::new()
+            }
+
+            fn describe(cx: &mut DocContext<'_>) {
+                cx.content_response::<String>(200, "text/plain");
+            }
+        })+
+    };
+}
+
+text_errors!(String, &'static str, Box<str>, Cow<'static, str>);
+
+impl<E: JsonSchema> DocError for Json<E> {
+    fn responses() -> Vec<(u16, &'static str)> {
+        Vec::new()
+    }
+
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.content_response::<E>(200, "application/json");
+    }
+}
+
+macro_rules! plain_errors {
+    ($($rejection:ty => $statuses:expr;)+) => {
+        $(impl DocError for $rejection {
+            fn responses() -> Vec<(u16, &'static str)> {
+                $statuses.iter().map(|status| (*status, "")).collect()
+            }
+
+            fn describe(cx: &mut DocContext<'_>) {
+                $crate::adapters::inbound::http::input::plain_rejections(cx, &$statuses);
+            }
+        })+
+    };
+}
+
+#[cfg(feature = "extra")]
+pub(crate) use plain_errors;
+
+plain_errors! {
+    JsonRejection => BODY_REJECTIONS;
+    FormRejection => BODY_REJECTIONS;
+    RawFormRejection => RAW_FORM_REJECTIONS;
+    QueryRejection => BAD_REQUEST_REJECTIONS;
+    PathRejection => PATH_REJECTIONS;
+    RawPathParamsRejection => PATH_REJECTIONS;
+    BytesRejection => TEXT_REJECTIONS;
+    StringRejection => TEXT_REJECTIONS;
+    ExtensionRejection => SERVER_REJECTIONS;
+    MatchedPathRejection => SERVER_REJECTIONS;
+    NestedPathRejection => SERVER_REJECTIONS;
+}
+
+#[cfg(feature = "multipart")]
+plain_errors! {
+    axum::extract::multipart::MultipartRejection => BAD_REQUEST_REJECTIONS;
+    axum::extract::multipart::MultipartError => super::input::MULTIPART_ERRORS;
 }
 
 impl DocOutput for bytes::BytesMut {

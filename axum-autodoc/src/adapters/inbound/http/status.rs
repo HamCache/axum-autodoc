@@ -2,12 +2,12 @@
 use super::context::{DocContext, describe_status};
 #[cfg(not(autodoc_disabled))]
 use super::output::DocOutput;
-#[cfg(not(autodoc_disabled))]
-use axum::http::HeaderMap;
 use axum::http::StatusCode;
 #[cfg(not(autodoc_disabled))]
-use axum::response::{AppendHeaders, Redirect, Response as AxumResponse};
+use axum::http::{Response as HttpResponse, response::Parts as ResponseParts};
 use axum::response::{IntoResponse, Response};
+#[cfg(not(autodoc_disabled))]
+use axum::response::{NoContent as AxumNoContent, Redirect};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Status<const CODE: u16, T>(pub T);
@@ -79,8 +79,20 @@ impl DocOutput for Redirect {
 }
 
 #[cfg(not(autodoc_disabled))]
-impl DocOutput for AxumResponse {
+impl<B> DocOutput for HttpResponse<B> {
     fn describe(_cx: &mut DocContext<'_>) {}
+}
+
+#[cfg(not(autodoc_disabled))]
+impl DocOutput for ResponseParts {
+    fn describe(_cx: &mut DocContext<'_>) {}
+}
+
+#[cfg(not(autodoc_disabled))]
+impl DocOutput for AxumNoContent {
+    fn describe(cx: &mut DocContext<'_>) {
+        cx.response(204, "");
+    }
 }
 
 #[cfg(not(autodoc_disabled))]
@@ -91,43 +103,15 @@ impl<T: DocOutput> DocOutput for (StatusCode, T) {
 }
 
 #[cfg(not(autodoc_disabled))]
-impl<T: DocOutput> DocOutput for (HeaderMap, T) {
+impl<T: DocOutput> DocOutput for (ResponseParts, T) {
     fn describe(cx: &mut DocContext<'_>) {
-        T::describe(cx);
+        <(StatusCode, T) as DocOutput>::describe(cx);
     }
 }
 
 #[cfg(not(autodoc_disabled))]
-impl<K, V, const N: usize, T: DocOutput> DocOutput for ([(K, V); N], T) {
+impl<T: DocOutput> DocOutput for (HttpResponse<()>, T) {
     fn describe(cx: &mut DocContext<'_>) {
-        T::describe(cx);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<I, T: DocOutput> DocOutput for (AppendHeaders<I>, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        T::describe(cx);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<T: DocOutput> DocOutput for (StatusCode, HeaderMap, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        describe_moved::<T>(cx, crate::domain::Operation::DEFAULT_STATUS);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<K, V, const N: usize, T: DocOutput> DocOutput for (StatusCode, [(K, V); N], T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        describe_moved::<T>(cx, crate::domain::Operation::DEFAULT_STATUS);
-    }
-}
-
-#[cfg(not(autodoc_disabled))]
-impl<I, T: DocOutput> DocOutput for (StatusCode, AppendHeaders<I>, T) {
-    fn describe(cx: &mut DocContext<'_>) {
-        describe_moved::<T>(cx, crate::domain::Operation::DEFAULT_STATUS);
+        <(StatusCode, T) as DocOutput>::describe(cx);
     }
 }

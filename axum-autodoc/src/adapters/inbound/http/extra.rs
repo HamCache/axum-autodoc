@@ -1,22 +1,28 @@
 #[cfg(not(autodoc_disabled))]
 mod documented {
     use crate::adapters::inbound::http::context::SecurityPart;
-    use crate::adapters::inbound::http::output::{DocPart, describe_with_headers, header};
-    use crate::adapters::inbound::http::{DocContext, DocInput, DocOutput};
+    use crate::adapters::inbound::http::input::{BAD_REQUEST_REJECTIONS, BODY_REJECTIONS};
+    use crate::adapters::inbound::http::output::{
+        DocPart, describe_with_headers, header, plain_errors,
+    };
+    use crate::adapters::inbound::http::{DocContext, DocError, DocInput, DocOutput};
     use crate::domain::{
         Json, MediaType, Operation, Parameter, ParameterLocation, RequestBody, Response,
         ResponseHeader,
     };
-    use axum::http::StatusCode;
     use axum_extra::TypedHeader;
     use axum_extra::either::{Either, Either3, Either4, Either5, Either6, Either7, Either8};
     #[allow(deprecated)]
     use axum_extra::extract::Host;
     use axum_extra::extract::cookie::{CookieJar, PrivateCookieJar, SignedCookieJar};
-    use axum_extra::extract::{Form, JsonLines, OptionalQuery, Query, WithRejection};
+    use axum_extra::extract::{
+        Form, FormRejection, JsonLines, OptionalQuery, OptionalQueryRejection, Query,
+        QueryRejection, WithRejection,
+    };
     use axum_extra::headers::Header;
     use axum_extra::json_lines::{AsExtractor, AsResponse};
-    use axum_extra::response::{Attachment, ErasedJson};
+    use axum_extra::response::{Attachment, Css, ErasedJson, JavaScript, Wasm};
+    use axum_extra::typed_header::TypedHeaderRejection;
     use futures_util::stream::TryStream;
     use schemars::JsonSchema;
     use std::collections::BTreeMap;
@@ -77,13 +83,6 @@ mod documented {
         }
     }
 
-    pub trait LeadPart: DocPart {}
-
-    impl<H: Header> LeadPart for TypedHeader<H> {}
-    impl LeadPart for CookieJar {}
-    impl<K> LeadPart for SignedCookieJar<K> {}
-    impl<K> LeadPart for PrivateCookieJar<K> {}
-
     impl<H: Header> DocPart for TypedHeader<H> {
         fn add_headers(headers: &mut BTreeMap<String, ResponseHeader>) {
             add_typed::<H>(headers);
@@ -120,18 +119,6 @@ mod documented {
 
     fn add_set_cookie(headers: &mut BTreeMap<String, ResponseHeader>) {
         header(headers, "Set-Cookie", false);
-    }
-
-    impl<P: LeadPart, T: DocOutput> DocOutput for (P, T) {
-        fn describe(cx: &mut DocContext<'_>) {
-            describe_with_headers::<T>(cx, None, P::add_headers);
-        }
-    }
-
-    impl<P: LeadPart, T: DocOutput> DocOutput for (StatusCode, P, T) {
-        fn describe(cx: &mut DocContext<'_>) {
-            describe_with_headers::<T>(cx, Some(Operation::DEFAULT_STATUS), P::add_headers);
-        }
     }
 
     impl<H: Header> DocOutput for TypedHeader<H> {
@@ -216,6 +203,48 @@ mod documented {
                 header(headers, "Content-Disposition", true);
             });
         }
+    }
+
+    impl<T: DocOutput> DocOutput for JavaScript<T> {
+        fn describe(cx: &mut DocContext<'_>) {
+            describe_as::<T>(cx, "application/javascript", &text_schema());
+        }
+    }
+
+    impl<T: DocOutput> DocOutput for Css<T> {
+        fn describe(cx: &mut DocContext<'_>) {
+            describe_as::<T>(cx, "text/css", &text_schema());
+        }
+    }
+
+    impl<T: DocOutput> DocOutput for Wasm<T> {
+        fn describe(cx: &mut DocContext<'_>) {
+            let schema = Json::object([
+                ("type", Json::string("string")),
+                ("format", Json::string("binary")),
+                ("contentMediaType", Json::string(WASM)),
+            ]);
+            describe_as::<T>(cx, WASM, &schema);
+        }
+    }
+
+    const WASM: &str = "application/wasm";
+
+    fn describe_as<T: DocOutput>(cx: &mut DocContext<'_>, media_type: &str, schema: &Json) {
+        for (status, mut response) in side_responses::<T>(cx) {
+            if !response.content.is_empty() {
+                response.content =
+                    BTreeMap::from([(media_type.to_string(), MediaType::new(schema.clone()))]);
+            }
+            cx.operation().add_response(status, response);
+        }
+    }
+
+    plain_errors! {
+        TypedHeaderRejection => BAD_REQUEST_REJECTIONS;
+        QueryRejection => BAD_REQUEST_REJECTIONS;
+        OptionalQueryRejection => BAD_REQUEST_REJECTIONS;
+        FormRejection => BODY_REJECTIONS;
     }
 
     const JSON_LINES: &str = "application/jsonl";
