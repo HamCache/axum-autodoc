@@ -1,13 +1,18 @@
-#![cfg(all(feature = "extra", not(autodoc_disabled)))]
+#![cfg(not(autodoc_disabled))]
 #![allow(clippy::unwrap_used, clippy::type_complexity)]
 
 use axum::Json;
 use axum::extract::Extension;
 use axum::http::response::Parts;
-use axum::http::{Extensions, HeaderMap, HeaderName, Response, StatusCode};
+use axum::http::{Extensions, HeaderMap, Response};
+#[cfg(feature = "extra")]
+use axum::http::{HeaderName, StatusCode};
 use axum_autodoc::ApiRouter;
+#[cfg(feature = "extra")]
 use axum_extra::TypedHeader;
+#[cfg(feature = "extra")]
 use axum_extra::extract::cookie::CookieJar;
+#[cfg(feature = "extra")]
 use axum_extra::headers::ETag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -24,6 +29,7 @@ fn user() -> Json<User> {
     })
 }
 
+#[cfg(feature = "extra")]
 fn etag() -> TypedHeader<ETag> {
     TypedHeader("\"v1\"".parse().unwrap())
 }
@@ -36,6 +42,7 @@ fn parts() -> Parts {
     Response::new(()).into_parts().0
 }
 
+#[cfg(feature = "extra")]
 async fn five_parts() -> (
     HeaderMap,
     HeaderMap,
@@ -54,6 +61,7 @@ async fn five_parts() -> (
     )
 }
 
+#[cfg(feature = "extra")]
 async fn sixteen_parts() -> (
     HeaderMap,
     HeaderMap,
@@ -94,6 +102,7 @@ async fn sixteen_parts() -> (
     )
 }
 
+#[cfg(feature = "extra")]
 async fn status_sixteen_parts() -> (
     StatusCode,
     HeaderMap,
@@ -136,6 +145,7 @@ async fn status_sixteen_parts() -> (
     )
 }
 
+#[cfg(feature = "extra")]
 async fn parts_sixteen_parts() -> (
     Parts,
     HeaderMap,
@@ -178,6 +188,7 @@ async fn parts_sixteen_parts() -> (
     )
 }
 
+#[cfg(feature = "extra")]
 async fn template_sixteen_parts() -> (
     Response<()>,
     HeaderMap,
@@ -232,11 +243,17 @@ async fn body_alone() -> (Json<User>,) {
     (user(),)
 }
 
+#[cfg(feature = "extra")]
 async fn optional_part() -> (Option<TypedHeader<ETag>>, Json<User>) {
     (Some(etag()), user())
 }
 
-async fn nested_part() -> ((TypedHeader<ETag>, Extension<u8>), Json<User>) {
+async fn nested_part() -> ((HeaderMap, Extension<u8>), Json<User>) {
+    ((map(), Extension(1)), user())
+}
+
+#[cfg(feature = "extra")]
+async fn nested_typed_header_part() -> ((TypedHeader<ETag>, Extension<u8>), Json<User>) {
     ((etag(), Extension(1)), user())
 }
 
@@ -248,25 +265,35 @@ async fn extensions_part() -> (Extensions, Json<User>) {
     (Extensions::new(), user())
 }
 
-async fn mixed_parts() -> ((), ((), TypedHeader<ETag>), Extensions, Json<User>) {
+async fn mixed_parts() -> ((), ((), HeaderMap), Extensions, Json<User>) {
+    ((), ((), map()), Extensions::new(), user())
+}
+
+#[cfg(feature = "extra")]
+async fn mixed_typed_header_parts() -> ((), ((), TypedHeader<ETag>), Extensions, Json<User>) {
     ((), ((), etag()), Extensions::new(), user())
 }
 
 fn api() -> ApiRouter {
-    ApiRouter::new()
-        .get("/five", five_parts)
-        .get("/sixteen", sixteen_parts)
-        .get("/status-sixteen", status_sixteen_parts)
-        .get("/parts-sixteen", parts_sixteen_parts)
-        .get("/template-sixteen", template_sixteen_parts)
-        .get("/optional", optional_part)
+    let router = ApiRouter::new()
         .get("/nested", nested_part)
         .get("/empty", empty_part)
         .get("/extensions", extensions_part)
         .get("/mixed", mixed_parts)
         .get("/parts-lead", parts_lead)
         .get("/template-lead", template_lead)
-        .get("/body-alone", body_alone)
+        .get("/body-alone", body_alone);
+    #[cfg(feature = "extra")]
+    let router = router
+        .get("/five", five_parts)
+        .get("/sixteen", sixteen_parts)
+        .get("/status-sixteen", status_sixteen_parts)
+        .get("/parts-sixteen", parts_sixteen_parts)
+        .get("/template-sixteen", template_sixteen_parts)
+        .get("/optional", optional_part)
+        .get("/nested-typed-header", nested_typed_header_part)
+        .get("/mixed-typed-header", mixed_typed_header_parts);
+    router
 }
 
 fn responses(path: &str) -> Value {
@@ -287,10 +314,12 @@ fn user_content() -> Value {
     json!({"application/json": {"schema": {"$ref": "#/components/schemas/User"}}})
 }
 
+#[cfg(feature = "extra")]
 fn required_etag() -> Value {
     json!({"required": true, "schema": {"type": "string"}})
 }
 
+#[cfg(feature = "extra")]
 #[test]
 fn tuples_up_to_sixteen_parts_are_documented() {
     let sixteen_headers = json!({
@@ -303,9 +332,6 @@ fn tuples_up_to_sixteen_parts_are_documented() {
         ("/status-sixteen", "default", sixteen_headers.clone()),
         ("/parts-sixteen", "default", sixteen_headers.clone()),
         ("/template-sixteen", "default", sixteen_headers),
-        ("/parts-lead", "default", Value::Null),
-        ("/template-lead", "default", Value::Null),
-        ("/body-alone", "200", Value::Null),
     ] {
         assert_eq!(keys(path), [status], "{path}");
         let response = &responses(path)[status];
@@ -314,6 +340,21 @@ fn tuples_up_to_sixteen_parts_are_documented() {
     }
 }
 
+#[test]
+fn leads_and_a_single_element_tuple_are_documented() {
+    for (path, status) in [
+        ("/parts-lead", "default"),
+        ("/template-lead", "default"),
+        ("/body-alone", "200"),
+    ] {
+        assert_eq!(keys(path), [status], "{path}");
+        let response = &responses(path)[status];
+        assert_eq!(response["headers"], Value::Null, "{path}");
+        assert_eq!(response["content"], user_content(), "{path}");
+    }
+}
+
+#[cfg(feature = "extra")]
 #[test]
 fn an_option_part_documents_an_optional_header() {
     let response = &responses("/optional")["200"];
@@ -327,15 +368,25 @@ fn an_option_part_documents_an_optional_header() {
 
 #[test]
 fn nested_and_empty_parts() {
-    for (path, headers) in [
-        ("/nested", Some(json!({"etag": required_etag()}))),
-        ("/mixed", Some(json!({"etag": required_etag()}))),
-        ("/empty", None),
-        ("/extensions", None),
-    ] {
+    for path in ["/nested", "/mixed", "/empty", "/extensions"] {
         assert_eq!(keys(path), ["200"], "{path}");
         let response = &responses(path)["200"];
-        assert_eq!(response.get("headers").cloned(), headers, "{path}");
+        assert_eq!(response.get("headers"), None, "{path}");
+        assert_eq!(response["content"], user_content(), "{path}");
+    }
+}
+
+#[cfg(feature = "extra")]
+#[test]
+fn nested_parts_keep_a_typed_header() {
+    for path in ["/nested-typed-header", "/mixed-typed-header"] {
+        assert_eq!(keys(path), ["200"], "{path}");
+        let response = &responses(path)["200"];
+        assert_eq!(
+            response["headers"],
+            json!({"etag": required_etag()}),
+            "{path}"
+        );
         assert_eq!(response["content"], user_content(), "{path}");
     }
 }

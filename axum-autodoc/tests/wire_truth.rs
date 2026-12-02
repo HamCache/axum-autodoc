@@ -22,7 +22,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::response::Parts;
 use axum::http::{Extensions, HeaderMap, HeaderName, Request, Response, StatusCode};
 use axum::response::{AppendHeaders, ErrorResponse, Html, IntoResponse, NoContent, Redirect};
-use axum_autodoc::ApiRouter;
+use axum_autodoc::{ApiRouter, Created, DocError, Status};
 use common::{ApiError, Reply, User, user};
 use http_body_util::Full;
 use schemars::JsonSchema;
@@ -221,6 +221,69 @@ async fn out_parts_then_text() -> (Extension<Marker>, String) {
 
 async fn err_temporary_redirect() -> Result<Json<User>, Redirect> {
     Err(Redirect::temporary("/elsewhere"))
+}
+
+async fn out_created() -> Created<User> {
+    Created(user().0)
+}
+
+async fn out_crate_no_content() -> axum_autodoc::NoContent {
+    axum_autodoc::NoContent
+}
+
+async fn out_form() -> axum::Form<User> {
+    axum::Form(user().0)
+}
+
+async fn out_status_201() -> Status<201, Json<User>> {
+    Status(user())
+}
+
+async fn out_header_array_lead() -> ([(HeaderName, &'static str); 1], Json<User>) {
+    ([(HeaderName::from_static("x-one"), "1")], user())
+}
+
+async fn out_append_headers_lead() -> (AppendHeaders<[(&'static str, &'static str); 1]>, Json<User>)
+{
+    (AppendHeaders([("x-one", "1")]), user())
+}
+
+struct Teapot;
+
+impl DocError for Teapot {
+    fn responses() -> Vec<(u16, &'static str)> {
+        vec![(418, "short and stout")]
+    }
+}
+
+impl IntoResponse for Teapot {
+    fn into_response(self) -> Response<Body> {
+        StatusCode::IM_A_TEAPOT.into_response()
+    }
+}
+
+async fn ok_doc_error() -> Result<Json<User>, Teapot> {
+    Ok(user())
+}
+
+async fn err_doc_error() -> Result<Json<User>, Teapot> {
+    Err(Teapot)
+}
+
+async fn out_redirect_see_other() -> Redirect {
+    Redirect::to("/elsewhere")
+}
+
+async fn out_redirect_temporary() -> Redirect {
+    Redirect::temporary("/elsewhere")
+}
+
+async fn out_redirect_permanent() -> Redirect {
+    Redirect::permanent("/elsewhere")
+}
+
+async fn err_permanent_redirect() -> Result<Json<User>, Redirect> {
+    Err(Redirect::permanent("/elsewhere"))
 }
 
 async fn out_status_alone() -> StatusCode {
@@ -536,6 +599,11 @@ async fn nested_path_returned(
     path.map(|path| path.as_str().to_string())
 }
 
+async fn forget_extensions(mut request: Request<Body>) -> Request<Body> {
+    request.extensions_mut().clear();
+    request
+}
+
 async fn forget_matched_path(mut request: Request<Body>) -> Request<Body> {
     request.extensions_mut().remove::<MatchedPath>();
     request
@@ -544,6 +612,10 @@ async fn forget_matched_path(mut request: Request<Body>) -> Request<Body> {
 fn rows() -> Vec<Row> {
     let mut rows = core_rows();
     rows.extend(error_rows());
+    #[cfg(feature = "macros")]
+    rows.extend(macros::rows());
+    #[cfg(feature = "sse")]
+    rows.extend(sse::rows());
     #[cfg(feature = "extra")]
     rows.extend(extra::rows());
     #[cfg(feature = "multipart")]
@@ -898,6 +970,118 @@ fn core_rows() -> Vec<Row> {
             truth: Truth::Documented,
         },
         Row {
+            name: "Created<T>",
+            case: "created",
+            status: 201,
+            api: || ApiRouter::new().get("/x", out_created),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "NoContent",
+            case: "crate-no-content",
+            status: 204,
+            api: || ApiRouter::new().get("/x", out_crate_no_content),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Form<T>",
+            case: "form-response",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_form),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Status<201, T>",
+            case: "status-201",
+            status: 201,
+            api: || ApiRouter::new().get("/x", out_status_201),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "(StatusCode, T)",
+            case: "status-lead-json",
+            status: 201,
+            api: || ApiRouter::new().get("/x", out_status_lead),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "(HeaderMap, T)",
+            case: "header-map-lead",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_one_part),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "([(K, V); N], T)",
+            case: "header-array-lead",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_header_array_lead),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "AppendHeaders<_>",
+            case: "append-headers-lead",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_append_headers_lead),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Result<T, E: DocError>",
+            case: "doc-error-success",
+            status: 200,
+            api: || ApiRouter::new().get("/x", ok_doc_error),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Result<T, E: DocError>",
+            case: "doc-error-error",
+            status: 418,
+            api: || ApiRouter::new().get("/x", err_doc_error),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Redirect",
+            case: "redirect-response",
+            status: 303,
+            api: || ApiRouter::new().get("/x", out_redirect_see_other),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Redirect",
+            case: "redirect-response-temporary",
+            status: 307,
+            api: || ApiRouter::new().get("/x", out_redirect_temporary),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Redirect",
+            case: "redirect-response-permanent",
+            status: 308,
+            api: || ApiRouter::new().get("/x", out_redirect_permanent),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
+            name: "Redirect",
+            case: "redirect-permanent-error",
+            status: 308,
+            api: || ApiRouter::new().get("/x", err_permanent_redirect),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
             name: "axum::response::NoContent",
             case: "axum-no-content",
             status: 204,
@@ -1159,6 +1343,18 @@ fn error_rows() -> Vec<Row> {
             truth: Truth::Documented,
         },
         Row {
+            name: "RawPathParamsRejection",
+            case: "raw-path-params-rejection-missing",
+            status: 500,
+            api: || {
+                ApiRouter::new()
+                    .get("/x", raw_path_returned)
+                    .route_layer(axum::middleware::map_request(forget_extensions))
+            },
+            request: || get("/x"),
+            truth: Truth::Documented,
+        },
+        Row {
             name: "BytesRejection",
             case: "bytes-rejection-too-large",
             status: 413,
@@ -1211,6 +1407,71 @@ fn error_rows() -> Vec<Row> {
             truth: Truth::Documented,
         },
     ]
+}
+
+#[cfg(feature = "macros")]
+mod macros {
+    use super::{Row, Truth, get};
+    use crate::common::{User, user};
+    use axum::Json;
+    use axum::response::IntoResponse;
+    use axum_autodoc::{ApiRouter, api};
+
+    #[api(response(200, "ok", body = Json<User>))]
+    async fn out_impl_into_response() -> impl IntoResponse {
+        user()
+    }
+
+    pub(super) fn rows() -> Vec<Row> {
+        vec![Row {
+            name: "impl IntoResponse",
+            case: "impl-into-response",
+            status: 200,
+            api: || ApiRouter::new().get("/x", out_impl_into_response),
+            request: || get("/x"),
+            truth: Truth::Documented,
+        }]
+    }
+}
+
+#[cfg(feature = "sse")]
+mod sse {
+    use super::{Row, Truth, get};
+    use crate::common::{User, user};
+    use axum::response::Sse;
+    use axum::response::sse::Event;
+    use axum_autodoc::{ApiRouter, EventStream};
+    use futures_util::stream;
+    use std::convert::Infallible;
+
+    async fn out_event_stream() -> EventStream<User> {
+        EventStream::new(stream::iter([user().0]))
+    }
+
+    async fn out_sse() -> Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>> {
+        Sse::new(stream::iter([Ok(Event::default().data("hello"))]))
+    }
+
+    pub(super) fn rows() -> Vec<Row> {
+        vec![
+            Row {
+                name: "EventStream<T>",
+                case: "event-stream",
+                status: 200,
+                api: || ApiRouter::new().get("/x", out_event_stream),
+                request: || get("/x"),
+                truth: Truth::Documented,
+            },
+            Row {
+                name: "Sse<S>",
+                case: "sse",
+                status: 200,
+                api: || ApiRouter::new().get("/x", out_sse),
+                request: || get("/x"),
+                truth: Truth::Documented,
+            },
+        ]
+    }
 }
 
 #[cfg(feature = "extra")]
@@ -1458,6 +1719,22 @@ mod extra {
                 truth: Truth::Documented,
             },
             Row {
+                name: "(CookieJar, T)",
+                case: "cookie-jar-lead",
+                status: 200,
+                api: || ApiRouter::new().get("/x", out_cookie_jar),
+                request: || get("/x"),
+                truth: Truth::Documented,
+            },
+            Row {
+                name: "(TypedHeader<H>, T)",
+                case: "typed-header-lead",
+                status: 200,
+                api: || ApiRouter::new().get("/x", out_typed_header),
+                request: || get("/x"),
+                truth: Truth::Documented,
+            },
+            Row {
                 name: "JsonLines<S>",
                 case: "json-lines",
                 status: 200,
@@ -1591,9 +1868,15 @@ mod extra {
 
 #[cfg(feature = "multipart")]
 mod multipart {
+    #[cfg(any(feature = "sse", feature = "extra"))]
+    use super::CONTENT_TYPE;
     use super::{Row, Truth, post};
+    #[cfg(any(feature = "sse", feature = "extra"))]
+    use axum::body::Body;
     use axum::extract::Multipart;
     use axum::extract::multipart::{MultipartError, MultipartRejection};
+    #[cfg(any(feature = "sse", feature = "extra"))]
+    use axum::http::Request;
     use axum_autodoc::ApiRouter;
 
     const MULTIPART: &str = "multipart/form-data; boundary=X";
@@ -1613,8 +1896,22 @@ mod multipart {
         Ok(names.join(","))
     }
 
+    #[cfg(any(feature = "sse", feature = "extra"))]
+    fn broken_stream() -> Request<Body> {
+        let chunks: [Result<&'static [u8], std::io::Error>; 2] = [
+            Ok(b"--X\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nann"),
+            Err(std::io::Error::other("connection reset")),
+        ];
+        let mut request = Request::post("/x");
+        request = request.header(CONTENT_TYPE, MULTIPART);
+        request
+            .body(Body::from_stream(futures_util::stream::iter(chunks)))
+            .unwrap()
+    }
+
     pub(super) fn rows() -> Vec<Row> {
-        vec![
+        [
+            vec![
             Row {
                 name: "MultipartRejection",
                 case: "multipart-rejection-boundary",
@@ -1659,7 +1956,20 @@ mod multipart {
                 },
                 truth: Truth::Documented,
             },
+            ],
+            #[cfg(any(feature = "sse", feature = "extra"))]
+            vec![Row {
+                name: "MultipartError",
+                case: "multipart-error-stream-failed",
+                status: 500,
+                api: || ApiRouter::new().post("/x", multipart_error),
+                request: broken_stream,
+                truth: Truth::Documented,
+            }],
         ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 

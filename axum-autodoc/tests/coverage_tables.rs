@@ -9,8 +9,7 @@ fn read(relative: &str) -> String {
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
-fn table_names(guide: &str, heading: &str) -> Vec<String> {
-    let marker = format!("### {heading}");
+fn table_names(guide: &str, marker: &str) -> Vec<String> {
     let mut lines = guide.lines().skip_while(|l| l.trim_end() != marker);
     assert!(lines.next().is_some(), "heading {marker:?} not found");
     let mut names: Vec<String> = Vec::new();
@@ -77,6 +76,7 @@ fn only_in(left: &BTreeSet<String>, right: &BTreeSet<String>) -> Vec<String> {
 struct Sources {
     extractors: Vec<String>,
     responses: Vec<String>,
+    own_responses: Vec<String>,
     errors: Vec<String>,
     wire: BTreeSet<String>,
     rows: Vec<String>,
@@ -85,9 +85,10 @@ struct Sources {
 fn sources() -> Sources {
     let guide = read("../docs/guide/inference.md");
     Sources {
-        extractors: table_names(&guide, "Extractors"),
-        responses: table_names(&guide, "Responses"),
-        errors: table_names(&guide, "Errors"),
+        extractors: table_names(&guide, "### Extractors"),
+        responses: table_names(&guide, "### Responses"),
+        own_responses: table_names(&guide, "## Responses"),
+        errors: table_names(&guide, "### Errors"),
         wire: wire_names(&read("tests/wire_truth.rs")),
         rows: parity_rows(&read("tests/doc_parity.rs")),
     }
@@ -97,13 +98,26 @@ fn sources() -> Sources {
 fn wire_rows_match_the_responses_and_errors_tables() {
     let s = sources();
     let tables: BTreeSet<String> = set(&s.responses).union(&set(&s.errors)).cloned().collect();
+    let known: BTreeSet<String> = tables.union(&set(&s.own_responses)).cloned().collect();
     let missing_wire = only_in(&tables, &s.wire);
-    let missing_tables = only_in(&s.wire, &tables);
+    let missing_tables = only_in(&s.wire, &known);
     assert!(
         missing_wire.is_empty() && missing_tables.is_empty(),
         "tests/wire_truth.rs and the Responses and Errors tables of docs/guide/inference.md differ\n\
          in the tables, with no wire row: {missing_wire:?}\n\
          in the wire rows, in no table: {missing_tables:?}"
+    );
+}
+
+#[test]
+fn wire_rows_cover_the_guides_own_responses_table() {
+    let s = sources();
+    let missing_wire = only_in(&set(&s.own_responses), &s.wire);
+
+    assert!(
+        missing_wire.is_empty(),
+        "the `## Responses` table of docs/guide/inference.md lists types with no wire row in \
+         tests/wire_truth.rs: {missing_wire:?}"
     );
 }
 
@@ -131,7 +145,8 @@ fn the_parsers_find_the_rows_that_exist_today() {
     let s = sources();
     assert_eq!(s.extractors.len(), 36, "extractors");
     assert_eq!(s.responses.len(), 43, "responses");
+    assert_eq!(s.own_responses.len(), 21, "the crate's own responses");
     assert_eq!(s.errors.len(), 23, "errors");
-    assert_eq!(s.wire.len(), 66, "distinct wire names");
+    assert_eq!(s.wire.len(), 80, "distinct wire names");
     assert_eq!(s.rows.len(), 93, "ROWS entries");
 }
