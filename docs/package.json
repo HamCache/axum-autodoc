@@ -6,7 +6,8 @@
     "dev": "vitepress dev",
     "build": "vitepress build",
     "preview": "vitepress preview",
-    "check:snippets": "bun check-snippets.ts"
+    "check:snippets": "bun check-snippets.ts",
+    "check:ts": "cd ../e2e && bun ../docs/check-ts-snippets.ts"
   },
   "devDependencies": {
     "vitepress": "^1.6.4"

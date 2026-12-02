@@ -24,6 +24,7 @@ fn openapi() -> OpenApi {
 
 ## Use it
 
+<!-- client: users -->
 ```ts
 import { createClient } from "./api";
 
@@ -33,21 +34,22 @@ const api = createClient("http://localhost:3000", {
 
 const users = await api.users.get();
 const created = await api.users.post({ name: "Ann", email: "ann@example.com" });
-const user = await api.users({ id: 1 }).get();
+const user = await api.users({ id: "6f1c7a42-3b5d-4e8a-9c21-0d4f5a6b7c8d" }).get();
 
 if (user.status === 200) user.data.name;
 else if (user.status === 404) user.error.value.message;
 ```
 
-Paths become properties and path parameters become calls: `/users/{id}` is `api.users({ id: 1 })`.
+Paths become properties and path parameters become calls: `/users/{id}` is `api.users({ id: "6f1c7a42-3b5d-4e8a-9c21-0d4f5a6b7c8d" })`.
 
 ## Call shape
 
 A call takes the body first, then an options object, the way Eden Treaty does. A method without a body (GET, HEAD) takes the options alone:
 
+<!-- client: users -->
 ```ts
 await api.users.get({ query: { page: 2 } });
-await api.users.post(signup, { query: { dry: true }, headers: { "x-trace": "abc" } });
+await api.users.post(signup, { headers: { "x-trace": "abc" } });
 await api.users.get({ fetch: { signal: controller.signal } });
 ```
 
@@ -63,6 +65,7 @@ Arrays in the query string are sent as repeated keys, which the validated `Query
 
 `createClient(baseUrl, config)` takes seven options, six with Eden's names and meanings and `parseDate`:
 
+<!-- client: users -->
 ```ts
 const api = createClient("localhost:3000", {
   headers: [{ "x-app": "web" }, (path) => ({ "x-path": path })],
@@ -94,6 +97,7 @@ A host without a scheme gets `http://` for `localhost` and `127.0.0.1` and `http
 
 Each call returns a discriminated union of `{ data, error, status, headers, response }` built from the statuses that route can really return. Narrow on `status`:
 
+<!-- client: users -->
 ```ts
 type Ok<S extends number, T> = {
   data: T;
@@ -116,6 +120,7 @@ A `404` that the handler cannot return is not in the union, so TypeScript will t
 
 `Data<F>` and `ErrorOf<F>` name the success and error types of a call without writing the union:
 
+<!-- client: users -->
 ```ts
 import type { Data, ErrorOf } from "./api";
 
@@ -127,8 +132,9 @@ type UserError = ErrorOf<typeof api.users.get>;
 
 A string schema with `format: date-time` or `date` is typed `Date`, and the client turns it into one along the paths the schema marks, never by guessing from a string's look. Error values are revived too. Request bodies accept `Date | string` and send `toISOString()`.
 
+<!-- client: users -->
 ```ts
-const user = await api.users({ id: 1 }).get();
+const user = await api.users({ id: "6f1c7a42-3b5d-4e8a-9c21-0d4f5a6b7c8d" }).get();
 if (user.status === 200) user.data.created_at.getFullYear();
 ```
 
@@ -152,6 +158,7 @@ Bodies are sent in the route's media type:
 
 An `Upload<T>` route takes the struct as its body, with each `File` as a `Blob`. The client builds the `FormData` and leaves the `content-type` header to `fetch`, which adds the boundary:
 
+<!-- client: users -->
 ```ts
 const avatar = await api.users({ id }).avatar.post({
   image: new Blob(["png bytes"], { type: "image/png" }),
@@ -167,6 +174,7 @@ A `Vec<File>` is an array of `Blob`, and each item is appended under the same na
 
 A route that returns `EventStream<T>` has an `AsyncIterable<T>` as its `data`. Read it with `for await`; every event is parsed from its JSON:
 
+<!-- client: users -->
 ```ts
 const feed = await api.users.events.get();
 
@@ -183,6 +191,7 @@ Leave the loop with `break` to close the connection. A plain axum `Sse` route yi
 
 A route with a `Socket<In, Out>` gets a `subscribe()` call instead of a method. It opens a `WebSocket` on the same host, with `ws:` or `wss:` in place of the scheme, and returns a typed handle:
 
+<!-- client: users -->
 ```ts
 const chat = api.chat.subscribe();
 
