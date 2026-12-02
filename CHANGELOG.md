@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-02
+
+A patch release: the published packages no longer carry the test suite. It changes no code and no public item.
+
+### Fixed
+
+- The `axum-autodoc` package no longer includes its `tests/` folder (the compatibility fixtures, the compile-fail cases and the test keys). 0.3.3 shipped 693 test files, which made the crate 361 KiB; it is now 96 files and 170 KiB (the compressed `.crate` file). The `axum-autodoc-macros` package excludes its `tests/` folder the same way and is 8 files and 19 KiB. The README, the licenses, `src` and the examples stay in the packages.
+
+### Changed
+
+- CI's `package` job fails when `cargo package --workspace --list` names a path under `tests/`, so a manifest that loses its `exclude` is caught before a release.
+
 ## [0.3.3] - 2026-12-02
 
 A patch release: more of axum's response forms are documented, every public item has rustdoc with feature badges on docs.rs, the guide's TypeScript snippets are checked against the generated clients, and the documented types are tested against what axum sends. It removes and renames no public item, and a handler that compiled in 0.3.2 gets the same document.
@@ -220,7 +232,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/HamCache/axum-autodoc/compare/v0.3.0...v0.3.1

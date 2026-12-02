@@ -10,6 +10,7 @@ rust-version.workspace = true
 readme = "README.md"
 keywords = ["axum", "openapi", "swagger", "typescript", "codegen"]
 categories = ["web-programming::http-server", "development-tools"]
+exclude = ["tests/"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -32,7 +33,7 @@ axum = "0.8"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
 axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing"], optional = true }
-axum-autodoc-macros = { version = "=0.3.3", path = "../axum-autodoc-macros", optional = true }
+axum-autodoc-macros = { version = "=0.3.4", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
