@@ -1,0 +1,64 @@
+{
+  "explicit_operation_id_wins_over_derived_fallback.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/feed": {
+        "get": {
+          "summary": "Get posts",
+          "operationId": "getPosts",
+          "responses": {
+            "204": {
+              "description": "No Content"
+            }
+          }
+        }
+      },
+      "/posts": {
+        "get": {
+          "summary": "Get posts2",
+          "operationId": "getPosts2",
+          "responses": {
+            "204": {
+              "description": "No Content"
+            }
+          }
+        }
+      },
+      "/users": {
+        "get": {
+          "summary": "List",
+          "operationId": "list",
+          "responses": {
+            "204": {
+              "description": "No Content"
+            }
+          }
+        }
+      }
+    }
+  },
+  "hidden_route_schemas_stay_out_of_components.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "204": {
+              "description": "No Content"
+            }
+          }
+        }
+      }
+    }
+  }
+}

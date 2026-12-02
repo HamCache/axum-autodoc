@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Repository only: the document compatibility fixtures are one JSON file per test file (38 files, each an object keyed by `{test_name}.{document|served}.{n}`) instead of one file per pinned document (616 files). Each entry is still compared byte for byte, key order included, and `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT` work as before. Both crates now exclude `/tests/`, anchored to the package root, so a nested `tests/` folder elsewhere stays in the package.
+
 ## [0.3.4] - 2026-12-02
 
 A patch release: the published packages no longer carry the test suite. It changes no code and no public item.

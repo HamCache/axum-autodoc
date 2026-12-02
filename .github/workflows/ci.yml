@@ -239,7 +239,7 @@ jobs:
         run: |
           cargo package --workspace --list > "$RUNNER_TEMP/package-files.txt"
           if grep -n "^tests/" "$RUNNER_TEMP/package-files.txt"; then
-            echo "::error::the published package carries tests/; keep exclude = [\"tests/\"] in each crate's [package]"
+            echo "::error::the published package carries tests/; keep exclude = [\"/tests/\"] in each crate's [package]"
             exit 1
           fi
       - run: cargo publish --workspace --dry-run

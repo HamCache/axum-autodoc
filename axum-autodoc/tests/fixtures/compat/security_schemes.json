@@ -1,0 +1,949 @@
+{
+  "a_description_for_an_unregistered_name_writes_nothing.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "a_description_reaches_a_scheme_an_extractor_registers.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Extractor",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/me": {
+        "get": {
+          "summary": "With session",
+          "operationId": "with_session",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "session": []
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "session": {
+          "type": "apiKey",
+          "name": "sid",
+          "in": "cookie",
+          "description": "Browser session cookie"
+        }
+      }
+    }
+  },
+  "a_public_operation_stays_public_under_3_0.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "a_requirement_left_empty_is_dropped_under_3_0.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "describes_a_scheme_registered_before_its_description_and_after.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT",
+          "description": "Send the access token"
+        }
+      }
+    }
+  },
+  "describes_an_api_key_scheme.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "session": {
+          "type": "apiKey",
+          "name": "sid",
+          "in": "cookie",
+          "description": "Browser session cookie"
+        }
+      }
+    }
+  },
+  "describes_an_http_scheme.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT",
+          "description": "Send the access token"
+        }
+      }
+    }
+  },
+  "describes_an_http_scheme_under_3_0.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT",
+          "description": "Send the access token"
+        }
+      }
+    }
+  },
+  "describes_an_http_scheme_under_3_1.document.0": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT",
+          "description": "Send the access token"
+        }
+      }
+    }
+  },
+  "device_only_oauth2_has_empty_flows_below_3_2.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "device": {
+          "type": "oauth2",
+          "flows": {}
+        }
+      }
+    }
+  },
+  "device_only_oauth2_has_empty_flows_below_3_2.document.1": {
+    "openapi": "3.1.1",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "device": {
+          "type": "oauth2",
+          "flows": {}
+        }
+      }
+    }
+  },
+  "device_only_oauth2_has_empty_flows_below_3_2.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "device": {
+          "type": "oauth2",
+          "flows": {
+            "deviceAuthorization": {
+              "deviceAuthorizationUrl": "https://auth.example.com/device",
+              "tokenUrl": "https://auth.example.com/token",
+              "scopes": {}
+            }
+          }
+        }
+      }
+    }
+  },
+  "mutual_tls_and_its_requirements_stay_under_3_1.document.0": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": [],
+              "mtls": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "mtls": []
+            }
+          ]
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        },
+        "mtls": {
+          "type": "mutualTLS"
+        }
+      }
+    }
+  },
+  "mutual_tls_and_its_requirements_stay_under_3_2.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": [],
+              "mtls": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "mtls": []
+            }
+          ]
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        },
+        "mtls": {
+          "type": "mutualTLS"
+        }
+      }
+    }
+  },
+  "mutual_tls_is_left_out_of_the_components_under_3_0.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "requirements_naming_mutual_tls_are_dropped_under_3_0.document.0": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Mutual",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/either": {
+        "get": {
+          "summary": "Get either",
+          "operationId": "getEither",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        }
+      },
+      "/only": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/open": {
+        "get": {
+          "summary": "Get open",
+          "operationId": "getOpen",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "bearerAuth": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "the_method_fills_a_variant_without_a_description.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "mtls": {
+          "type": "mutualTLS",
+          "description": "Client certificate"
+        },
+        "oidc": {
+          "type": "openIdConnect",
+          "openIdConnectUrl": "https://auth.example.com/.well-known/openid-configuration",
+          "description": "Method text"
+        }
+      }
+    }
+  },
+  "the_variants_own_description_wins_over_the_method.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Schemes",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/ping": {
+        "get": {
+          "summary": "Ping",
+          "operationId": "ping",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "securitySchemes": {
+        "oidc": {
+          "type": "openIdConnect",
+          "openIdConnectUrl": "https://auth.example.com/.well-known/openid-configuration",
+          "description": "Own text"
+        }
+      }
+    }
+  }
+}
