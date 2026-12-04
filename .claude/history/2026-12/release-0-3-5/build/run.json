@@ -10,9 +10,8 @@
           "dependsOn": [],
           "tests": "R1, R19",
           "wave": 1,
-          "outcome": "failed",
-          "tries": 1,
-          "reason": "test-none: No space left on device (os error 28)"
+          "outcome": "merged",
+          "tries": 2
         },
         "publish-once": {
           "files": [
@@ -65,7 +64,9 @@
           ],
           "dependsOn": [],
           "tests": "R10",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "syn3-macros": {
           "files": [
@@ -359,6 +360,11 @@
           "tag": "builder · extra-impls · try 1",
           "event": "end",
           "at": "2026-12-04T01:30:48.441Z"
+        },
+        {
+          "tag": "builder · diagnostics · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:39:35.852Z"
         }
       ],
       "rounds": {},
@@ -397,6 +403,11 @@
           "q": "Lead's choice: ts-client found that runtime.ts reviveObject tests 'key in value', true for an inherited __proto__. Change runtime.ts?",
           "recommend": "No in this release: changing runtime.ts changes every generated client's bytes (D2), and the path is reached only by a date field named __proto__, which the emitted reviver keys now guard. Listed in implemented.html Still open.",
           "answer": "lead: not changed; recorded as still open"
+        },
+        {
+          "q": "Lead's choice: load is 11 on 4 CPUs (the piece script warns at twice the CPUs). Start a 4th builder?",
+          "recommend": "Start diagnostics only, as the 4th of 4 slots: it is on the critical path (readme, guides, rustdoc and release-notes wait on it); docs-page-sri's worktree waits for the next free slot.",
+          "answer": "lead: diagnostics started; docs-page-sri held"
         }
       ]
     }

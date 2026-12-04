@@ -1,10 +1,8 @@
-merged ts-client on team/release-0-3-5: 0fba10fe8c5a4f03d46869bab0fed26ad0cf829f. Files:
+merged ts-client on team/release-0-3-5: b147c167f3a0885439e2233af0b291050ecc0289. Files:
   axum-autodoc/src/adapters/outbound/typescript/client.rs
   axum-autodoc/src/adapters/outbound/typescript/types.rs
-suite: red (test-none)
-undone ts-client by 30b1aeb6d6492d86fcc87a7a8c1ec7933995ebd4. Files:
-  axum-autodoc/src/adapters/outbound/typescript/client.rs
-  axum-autodoc/src/adapters/outbound/typescript/types.rs
-piece: ts-client failed
-undone: test-none: No space left on device (os error 28)
-exit 1
+suite: green
+piece: ts-client merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-ts-client and team/release-0-3-5--ts-client-try-2
+landed
+ts-client exit 0
