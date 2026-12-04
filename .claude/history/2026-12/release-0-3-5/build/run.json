@@ -307,7 +307,9 @@
           ],
           "tests": "round 1c findings 1 to 6 and the properties.rs tsc gap",
           "late": true,
-          "wave": 4
+          "wave": 4,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -588,6 +590,11 @@
           "tag": "builder · fix-round-1c · try 1",
           "event": "end",
           "at": "2026-12-04T03:08:46.742Z"
+        },
+        {
+          "tag": "reviewer · round-1d · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:12:40.735Z"
         }
       ],
       "rounds": {},

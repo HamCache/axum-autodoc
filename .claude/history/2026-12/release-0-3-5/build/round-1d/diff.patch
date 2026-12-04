@@ -1,0 +1,2066 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 12aefb5..a109dd1 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,9 +6,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ## [Unreleased]
+ 
++## [0.3.5] - 2026-12-04
++
++A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on a loaded machine, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated document and TypeScript client is byte-identical to 0.3.4's, and handlers and routers are written the same way.
++
++### Security
++
++- `JwtKeys` now rejects a token whose `nbf` is more than 60 seconds in the future. It was accepted before. Tokens without `nbf` and tokens past their `nbf` are unaffected, and the rejection is the existing 401 `invalid token`. The 60 s leeway is one setting for `exp` and `nbf`.
++- A token whose `nbf` claim is malformed (not a number) is now rejected with the same 401 too; 0.3.4 accepted it.
++- The default Scalar and Swagger scripts and the Swagger stylesheet on the docs page carry `integrity` (sha384) and `crossorigin` attributes, so a tampered CDN file is refused by the browser. A custom `.cdn(..)` or `.version(..)` keeps the markup it had, since its bytes are unknown.
++
++### Added
++
++- Compile errors that say what is wrong. A handler whose argument or return type is not documented used to fail with a bare "the trait bound ... is not satisfied" naming traits you never wrote. `DocInput`, `DocOutput`, `DocHandler` and `DocTypedHandler` now carry `#[diagnostic::on_unimplemented]` messages, in the disabled build too: they name the type or say which part of the handler is at fault, list the usual fixes and link the new troubleshooting page.
++- The spec, the docs page and the TypeScript client are served with a strong `ETag` computed once at `finish` and `Cache-Control: no-cache`, and a matching `If-None-Match` gets `304` with no body, so a reload does not download the document again.
++- New pages in the guide: troubleshooting, production, performance, adding the crate to an existing axum app, migrating from utoipa and aide, upgrading from 0.2, the error format, an index of the examples and a glossary. The compile-time switch moves from Advanced to Production, and the production page says the docs routes are public by default in release builds and how to protect or disable them.
++- The guide's accuracy and completeness fixes: your own 400 and 401 body (`BodyRejection`, `InputRejection`, `RequestRejection::document`, `RejectionKind`, `RequestIssue`), the `DocContext` methods that were missing, the defaults with no `.openapi(..)`, more coverage rows, run commands for the `errors`, `inputs` and `responses` examples, the `AXUM_AUTODOC_ENABLED` parsing, memory when raising `DefaultBodyLimit`, and a comparison page that adds rovo and axum-auto-openapi and says when to pick utoipa or aide instead. The axum-extra types that cannot be documented without enabling more axum-extra features are listed in the coverage table with a workaround.
++- Rustdoc: one crate-level document, tested, with intra-doc links and a full example replaces the README on docs.rs, and examples are added on `ApiRouter::group`, `guard`, `nest`, `merge`, `finish`, `document`, `map_router`, `SocketConnection::recv` and `send` and the error types.
++- The README opens with `examples/hello.rs`: two plain handlers with no annotations, an `ApiRouter` and `main`, then the URL to open. `#[api]` follows as optional polish, install names the four `cargo add` lines (garde and jwt are "add when you need them"), and the README gains a stability note (from 0.3 on, a breaking change comes with a deprecation cycle first) and a paragraph on how the crate is built and proven. Every example gains a `// Run:` line.
++
+ ### Changed
+ 
++- Startup is no longer quadratic. `finish()` at 1,000 routes took about 45 s (0.3.4); it now takes 0.12 to 0.2 s, measured on a machine of 4 CPUs under load, and `document()` at 1,000 routes about 50 to 65 ms. The TypeScript client's revivers are rendered in a single scan, schema refs resolve through an index and the registry is no longer cloned, the client is rendered only when a client route or `export_ts` asks for it and then once, and `embed_spec` and `test_client` no longer do their work twice. Every document and client has the same bytes as before.
++- A property or route segment named `__proto__` in the TypeScript client is a computed key in object literals, so it sets a field instead of the prototype. Every other key keeps its bytes.
++- Per-request work is lighter: `Headers<T>` of two fields goes from 16 allocations and 1,143 B to 7 and 418 B, `Cookies<T>` pre-sizes its buffers, `Upload<T>` checks the multipart prefix without copying the content type, and `Auth<C>` decodes the borrowed token in place, from 9 allocations to 7, as many as calling `jsonwebtoken` directly. The crate-private service, token and port types that path used are gone; no public item changed.
++- Compile time: the route-registration functions that were generic over the handler are a thin generic head over a non-generic tail, which cuts the LLVM lines of a 50-route crate by about a tenth, and `axum-autodoc-macros` builds on syn 3, so syn 2 leaves the default dependency tree.
++- The trybuild snapshots change on purpose, because the compile-error messages do. The documents and clients they pin do not.
++- The dependency floors are the versions the crate builds on: `axum` 0.8.4 (earlier 0.8.x lack `Router::reset_fallback`), axum-extra with its `routing` feature (0.12.0 to 0.12.2 fail without it), and `tower`, `tower-layer`, `tower-service`, `serde`, `serde_json`, `thiserror`, `bytes`, `chrono` and `proc-macro2` raised to the first versions that resolve and compile. A lockfile on an older version gets a resolvable upgrade instead of a build error inside the crate.
++- The crates.io description starts with "OpenAPI for axum".
++- The MSRV stays 1.89.
++- Repository only: CI gains a minimal-versions job (`-Z direct-minimal-versions` on Rust 1.89), cargo-deny, cargo-semver-checks against 0.3.4, read-only permissions and dependabot, and a release needs a passing CI run on its sha. `perf.yml` fails when `finish()` at 1,000 routes reaches 2 s, and `sri.yml` fetches the pinned default Scalar and Swagger files weekly and on changes to the docs page and fails unless their hashes match the integrity constants. CI also starts `hello` and fetches its docs page and document.
++- Repository only: `bench/` is a standalone crate, outside the published packages, that generates 10, 100 and 1,000 routes, flat and nested, and prints the median `finish()` and `document()` times. New tests hold the per-request allocation counts (`Headers<T>` of two fields 7, `Cookies<T>` 6, `Auth<Claims>` 7, the spec route 13) with dhat in testing mode, add thirteen proptest properties for tokens, headers, cookies and client names (the last compiled with `tsc --strict`, skipped when `tsc` is not installed), and keep the README block equal to `examples/hello.rs`.
++- Repository only: `document_compat` serves each example on a port the test picks and fails on a bind or serve error, where it used fixed ports 3001 to 3008 and dropped the bind error, so a busy port could make it read another server's document. Each served example builds its router in `fn app()` and `main` binds the same port as before, so `cargo run --example` is unchanged.
+ - Repository only: the document compatibility fixtures are one JSON file per test file (38 files, each an object keyed by `{test_name}.{document|served}.{n}`) instead of one file per pinned document (616 files). Each entry is still compared byte for byte, key order included, and `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT` work as before. Both crates now exclude `/tests/`, anchored to the package root, so a nested `tests/` folder elsewhere stays in the package.
++- CONTRIBUTING explains `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT`, the startup bench, the property and allocation tests and the `fn app()` shape.
++
++### Fixed
++
++- The guide's inaccurate statements: Swagger's `.cdn(..)` takes a base URL, the auth page said the rejection body never varies though a missing and an invalid token differ, the home page said routes need `.openapi(..)` though they are served by default, the architecture page said "single crate" and left out `routing`, three Redocly versions disagreed, `typescript-client.md` left out `export_in_release`, `error-responses.md` had no frontmatter, `openapi_version` is documented as supporting 3.0.x to 3.2.x only, and the README's "any 0.8.x" now reads 0.8.4 or later.
+ 
+ ## [0.3.4] - 2026-12-02
+ 
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 061470e..2afde9b 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -54,6 +54,9 @@ cd docs && bun install && bun run check:snippets && bun run build
+ 
+ ## Writing the change
+ 
++- **Compatibility fixtures.** Every example and test router's document is pinned byte for byte, one JSON file per test file in `axum-autodoc/tests`. A failing comparison means the document changed: fix the code, never the fixture. Two variables write fixtures, and only when a change is meant to alter a document: `AXUM_AUTODOC_CAPTURE_COMPAT=1 cargo test -p axum-autodoc --all-features --test {name}` writes only the entries that are missing and leaves every existing one as it is (use it for a new test), and `AXUM_AUTODOC_RECAPTURE_COMPAT=1` overwrites the entries the run reaches (use it only when you changed a document on purpose, then review the diff of the fixture file and say why in the pull request).
++- **Examples.** Each example opens with a `// Run:` line holding its `cargo run` command. The examples `document_compat` serves build their router in `fn app() -> Result<Router, Box<dyn Error>>` and `main` binds the port, so the test can bind port 0 itself: keep that shape.
++- **Startup bench and allocation counts.** `bench/` is a standalone crate (not published): `cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000` prints the median `finish()` and `document()` times, and CI fails when `finish()` at 1,000 routes reaches 2 s. `axum-autodoc/tests/allocations.rs` pins exact per-request allocation counts, so a change that adds an allocation on those paths fails and its count is updated on purpose. `axum-autodoc/tests/properties.rs` holds the proptest properties; the client-name property needs `tsc` and is skipped without it.
+ - **Tests.** Integration tests live in `axum-autodoc/tests`, one file per area (`responses.rs`, `validation.rs`, `typescript.rs`, ...). A bug fix should come with a test that fails without it. Compile-fail tests for the macros live in `axum-autodoc-macros/tests/ui`.
+ - **Architecture.** The crate is hexagonal: `domain` depends only on serde and thiserror, `application` assembles the document, and `adapters` holds everything that touches axum, schemars, garde and the outside world. See the [architecture guide](https://axum-autodoc.hamcache.work/guide/architecture).
+ - **Vocabulary.** [`CONTEXT.md`](CONTEXT.md) defines the terms used in the code and docs (documented route, hidden route, excluded route, ...). Please use them in names, comments and docs.
+diff --git a/Cargo.toml b/Cargo.toml
+index fd6f83a..e6670bb 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,10 +1,10 @@
+ [workspace]
+ resolver = "3"
+ members = ["axum-autodoc", "axum-autodoc-macros"]
+-exclude = ["downstream/edition-2021"]
++exclude = ["downstream/edition-2021", "bench"]
+ 
+ [workspace.package]
+-version = "0.3.4"
++version = "0.3.5"
+ edition = "2024"
+ license = "MIT OR Apache-2.0"
+ repository = "https://github.com/HamCache/axum-autodoc"
+diff --git a/axum-autodoc-macros/Cargo.toml b/axum-autodoc-macros/Cargo.toml
+index a3ad954..72287f9 100644
+--- a/axum-autodoc-macros/Cargo.toml
++++ b/axum-autodoc-macros/Cargo.toml
+@@ -16,16 +16,16 @@ exclude = ["/tests/"]
+ proc-macro = true
+ 
+ [dependencies]
+-proc-macro2 = "1"
+-quote = "1"
+-serde_json = "1"
+-syn = { version = "2", features = ["full"] }
++proc-macro2 = "1.0.91"
++quote = "1.0.35"
++serde_json = "1.0.127"
++syn = { version = "3.0.10", features = ["full"] }
+ 
+ [dev-dependencies]
+-axum = "0.8"
++axum = "0.8.4"
+ axum-autodoc = { path = "../axum-autodoc", default-features = false, features = ["macros"] }
+ schemars = "1"
+-serde = { version = "1", features = ["derive"] }
++serde = { version = "1.0.228", features = ["derive"] }
+ trybuild = "1"
+ 
+ [lints]
+diff --git a/axum-autodoc/Cargo.toml b/axum-autodoc/Cargo.toml
+index 34954a1..f0af259 100644
+--- a/axum-autodoc/Cargo.toml
++++ b/axum-autodoc/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "axum-autodoc"
+-description = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client from plain axum handlers, with no per-handler annotations"
++description = "OpenAPI for axum: generate an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client from plain axum handlers, with no per-handler annotations"
+ version.workspace = true
+ edition.workspace = true
+ license.workspace = true
+@@ -29,34 +29,35 @@ ts = []
+ ws = ["axum/ws"]
+ 
+ [dependencies]
+-axum = "0.8"
+-bytes = "1"
++axum = "0.8.4"
++bytes = "1.9.0"
+ futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
+-axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing"], optional = true }
+-axum-autodoc-macros = { version = "=0.3.4", path = "../axum-autodoc-macros", optional = true }
++axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing", "routing"], optional = true }
++axum-autodoc-macros = { version = "=0.3.5", path = "../axum-autodoc-macros", optional = true }
+ garde = { version = "0.23", optional = true }
+ http-body-util = { version = "0.1", optional = true }
+ inventory = { version = "0.3", optional = true }
+ jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"], optional = true }
+ schemars = "1"
+-serde = { version = "1", features = ["derive"] }
++serde = { version = "1.0.228", features = ["derive"] }
+ serde_html_form = { version = "0.4", optional = true }
+-serde_json = "1"
+-thiserror = "2"
+-tower = { version = "0.5", features = ["util"], optional = true }
+-tower-layer = "0.3"
+-tower-service = "0.3"
++serde_json = "1.0.127"
++thiserror = "2.0.7"
++tower = { version = "0.5.2", features = ["util"], optional = true }
++tower-layer = "0.3.3"
++tower-service = "0.3.3"
+ 
+ [dev-dependencies]
+ async-trait = "0.1"
+-chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
++chrono = { version = "0.4.39", default-features = false, features = ["clock", "serde"] }
++dhat = "0.3.3"
+ garde = { version = "0.23", features = ["derive", "email"] }
+ http-body-util = "0.1"
+ proptest = "1.12"
+ schemars = { version = "1", features = ["chrono04", "uuid1"] }
+-serde_json = { version = "1", features = ["raw_value"] }
+-tokio = { version = "1", features = ["full"] }
+-tower = { version = "0.5", features = ["util"] }
++serde_json = { version = "1.0.127", features = ["raw_value"] }
++tokio = { version = "1.44", features = ["full"] }
++tower = { version = "0.5.2", features = ["util"] }
+ uuid = { version = "1", features = ["v4", "serde"] }
+ trybuild = "1"
+ 
+diff --git a/axum-autodoc/src/adapters/inbound/http/router.rs b/axum-autodoc/src/adapters/inbound/http/router.rs
+index b2a155a..1be2222 100644
+--- a/axum-autodoc/src/adapters/inbound/http/router.rs
++++ b/axum-autodoc/src/adapters/inbound/http/router.rs
+@@ -12,7 +12,8 @@ use axum::Router;
+ use axum::body::Bytes;
+ use axum::extract::Request;
+ use axum::handler::Handler;
+-use axum::http::header::CONTENT_TYPE;
++use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH};
++use axum::http::{HeaderMap, HeaderValue, StatusCode};
+ use axum::response::IntoResponse;
+ use axum::routing::{self, MethodRouter, Route};
+ use schemars::JsonSchema;
+@@ -517,6 +518,24 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+ 
+     /// Applies `detail` to every route added after it, until the enclosing group ends. It documents
+     /// metadata and security requirements and enforces nothing at run time.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum_autodoc::{ApiRouter, Detail, Method, OpenApi, SecurityScheme};
++    ///
++    /// async fn list_orders() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// let document = ApiRouter::<()>::new()
++    ///     .openapi(OpenApi::new().security_scheme("bearer", SecurityScheme::bearer_jwt()))
++    ///     .guard(Detail::new().security("bearer"))
++    ///     .get("/orders", list_orders)
++    ///     .document();
++    ///
++    /// let list = &document.paths["/orders"][&Method::Get];
++    /// assert!(list.security.is_some());
++    /// ```
+     #[must_use]
+     pub fn guard(mut self, detail: Detail) -> Self {
+         self.scope.entries.push(ScopeEntry::Guard(detail));
+@@ -530,6 +549,35 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+ 
+     /// Mounts the routes `build` adds under `prefix`; a `"/"` route inside it is the prefix
+     /// itself, and a `tag` or `guard` inside it lasts until the group ends.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum::extract::Path;
++    /// use axum_autodoc::ApiRouter;
++    ///
++    /// async fn list_users() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// async fn find_user(Path(id): Path<u32>) -> Json<String> {
++    ///     Json(format!("user {id}"))
++    /// }
++    ///
++    /// async fn health() -> &'static str {
++    ///     "ok"
++    /// }
++    ///
++    /// let document = ApiRouter::<()>::new()
++    ///     .group("/users", |users| {
++    ///         users.tag("Users").get("/", list_users).get("/{id}", find_user)
++    ///     })
++    ///     .get("/health", health)
++    ///     .document();
++    ///
++    /// assert!(document.paths.contains_key("/users"));
++    /// assert!(document.paths.contains_key("/users/{id}"));
++    /// assert!(document.paths.contains_key("/health"));
++    /// ```
+     #[must_use]
+     pub fn group(mut self, prefix: &str, build: impl FnOnce(Self) -> Self) -> Self {
+         let outer = self.scope.clone();
+@@ -772,6 +820,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+ 
+     /// Hands the inner `axum::Router` to `map` and keeps what it returns. Routes added there are
+     /// served but not documented.
++    ///
++    /// ```
++    /// use axum::routing::get;
++    /// use axum_autodoc::ApiRouter;
++    ///
++    /// async fn list_users() -> &'static str {
++    ///     "[]"
++    /// }
++    ///
++    /// let api = ApiRouter::<()>::new()
++    ///     .get("/users", list_users)
++    ///     .map_router(|router| router.route("/ping", get(|| async { "pong" })));
++    ///
++    /// assert_eq!(api.document().paths.len(), 1);
++    /// let app: axum::Router = api.finish(());
++    /// ```
+     #[must_use]
+     pub fn map_router(mut self, map: impl FnOnce(Router<S>) -> Router<S>) -> Self {
+         self.router = map(self.router);
+@@ -792,6 +856,20 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     ///
+     /// Panics where axum's `Router::nest` does: nesting at `/` ("Nesting at the root is no
+     /// longer supported") or a nested route that overlaps one already added.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum_autodoc::ApiRouter;
++    ///
++    /// async fn list_users() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// let users = ApiRouter::new().tag("Users").get("/", list_users);
++    /// let api = ApiRouter::<()>::new().nest("/users", users);
++    ///
++    /// assert!(api.document().paths.contains_key("/users"));
++    /// ```
+     #[must_use]
+     #[track_caller]
+     pub fn nest(mut self, path: &str, router: ApiRouter<S>) -> Self {
+@@ -816,6 +894,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     ///
+     /// Panics where axum's `Router::merge` does, for example on a route that overlaps one
+     /// already added.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum_autodoc::ApiRouter;
++    ///
++    /// async fn list_users() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// async fn list_teams() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// let teams = ApiRouter::new().get("/teams", list_teams);
++    /// let api = ApiRouter::<()>::new().get("/users", list_users).merge(teams);
++    ///
++    /// let document = api.document();
++    /// assert!(document.paths.contains_key("/users"));
++    /// assert!(document.paths.contains_key("/teams"));
++    /// ```
+     #[must_use]
+     #[track_caller]
+     pub fn merge(mut self, router: ApiRouter<S>) -> Self {
+@@ -985,7 +1083,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     }
+ 
+     /// Assembles the document from the documented routes, without serving anything.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum_autodoc::{ApiRouter, Method};
++    ///
++    /// async fn list_users() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// let document = ApiRouter::<()>::new().get("/users", list_users).document();
++    ///
++    /// assert!(document.paths["/users"].contains_key(&Method::Get));
++    /// ```
+     pub fn document(&self) -> Document {
++        #[cfg(test)]
++        counters::DOCUMENTS.with(|count| count.set(count.get() + 1));
+         let own = (
+             &self.schemas,
+             &self.endpoints[self.own_start()..],
+@@ -1028,8 +1141,24 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     /// A document that cannot be serialized, a failed export or a route conflict is printed to
+     /// stderr and the router is served anyway, without docs routes when the document could not be
+     /// serialized; use [`try_finish`](Self::try_finish) to get it as an error.
++    ///
++    /// ```
++    /// use axum::Json;
++    /// use axum_autodoc::ApiRouter;
++    ///
++    /// #[derive(Clone)]
++    /// struct AppState;
++    ///
++    /// async fn list_users() -> Json<Vec<String>> {
++    ///     Json(Vec::new())
++    /// }
++    ///
++    /// let app: axum::Router = ApiRouter::<AppState>::new()
++    ///     .get("/users", list_users)
++    ///     .finish(AppState);
++    /// ```
+     pub fn finish(self, state: S) -> Router {
+-        let (router, outcome) = self.build(state);
++        let (router, outcome) = self.build(state, None);
+         if let Err(error) = outcome {
+             eprintln!("axum-autodoc: {error}");
+         }
+@@ -1050,7 +1179,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     /// # Ok::<(), axum_autodoc::error::FinishError>(())
+     /// ```
+     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
+-        let (router, outcome) = self.build(state);
++        let (router, outcome) = self.build(state, None);
+         outcome.map(|()| router)
+     }
+ 
+@@ -1058,8 +1187,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     /// checks each answer's status against the document.
+     #[cfg(feature = "test-client")]
+     pub fn test_client(self, state: S) -> super::test_client::TestClient {
+-        let routes = self
+-            .document()
++        let document = self.document();
++        let routes = document
+             .operations()
+             .map(|(path, method, operation)| {
+                 super::test_client::TestRoute::new(
+@@ -1069,14 +1198,18 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+                 )
+             })
+             .collect();
+-        super::test_client::TestClient::new(self.finish(state), routes)
++        let (app, outcome) = self.build(state, Some(document));
++        if let Err(error) = outcome {
++            eprintln!("axum-autodoc: {error}");
++        }
++        super::test_client::TestClient::new(app, routes)
+     }
+ 
+-    fn build(self, state: S) -> (Router, Result<(), FinishError>) {
++    fn build(self, state: S, document: Option<Document>) -> (Router, Result<(), FinishError>) {
+         if !self.openapi.enabled {
+             return (self.router.with_state(state), Ok(()));
+         }
+-        let document = self.document();
++        let document = document.unwrap_or_else(|| self.document());
+         let mut serializer: Arc<dyn SpecSerializer> = Arc::new(JsonSpecSerializer);
+         if !self.openapi.transforms.is_empty() {
+             serializer = Arc::new(TransformedSpec {
+@@ -1096,20 +1229,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+             Err(error) => return (self.router.with_state(state), Err(error.into())),
+         };
+ 
++        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
++        let exporting_client = exports && self.openapi.export_ts.is_some();
++        let client = (self.openapi.client_path.is_some() || exporting_client)
++            .then(|| publish.client(&document));
++
+         let mut docs = vec![(
+             spec_path.clone(),
+             static_text(spec.clone(), "application/json"),
+         )];
+-        if let Some(page) = publish.docs_page(&document, &spec_path, self.openapi.embed_spec) {
++        let embedded_spec = self.openapi.embed_spec.then_some(spec.as_str());
++        if let Some(page) = publish.docs_page(&document, &spec_path, embedded_spec) {
+             docs.push((
+                 self.openapi.path.clone(),
+                 static_text(page, "text/html; charset=utf-8"),
+             ));
+         }
+-        if let (Some(path), Ok(client)) = (&self.openapi.client_path, publish.client(&document)) {
++        if let (Some(path), Some(Ok(client))) = (&self.openapi.client_path, &client) {
+             docs.push((
+                 path.clone(),
+-                static_text(client, "text/plain; charset=utf-8"),
++                static_text(client.clone(), "text/plain; charset=utf-8"),
+             ));
+         }
+ 
+@@ -1134,12 +1273,11 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+         }
+         let router = self.router.merge(docs_router);
+ 
+-        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
+-        let client_export = match &self.openapi.export_ts {
+-            Some(target) if exports => publish
+-                .export_client(&document, target)
++        let client_export = match (&self.openapi.export_ts, &client) {
++            (Some(target), Some(rendered)) if exports => publish
++                .export_rendered_client(rendered.as_deref().map_err(Clone::clone), target)
+                 .map_err(FinishError::from),
+-            Some(_) | None => Ok(()),
++            _ => Ok(()),
+         };
+         let spec_export = match &self.openapi.export_spec {
+             Some(target) if exports => publish
+@@ -1166,21 +1304,178 @@ fn static_text<S: Clone + Send + Sync + 'static>(
+     body: String,
+     content_type: &'static str,
+ ) -> MethodRouter<S> {
++    let etag = etag_of(body.as_bytes());
+     let body = Bytes::from(body);
+-    routing::get(move || {
++    routing::get(move |headers: HeaderMap| {
+         let body = body.clone();
+-        async move { ([(CONTENT_TYPE, content_type)], body).into_response() }
++        let etag = etag.clone();
++        async move {
++            let validators = [
++                (ETAG, etag.clone()),
++                (CACHE_CONTROL, HeaderValue::from_static("no-cache")),
++            ];
++            if matches_etag(&headers, &etag) {
++                (StatusCode::NOT_MODIFIED, validators).into_response()
++            } else {
++                (
++                    [(CONTENT_TYPE, HeaderValue::from_static(content_type))],
++                    validators,
++                    body,
++                )
++                    .into_response()
++            }
++        }
+     })
+ }
+ 
+-#[cfg(feature = "ts")]
++fn etag_of(bytes: &[u8]) -> HeaderValue {
++    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
++        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
++    });
++    let value = format!("\"{hash:016x}-{:x}\"", bytes.len());
++    HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("\"0\""))
++}
++
++fn matches_etag(headers: &HeaderMap, etag: &HeaderValue) -> bool {
++    headers
++        .get_all(IF_NONE_MATCH)
++        .iter()
++        .filter_map(|value| value.to_str().ok())
++        .flat_map(|value| value.split(','))
++        .map(str::trim)
++        .any(|candidate| {
++            candidate == "*"
++                || candidate.strip_prefix("W/").unwrap_or(candidate).as_bytes() == etag.as_bytes()
++        })
++}
++
++#[cfg(all(feature = "ts", not(test)))]
+ #[allow(clippy::unnecessary_wraps)]
+ fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+     Some(Arc::new(crate::adapters::outbound::TypeScriptRenderer))
+ }
+ 
++#[cfg(all(feature = "ts", test))]
++#[allow(clippy::unnecessary_wraps)]
++fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
++    Some(Arc::new(counters::CountedClient))
++}
++
++#[cfg(test)]
++mod counters {
++    use crate::domain::{ClientRenderer, Document};
++    use std::cell::Cell;
++
++    thread_local! {
++        pub(super) static DOCUMENTS: Cell<usize> = const { Cell::new(0) };
++        pub(super) static CLIENT_RENDERS: Cell<usize> = const { Cell::new(0) };
++    }
++
++    #[cfg(feature = "ts")]
++    pub(super) struct CountedClient;
++
++    #[cfg(feature = "ts")]
++    impl ClientRenderer for CountedClient {
++        fn render(&self, document: &Document) -> String {
++            CLIENT_RENDERS.with(|count| count.set(count.get() + 1));
++            crate::adapters::outbound::TypeScriptRenderer.render(document)
++        }
++    }
++
++    pub(super) fn reset() {
++        DOCUMENTS.with(|count| count.set(0));
++        CLIENT_RENDERS.with(|count| count.set(0));
++    }
++
++    pub(super) fn documents() -> usize {
++        DOCUMENTS.with(Cell::get)
++    }
++
++    pub(super) fn client_renders() -> usize {
++        CLIENT_RENDERS.with(Cell::get)
++    }
++}
++
+ #[cfg(not(feature = "ts"))]
+ #[allow(clippy::unnecessary_wraps)]
+ fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+     None
+ }
++
++#[cfg(all(test, feature = "ts"))]
++mod tests {
++    use super::*;
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    fn scratch(name: &str) -> String {
++        let dir = std::env::temp_dir().join(format!("axum-autodoc-publish-once-{name}"));
++        std::fs::create_dir_all(&dir).unwrap_or_default();
++        dir.join("client.ts").display().to_string()
++    }
++
++    #[test]
++    fn no_client_route_and_no_export_renders_no_client() {
++        counters::reset();
++        let _ = ApiRouter::<()>::new()
++            .openapi(OpenApi::new().client_path(None))
++            .finish(());
++        assert_eq!(counters::client_renders(), 0);
++    }
++
++    #[test]
++    fn client_route_renders_the_client_once() {
++        counters::reset();
++        let _ = ApiRouter::<()>::new().finish(());
++        assert_eq!(counters::client_renders(), 1);
++    }
++
++    #[test]
++    fn client_route_and_export_render_the_client_once_and_write_the_served_bytes() {
++        counters::reset();
++        let target = scratch("both");
++        let _ = std::fs::remove_file(&target);
++        let _ = ApiRouter::<()>::new()
++            .openapi(OpenApi::new().export_ts(&target).export_in_release(true))
++            .finish(());
++        assert_eq!(counters::client_renders(), 1);
++        let written = std::fs::read_to_string(&target).unwrap_or_default();
++        let served = ApiRouter::<()>::new().document();
++        let rendered = crate::adapters::outbound::TypeScriptRenderer.render(&served);
++        assert_eq!(written, rendered);
++    }
++
++    #[test]
++    fn export_alone_renders_the_client_once() {
++        counters::reset();
++        let target = scratch("export-only");
++        let _ = ApiRouter::<()>::new()
++            .openapi(
++                OpenApi::new()
++                    .client_path(None)
++                    .export_ts(&target)
++                    .export_in_release(true),
++            )
++            .finish(());
++        assert_eq!(counters::client_renders(), 1);
++    }
++
++    #[test]
++    fn embed_spec_serializes_the_document_once() {
++        let runs = Arc::new(AtomicUsize::new(0));
++        let seen = Arc::clone(&runs);
++        let _ = ApiRouter::<()>::new()
++            .openapi(OpenApi::new().embed_spec(true).transform(move |_| {
++                seen.fetch_add(1, Ordering::SeqCst);
++            }))
++            .finish(());
++        assert_eq!(runs.load(Ordering::SeqCst), 1);
++    }
++
++    #[cfg(feature = "test-client")]
++    #[test]
++    fn test_client_builds_the_document_once() {
++        counters::reset();
++        let _ = ApiRouter::<()>::new().test_client(());
++        assert_eq!(counters::documents(), 1);
++    }
++}
+diff --git a/axum-autodoc/src/adapters/inbound/http/ws.rs b/axum-autodoc/src/adapters/inbound/http/ws.rs
+index cbfac0b..cc82822 100644
+--- a/axum-autodoc/src/adapters/inbound/http/ws.rs
++++ b/axum-autodoc/src/adapters/inbound/http/ws.rs
+@@ -30,6 +30,29 @@ impl DocOutput for SocketUpgrade {
+ }
+ 
+ /// Why a [`SocketConnection`] could not receive or send a message.
++///
++/// ```
++/// use axum_autodoc::error::SocketError;
++/// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
++///
++/// async fn echo(socket: Socket<u32, u32>) -> SocketUpgrade {
++///     socket.on_upgrade(|mut connection| async move {
++///         while let Some(received) = connection.recv().await {
++///             match received {
++///                 Ok(number) => {
++///                     if connection.send(&number).await.is_err() {
++///                         break;
++///                     }
++///                 }
++///                 Err(SocketError::Decode(_)) => continue,
++///                 Err(_) => break,
++///             }
++///         }
++///     })
++/// }
++///
++/// let app: axum::Router = ApiRouter::new().get("/echo", echo).finish(());
++/// ```
+ #[derive(Debug, thiserror::Error)]
+ #[non_exhaustive]
+ pub enum SocketError {
+@@ -196,6 +219,27 @@ impl<In, Out> SocketConnection<In, Out> {
+ impl<In: DeserializeOwned, Out> SocketConnection<In, Out> {
+     /// Waits for the next message: a text or binary frame decoded as `In`. Ping and pong frames are
+     /// skipped; `None` once the connection is closed.
++    ///
++    /// ```
++    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
++    /// use serde::Deserialize;
++    /// use schemars::JsonSchema;
++    ///
++    /// #[derive(Deserialize, JsonSchema)]
++    /// struct Command {
++    ///     name: String,
++    /// }
++    ///
++    /// async fn commands(socket: Socket<Command, String>) -> SocketUpgrade {
++    ///     socket.on_upgrade(|mut connection| async move {
++    ///         while let Some(Ok(command)) = connection.recv().await {
++    ///             let _ = connection.send(&command.name).await;
++    ///         }
++    ///     })
++    /// }
++    ///
++    /// let app: axum::Router = ApiRouter::new().get("/commands", commands).finish(());
++    /// ```
+     pub async fn recv(&mut self) -> Option<Result<In, SocketError>> {
+         loop {
+             let message = match self.socket.recv().await? {
+@@ -215,6 +259,29 @@ impl<In: DeserializeOwned, Out> SocketConnection<In, Out> {
+ 
+ impl<In, Out: Serialize> SocketConnection<In, Out> {
+     /// Sends `message` as one JSON text frame.
++    ///
++    /// ```
++    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
++    /// use schemars::JsonSchema;
++    /// use serde::Serialize;
++    ///
++    /// #[derive(Serialize, JsonSchema)]
++    /// struct Tick {
++    ///     count: u32,
++    /// }
++    ///
++    /// async fn ticks(socket: Socket<String, Tick>) -> SocketUpgrade {
++    ///     socket.on_upgrade(|mut connection| async move {
++    ///         for count in 0..3 {
++    ///             if connection.send(&Tick { count }).await.is_err() {
++    ///                 break;
++    ///             }
++    ///         }
++    ///     })
++    /// }
++    ///
++    /// let app: axum::Router = ApiRouter::new().get("/ticks", ticks).finish(());
++    /// ```
+     pub async fn send(&mut self, message: &Out) -> Result<(), SocketError> {
+         let text = serde_json::to_string(message).map_err(SocketError::Encode)?;
+         Ok(self.socket.send(Message::text(text)).await?)
+diff --git a/axum-autodoc/src/lib.rs b/axum-autodoc/src/lib.rs
+index 3f000e6..4483628 100644
+--- a/axum-autodoc/src/lib.rs
++++ b/axum-autodoc/src/lib.rs
+@@ -1,14 +1,91 @@
+-#![cfg_attr(docsrs, doc = include_str!("../README.md"))]
+-#![cfg_attr(
+-    not(docsrs),
+-    doc = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI docs page and a typed \
+-           TypeScript client from plain axum handlers, with no per-handler annotations.\n\n\
+-           Build the API on [`ApiRouter`], configure the document with [`OpenApi`] and call \
+-           `finish(state)` to get the `axum::Router` that serves your routes and the docs \
+-           routes. Each handler's inputs, output and typed error describe themselves through \
+-           [`DocInput`], [`DocOutput`] and [`DocError`]. The guide is at \
+-           <https://axum-autodoc.hamcache.work/>."
+-)]
++//! Generate an `OpenAPI` 3.2 document, a Scalar or Swagger UI docs page and a typed TypeScript
++//! client from plain axum handlers, with no per-handler annotations.
++//!
++//! Build the API on [`ApiRouter`], configure the document with [`OpenApi`] and call
++//! [`finish`](ApiRouter::finish) with the state to get the `axum::Router` that serves your
++//! routes and the docs routes. Each handler's inputs, output and typed error describe
++//! themselves through [`DocInput`], [`DocOutput`] and [`DocError`].
++//!
++//! # A complete program
++//!
++//! Plain handlers, no annotations. This is `examples/hello.rs`:
++//!
++//! ```no_run
++//! use axum::{Json, extract::Path};
++//! use axum_autodoc::ApiRouter;
++//! use schemars::JsonSchema;
++//! use serde::Serialize;
++//!
++//! #[derive(Serialize, JsonSchema)]
++//! struct User {
++//!     id: u32,
++//!     name: &'static str,
++//! }
++//!
++//! async fn list_users() -> Json<Vec<User>> {
++//!     Json(vec![User { id: 1, name: "Ann" }])
++//! }
++//!
++//! async fn get_user(Path(id): Path<u32>) -> Json<User> {
++//!     Json(User { id, name: "Ann" })
++//! }
++//!
++//! #[tokio::main]
++//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
++//!     let app = ApiRouter::new()
++//!         .get("/users", list_users)
++//!         .get("/users/{id}", get_user)
++//!         .finish(());
++//!     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
++//!     axum::serve(listener, app).await?;
++//!     Ok(())
++//! }
++//! ```
++//!
++//! Run it and open <http://localhost:3000/openapi>: the page lists both routes, with their
++//! parameters and response shapes read from the handler signatures. The same router serves the
++//! document at `/openapi/json`, and the TypeScript client at `/client.ts` with the `ts` feature.
++//!
++//! # The document without a server
++//!
++//! [`document`](ApiRouter::document) (absent in the disabled build) assembles the document from the routes, so a test or a build
++//! step can read it without serving anything:
++//!
++//! ```
++//! use axum::Json;
++//! use axum_autodoc::{ApiRouter, OpenApi};
++//!
++//! async fn list_users() -> Json<Vec<String>> {
++//!     Json(Vec::new())
++//! }
++//!
++//! let api = ApiRouter::<()>::new()
++//!     .openapi(OpenApi::new().title("Users").version("1.0.0"))
++//!     .get("/users", list_users);
++//!
++//! # #[cfg(not(autodoc_disabled))]
++//! # {
++//! let document = api.document();
++//! assert!(document.paths.contains_key("/users"));
++//! # }
++//!
++//! let app: axum::Router = api.finish(());
++//! ```
++//!
++//! # Where to go next
++//!
++//! - [`ApiRouter`] holds the routes: [`group`](ApiRouter::group), [`guard`](ApiRouter::guard),
++//!   [`nest`](ApiRouter::nest) and [`merge`](ApiRouter::merge) organize them.
++//! - [`OpenApi`] configures the document, the docs routes and the exports; [`Detail`] adds a
++//!   summary, tags, security and examples to a route.
++//! - [`error`] lists the error types, [`openapi`] the document types and [`routing`] the method
++//!   routers.
++//! - The guide is at <https://axum-autodoc.hamcache.work/>.
++//!
++//! # Features
++//!
++//! `macros` and `ts` are on by default. `garde`, `jwt`, `multipart`, `sse`, `ws`, `test-client`
++//! and `extra` add the types behind them; each is marked with its feature on docs.rs.
+ #![cfg_attr(docsrs, feature(doc_cfg))]
+ #![cfg_attr(docsrs, doc(auto_cfg(hide(autodoc_disabled))))]
+ #![warn(missing_docs)]
+diff --git a/docs/.vitepress/config.mts b/docs/.vitepress/config.mts
+index b1597fc..75c9ea4 100644
+--- a/docs/.vitepress/config.mts
++++ b/docs/.vitepress/config.mts
+@@ -18,6 +18,7 @@ const sidebar = [
+     items: [
+       { text: "Why axum-autodoc", link: "/guide/why" },
+       { text: "Quick start", link: "/guide/getting-started" },
++      { text: "Add to an existing app", link: "/guide/existing-app" },
+       { text: "Compatibility", link: "/guide/compatibility" },
+     ],
+   },
+@@ -27,6 +28,7 @@ const sidebar = [
+       { text: "What gets inferred", link: "/guide/inference" },
+       { text: "Route details", link: "/guide/route-details" },
+       { text: "Error responses", link: "/guide/error-responses" },
++      { text: "Error format", link: "/guide/error-format" },
+       { text: "Composing routers", link: "/guide/composition" },
+       { text: "Validation", link: "/guide/validation" },
+       { text: "Authentication", link: "/guide/auth" },
+@@ -48,14 +50,36 @@ const sidebar = [
+       { text: "Testing", link: "/guide/testing" },
+     ],
+   },
++  {
++    text: "Production",
++    items: [
++      { text: "Production", link: "/guide/production" },
++      { text: "Compile-time switch", link: "/guide/compile-time-switch" },
++      { text: "Performance", link: "/guide/performance" },
++      { text: "Troubleshooting", link: "/guide/troubleshooting" },
++    ],
++  },
++  {
++    text: "Switching",
++    items: [
++      { text: "Migrating from utoipa and aide", link: "/guide/migrating" },
++      { text: "Upgrading from 0.2", link: "/guide/upgrading" },
++    ],
++  },
+   {
+     text: "Advanced",
+     items: [
+       { text: "Custom extractors", link: "/guide/custom-extractors" },
+-      { text: "Compile-time switch", link: "/guide/compile-time-switch" },
+       { text: "Architecture", link: "/guide/architecture" },
+     ],
+   },
++  {
++    text: "Reference",
++    items: [
++      { text: "Examples", link: "/guide/examples" },
++      { text: "Glossary", link: "/guide/glossary" },
++    ],
++  },
+ ];
+ 
+ interface PageInfo {
+@@ -272,6 +296,8 @@ export default defineConfig({
+     siteTitle: "axum-autodoc",
+     nav: [
+       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
++      { text: "Examples", link: "/guide/examples" },
++      { text: "Troubleshooting", link: "/guide/troubleshooting" },
+       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
+       {
+         text: "0.3",
+diff --git a/docs/guide/error-format.md b/docs/guide/error-format.md
+new file mode 100644
+index 0000000..dbb4a2b
+--- /dev/null
++++ b/docs/guide/error-format.md
+@@ -0,0 +1,106 @@
++---
++title: "The 400 and 401 error body of axum-autodoc extractors"
++description: "The JSON body that Body, Query, Params, Headers, Cookies, Upload and Auth answer a failed request with: its kinds, statuses and issues, and how to document it for your own extractor."
++---
++
++# Error format
++
++The extractors that check a request answer a failure with one JSON body, the same for all of them. It has an `error` field, the kind, that tells a program what went wrong, and a list of `issues` that tell a person where. The body is published in the document as `RequestRejection`, so a client sees its shape.
++
++## Who answers with it
++
++| Extractor                                   | Fails with                                         |
++| ------------------------------------------- | -------------------------------------------------- |
++| `Body<T>`                                   | `400` `malformed` or `validation`, `413`, `415`    |
++| `Upload<T>`                                 | the same as `Body<T>`                              |
++| `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` | `400` `malformed` or `validation`          |
++| `Auth<C>`                                   | `401` `unauthorized`                               |
++
++axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answer with axum's plain-text `400`, `413`, `415` or `422`, which the document records as `text/plain` responses. [Error responses](/guide/error-responses) covers your own errors.
++
++## The body
++
++```json
++{
++  "error": "validation",
++  "issues": [{ "path": "email", "message": "not a valid email: value is missing `@`" }]
++}
++```
++
++| Field              | Type             | Meaning                                                              |
++| ------------------ | ---------------- | -------------------------------------------------------------------- |
++| `error`            | string           | the kind, one of the values below; decides the status                |
++| `issues`           | array            | every failure found, one entry each                                  |
++| `issues[].path`    | string           | where the failure is, as garde prints it (`address.city`); empty when the whole request failed |
++| `issues[].message` | string           | what failed, in words                                                |
++
++A client can switch on `error` and show the `issues`; a `message` is text for a person, not for a program. `RejectionKind`, `RequestRejection` and `RequestIssue` are `#[non_exhaustive]` in Rust, so a `match` on a kind needs a `_ =>` arm.
++
++## The kinds
++
++| `error`                  | Status | When                                                              |
++| ------------------------ | :----: | ----------------------------------------------------------------- |
++| `validation`             | `400`  | the value parsed, and a garde rule failed; one issue for each rule |
++| `malformed`              | `400`  | a part of the request could not be read: bad JSON, a missing field, a non-number in a number, a header that is not text |
++| `unsupported_media_type` | `415`  | the body's `Content-Type` is not the one the extractor reads        |
++| `payload_too_large`      | `413`  | the body is over the size limit                                     |
++| `unauthorized`           | `401`  | `Auth` found no usable token, or the token did not check out        |
++
++`validation` is the only kind with more than one issue.
++
++## Examples
++
++A failed rule, `400`:
++
++```json
++{ "error": "validation", "issues": [{ "path": "email", "message": "not a valid email: value is missing `@`" }] }
++```
++
++A request part that cannot be read, `400`. The message is the parser's text; this one is the crate's own doc test:
++
++```json
++{ "error": "malformed", "issues": [{ "path": "", "message": "expected a number" }] }
++```
++
++A body sent without `Content-Type: application/json`, `415`:
++
++```json
++{ "error": "unsupported_media_type", "issues": [{ "path": "", "message": "unsupported media type, expected application/json" }] }
++```
++
++An `Auth<C>` route with no bearer token, `401`, with the header `WWW-Authenticate: Bearer`:
++
++```json
++{ "error": "unauthorized", "issues": [{ "path": "", "message": "missing credentials" }] }
++```
++
++The same route with a token that fails, `401` with the same header:
++
++```json
++{ "error": "unauthorized", "issues": [{ "path": "", "message": "invalid token" }] }
++```
++
++## What a 401 says, and what it does not
++
++A missing token and an invalid one are told apart: `missing credentials` and `invalid token`. Every invalid token gets the **same** body, whatever was wrong with it (a bad signature, an expired `exp`, a wrong audience or issuer, a missing claim, a token whose `nbf` is in the future), so a response never tells a caller why a token was refused. The reason stays on the server ([Authentication](/guide/auth)).
++
++## Document it for your own extractor
++
++An extractor of your own that answers a failure with this body documents it in its `describe`, with `RequestRejection::document(cx, status)`. The rejection it returns is any `IntoResponse`; axum-autodoc's own error types (`MalformedRequest`, `PayloadTooLarge`, `UnsupportedMediaType`, `ValidationError`, and the enums `BodyRejection` and `InputRejection` of `axum_autodoc::error`) all answer in this format, so a rejection built from them matches the document:
++
++<!-- unchecked -->
++```rust
++impl DocInput for Page {
++    fn describe(cx: &mut DocContext<'_>) {
++        RequestRejection::document(cx, 400);
++    }
++}
++```
++
++`Page` is the extractor of the `RequestRejection::document` doc test on docs.rs, which answers a `MalformedRequest` as a `Response`. `BodyRejection` is the rejection of `Body<T>` and `Upload<T>`, and `InputRejection` of `Query<T>`, `Params<T>`, `Headers<T>` and `Cookies<T>`: each variant answers as its kind. For an extractor of yours, set `type Rejection = BodyRejection` and a `?` converts a `MalformedRequest`, a `PayloadTooLarge`, an `UnsupportedMediaType` or a `ValidationError` into it.
++
++Your own `DocInput` for such an extractor is the place to say which statuses it can answer. [Custom extractors](/guide/custom-extractors) shows the others.
++
++## In the document
++
++The shape is one schema, `RequestRejection`, with the kinds as an enum, and each documented `400`, `413`, `415` and `401` of these extractors refers to it, so the body is the same schema on every route.
+diff --git a/docs/guide/examples.md b/docs/guide/examples.md
+new file mode 100644
+index 0000000..ebecf9c
+--- /dev/null
++++ b/docs/guide/examples.md
+@@ -0,0 +1,56 @@
++---
++title: "axum-autodoc examples: run commands, ports and what each one shows"
++description: "An index of the twelve runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
++---
++
++# Examples
++
++Every example is a program in [`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples) that the guide's snippets are checked against, so what the pages show is code that builds. Run them from the repository root; the docs page of a served example is at `/openapi` on its port.
++
++```sh
++git clone https://github.com/HamCache/axum-autodoc
++cd axum-autodoc
++cargo run -p axum-autodoc --example hello
++```
++
++## The index
++
++| Example        | Run                                                                              | Port  | Shows                                                                |
++| -------------- | -------------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- |
++| `hello`        | `cargo run -p axum-autodoc --example hello`                                      | 3000  | two plain handlers and no annotation: the smallest program |
++| `readme`       | `API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt`    | 3001  | validated bodies, `Auth`, an API key extractor, groups and guards, `#[api]`, custom docs page, `map_docs`, exports |
++| `event_stream` | `cargo run -p axum-autodoc --example event_stream --features sse`                | 3002  | `EventStream<T>` and axum's own `Sse`, documented from one stream of events |
++| `websocket`    | `cargo run -p axum-autodoc --example websocket --features ws`                    | 3003  | a typed chat socket with `Socket<In, Out>`                           |
++| `upload`       | `cargo run -p axum-autodoc --example upload --features multipart`                | 3004  | a multipart upload with `Upload<T>` and `File`, validated            |
++| `typed_paths`  | `cargo run -p axum-autodoc --example typed_paths --features extra`               | 3005  | axum-extra `TypedPath` routes with their fields as path parameters   |
++| `responses`    | `cargo run -p axum-autodoc --example responses --features extra`                 | 3006  | every response form: tuples of parts, bodies, headers, your own `DocOutput` |
++| `errors`       | `cargo run -p axum-autodoc --example errors`                                     | 3007  | every error type in a `Result`, axum's rejections and your own `DocError` |
++| `inputs`       | `cargo run -p axum-autodoc --example inputs --features extra,multipart`          | 3008  | axum's and axum-extra's extractors, raw bodies, `Either` and your own rejection |
++| `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
++| `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |
++| `api_surface`  | `cargo run -p axum-autodoc --example api_surface --all-features`                 | none  | every public builder, macro and extractor, checked in the enabled and the disabled build, then it exits |
++
++`readme`, `event_stream`, `websocket`, `upload`, `typed_paths`, `responses`, `errors` and `inputs` build their router in a function, `fn app() -> Result<Router, Box<dyn Error>>`, ending in `try_finish(..)?`, and `main` binds the port above to it. Every served example but one binds `127.0.0.1`, so only your own machine reaches it; `users` binds `0.0.0.0`, which is every network interface of the machine.
++
++## Which one to open
++
++- **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
++- **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads three environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
++- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
++- **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
++
++## What a run looks like
++
++For a served example, the program starts, binds its port and prints the address. Open the docs page, then the document at `/openapi/json` and the client at `/client.ts`:
++
++```sh
++cargo run -p axum-autodoc --example hello
++curl http://127.0.0.1:3000/openapi/json
++curl http://127.0.0.1:3000/client.ts
++```
++
++`readme` needs `API_KEY`, the key its API key extractor expects in the `x-api-key` header, and stops with a message when it is not set. `users` writes its client to `web/api.ts` when it starts, in a debug build, since the exports run in debug builds only ([Production](/guide/production#export-in-ci)).
++
++## Tests that use them
++
++`cargo test -p axum-autodoc --all-features` also builds every example and checks each served example's document against the fixtures in `axum-autodoc/tests/fixtures`, key order included, so an example's document cannot change without a test saying so. [Testing](/guide/testing) shows the in-memory test client your own tests can use.
+diff --git a/docs/guide/existing-app.md b/docs/guide/existing-app.md
+new file mode 100644
+index 0000000..f0412b6
+--- /dev/null
++++ b/docs/guide/existing-app.md
+@@ -0,0 +1,111 @@
++---
++title: "Add axum-autodoc to an existing axum app one route at a time"
++description: "Move an existing axum router to ApiRouter step by step: keep your state, layers and services, document routes as you go and finish into the Router you already serve."
++---
++
++# Add to an existing axum app
++
++You do not have to rewrite an axum app to document it. `ApiRouter` has the shape of `axum::Router`, passes everything it cannot document straight to axum, and finishes into an ordinary `axum::Router`. This page moves an app over in steps that each leave it building and serving.
++
++## 1. Add the crate and the derive
++
++```toml
++axum-autodoc = "0.3"
++schemars = "1"
++```
++
++Derive `JsonSchema` on every type that is a request or a response body, next to your `Serialize` and `Deserialize`. Nothing else about your types changes. For a type from another crate, such as `uuid::Uuid` or a `chrono` date, turn on its schemars feature ([Troubleshooting](/guide/troubleshooting#type-jsonschema-is-not-satisfied)). `garde` and `jwt` are features you add when you want validation or the bearer extractor; the quick start shows them.
++
++## 2. Swap the router
++
++Where you build the router, change the type, and `with_state` becomes `finish`. axum's:
++
++<!-- unchecked -->
++```rust
++let app = Router::new()
++    .route("/me", get(me))
++    .route("/health", get(health))
++    .with_state(state);
++```
++
++becomes:
++
++```rust
++Ok(ApiRouter::new()
++    .openapi(openapi())
++    .get("/health", health)
++    .get("/me", me)
++    .try_finish(state)?)
++```
++
++The differences:
++
++| In axum                                   | In axum-autodoc                                        |
++| ----------------------------------------- | ------------------------------------------------------ |
++| `Router::new()`                           | `ApiRouter::new()`                                     |
++| `.route("/x", get(a).post(b))`            | `.route("/x", routing::get(a).post(b))` with `axum_autodoc::routing`, or `.get("/x", a).post("/x", b)` |
++| `.with_state(state)`                      | `.finish(state)` or `.try_finish(state)`, at the end   |
++| `.nest("/v1", router)`, `.merge(router)`  | the same names, taking another `ApiRouter`             |
++| `.layer(..)`, `.fallback(..)`, `.route_service(..)`, `.nest_service(..)` | the same names; served, not documented |
++
++`.openapi(..)` is optional. Without it the document has the title `API`, the version `1.0.0` and the docs routes at their default paths ([Documentation page](/guide/documentation-page)).
++
++Handlers, extractors, layers and state types stay as they are. A handler is documented when every argument and its return type is: axum's extractors and the common response types are ([What gets inferred](/guide/inference#axum-and-axum-extra-coverage)), and a handler that uses one that is not does not compile. The error names the fix: [Troubleshooting](/guide/troubleshooting).
++
++## 3. State and what `finish` returns
++
++`ApiRouter<S>` carries the same state type as `Router<S>`. You hand the state over once, at the end:
++
++- `finish(state)` returns an `axum::Router`, which is `Router<()>`, with the state already applied and the docs routes added. Serve it with `axum::serve` as before.
++- `try_finish(state)` returns it as a `Result`. Use it, so a failed export or a route that collides with a docs path stops the start-up rather than printing a line ([Troubleshooting](/guide/troubleshooting#a-docs-route-is-used-by-one-of-your-routes)).
++- `FromRef` sub-state works as in axum: an extractor that asks for `State<Database>` or a type of your own `FromRef<AppState>` is resolved from the state you pass.
++
++Because `finish` returns an ordinary `Router<()>`, anything that takes a router takes it: `axum::serve`, `into_make_service_with_connect_info`, a test with `tower::ServiceExt`, or a layer you add outside, such as tracing for every route including the docs routes.
++
++## 4. Move routes when you want to
++
++Only the routes added through `ApiRouter`'s own methods (`get`, `post`, `route`, `group`, `nest` and the others) are documented. Everything else is served and left out of the document, so you can move one module at a time:
++
++- **A router you have not moved.** A finished router that has its own state (`Router<()>`) mounts with `nest_service(prefix, router)` and is served as it was.
++- **A route that has no types to read.** A service, a fallback, a layer: `route_service`, `nest_service`, `fallback`, `layer` are the same calls as axum's ([Composing routers](/guide/composition#served-not-documented)).
++- **A piece of axum you want to call directly.** `map_router` hands the inner `axum::Router` to a closure:
++
++```rust
++.map_router(|router| router.route("/ping", axum::routing::get(plain)))
++```
++
++Routes added there are served and not documented, and a collision with a docs path is axum's panic, not a `FinishError::RouteConflict`, because the crate cannot read a path added there.
++
++A module that returns its own routes becomes a function that returns `ApiRouter<AppState>`, and the app puts the pieces together with `nest` and `merge`, so each module can define its own types, even two called `User` ([Composing routers](/guide/composition#nest-and-merge)):
++
++```rust
++fn composed() -> ApiRouter<AppState> {
++    ApiRouter::new()
++        .openapi(openapi())
++        .nest("/v1/users", users_v1())
++        .merge(status_routes())
++}
++```
++
++## 5. Add the details inference cannot see
++
++Inference reads the handler's signature. A summary, a tag, an extra status or a deprecation is a one-line `#[api(..)]` on the handler, or a `.detail(..)` on the route, added when you want it ([Route details](/guide/route-details)). `#[api]` also reads the handler's `///` comments for its summary and description, and `#[deprecated]` for the flag:
++
++```rust
++#[api(tag = "Users", summary = "List users", description = "Newest first")]
++async fn list_users() -> Json<Vec<User>> {
++    Json(Vec::new())
++}
++```
++
++A handler that sits behind your own authentication layer is documented with a guard: `.guard(Detail::new().security(..))` describes it and enforces nothing ([Authentication](/guide/auth#security-schemes)).
++
++## 6. Look at the result
++
++Run the app and open `http://localhost:{port}/openapi`. The page lists the routes you moved. If a route is missing it is still served but was added by a call that documents nothing: check it against the list above. The document is at `/openapi/json`, and the client at `/client.ts`.
++
++Before you ship, read [Production](/guide/production): the docs routes are public by default, also in a release build.
++
++## If it does not compile
++
++Most errors come from one type that axum accepts and axum-autodoc cannot describe: an extractor or response type of your own. [Troubleshooting](/guide/troubleshooting) shows each error with the fix. [Custom extractors](/guide/custom-extractors) explains `DocInput`, `DocOutput` and `DocError`.
+diff --git a/docs/guide/glossary.md b/docs/guide/glossary.md
+new file mode 100644
+index 0000000..26da783
+--- /dev/null
++++ b/docs/guide/glossary.md
+@@ -0,0 +1,121 @@
++---
++title: "axum-autodoc glossary: the words this guide uses"
++description: "Definitions of the terms in the axum-autodoc guide, such as documented route, hidden route, inference, request rejection, docs routes and disabled build, with the page for each."
++---
++
++# Glossary
++
++The words the guide, the API documentation and the error messages use, each with one meaning. The list is the repository's `CONTEXT.md`, which the pages are written against.
++
++
++## Routing
++
++**ApiRouter**: The router an API is built on: the shape of `axum::Router` plus `.openapi(..)`, groups and route details. Every handler added through it is a documented route. [Read more](/guide/getting-started#build-the-router).
++
++**Documented route**: A route added through `ApiRouter` whose handler's types appear in the OpenAPI document and the client. [Read more](/guide/inference).
++
++**Served-only route**: A route, service, fallback or layer that `ApiRouter` passes to axum without adding anything to the document. [Read more](/guide/composition#served-not-documented).
++
++**Hidden route**: A route marked `#[api(hide)]` or `Detail::new().hide()`: served, but left out of the document together with every schema only it uses, and not checked by the test client. [Read more](/guide/documentation-page#leaving-routes-out).
++
++**Excluded route**: A route dropped from the document by the `OpenApi` filters `exclude_paths`, `exclude_methods` or `exclude_tags`. Served like a hidden route, but the configuration decides it, not the route. [Read more](/guide/documentation-page#leaving-routes-out).
++
++**Anonymous route**: A documented route that needs no credentials, written as `security: []` in the document. [Read more](/guide/auth#what-gets-documented).
++
++**Group**: Routes mounted under one path prefix with `group(prefix, |g| ..)`; a `"/"` route inside it is the prefix itself, and a `.tag(..)` or `.guard(..)` inside it lasts until the group ends. [Read more](/guide/route-details#groups-and-guards).
++
++**Guard**: A `Detail` applied to every route added after it inside a group, like Elysia's `guard`. It documents metadata and security requirements and enforces nothing at run time. [Read more](/guide/route-details#groups-and-guards).
++
++**Finish**: The step that turns an `ApiRouter` into a served `axum::Router` and adds the docs routes: `finish` prints a failed export and keeps serving, `try_finish` returns it as a `FinishError`. `document()` assembles the document without serving anything. [Read more](/guide/getting-started#finishing-the-router).
++
++
++## The document
++
++**Document**: The OpenAPI document assembled from the documented routes, OpenAPI 3.2.0 by default, 3.1.x or 3.0.3 with `.openapi_version(..)`. Served as JSON at the spec path. [Read more](/guide/documentation-page).
++
++**Operation**: The document's entry for one route and method: parameters, body, responses, security, operation id, summary and tags.
++
++**Operation id**: An operation's `operationId`: the handler's function name with generic arguments stripped, deduplicated across modules; an explicit `operation_id` always wins. [Read more](/guide/route-details).
++
++**Inference**: Reading an operation's parameters, body, responses and security from the handler's signature, so nothing is said twice. A handler whose argument or return type cannot describe itself does not compile. [Read more](/guide/inference).
++
++**Route details**: The metadata inference cannot see: summary, description, tags, operation id, `deprecated`, `hide`, security and extra responses, attached with `#[api(..)]` (which also reads `///` comments and `#[deprecated]`) or with a `Detail` through `.detail(..)` or a guard. [Read more](/guide/route-details).
++
++**Default summary**: The summary derived from the handler's name when neither `#[api(summary)]` nor a doc comment gives one: `list_users` becomes "List users".
++
++**Request schema** and **Response schema**: The two descriptions of one Rust type: how serde deserializes it and how serde serializes it. When the shapes differ, the request side is published as a separate `…Input` component. [Read more](/guide/inference).
++
++**Default response**: The OpenAPI `default` response, used when the status is known only at run time (`StatusCode`, `(StatusCode, T)`, a `WithRejection` rejection). The test client accepts any status for it. [Read more](/guide/error-responses).
++
++**Item schema**: The schema of one item of a stream (`text/event-stream` and the sequential JSON media types `application/jsonl`, `application/x-ndjson`, `application/json-seq`): `itemSchema` under 3.2, `x-autodoc-item-schema` beside a string `schema` under 3.1 and 3.0. [Read more](/guide/event-streams).
++
++**Registry**: One router's pair of schema generators (request side and response side) whose definitions become `#/components/schemas`.
++
++
++## Extraction and errors
++
++**Input**: A handler argument that describes itself to the document by implementing `DocInput`: an axum or axum-extra extractor, a validated extractor or the user's own extractor. [Read more](/guide/custom-extractors).
++
++**Output**: A handler return type that describes its responses by implementing `DocOutput`. [Read more](/guide/custom-extractors#responses-docoutput).
++
++**Typed error**: The `E` of a `Result<T, E>` handler: it implements `DocError`, lists its statuses once in `responses()`, and every handler returning it gets them. [Read more](/guide/error-responses).
++
++**DocContext**: What every `describe` receives, through which an input, output or typed error adds bodies, parameters, responses and security requirements to its operation. [Read more](/guide/custom-extractors#doccontext).
++
++**Validated extractor**: `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation, then calls the handler, answering failures with a request rejection. [Read more](/guide/validation).
++
++**Request rejection**: The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors and `Auth` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document. [Read more](/guide/error-format).
++
++**axum rejection**: The plain-text 400, 413, 415 or 422 that axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answer with, documented as text responses. [Read more](/guide/error-responses).
++
++
++## Auth
++
++**Auth**: The bearer extractor `Auth<C>`: verifies a JWT with the `JwtKeys` in state and decodes its claims into `C`. A missing or invalid token gets `401`, and the body says only `missing credentials` or `invalid token`, never why a token was refused; `Option<Auth<C>>` makes the token optional. [Read more](/guide/auth).
++
++**JwtKeys**: The keys `Auth` verifies with and `sign` issues with: HMAC, asymmetric, or verifier-only (which cannot sign), held in state through `FromRef` together with the validation rules. [Read more](/guide/auth#keys-in-state).
++
++**Security scheme**: A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth`; others are declared with `SecurityScheme`. [Read more](/guide/auth#security-schemes).
++
++**Security requirement**: An operation's `security` list of alternatives: every scheme inside one object is needed, any one object is enough, and the anonymous `{}` stays only when nothing is required. [Read more](/guide/auth#how-security-requirements-combine).
++
++
++## Output and configuration
++
++**OpenApi configuration**: The `OpenApi` value passed to `ApiRouter::openapi(..)`: the document's info, servers, tags and extensions, the docs routes' paths, the provider, exclusions, exports and the run-time `enabled` switch. [Read more](/guide/documentation-page).
++
++**Docs routes**: The three routes `finish` adds: the docs page, the spec path and the client. [Read more](/guide/documentation-page#routes).
++
++**Docs page**: The interactive HTML reference at `path` (default `/openapi`), drawn by the provider; it loads the document from the spec path or holds it inline with `embed_spec(true)`. [Read more](/guide/documentation-page#scalar-or-swagger-ui).
++
++**Provider**: The choice of docs page renderer: `Provider::Scalar` (the default), `Provider::SwaggerUi`, or `Provider::None`, which serves only the document. [Read more](/guide/documentation-page#scalar-or-swagger-ui).
++
++**Spec path**: The route serving the document as JSON, `spec_path`, by default `{path}/json`.
++
++**Client**: The TypeScript source the crate generates from the document, served at `/client.ts` and exported with `export_ts`. [Read more](/guide/typescript-client).
++
++**Export**: Writing an artifact to a file when the router is finished, in debug builds only unless `export_in_release(true)`: the client with `export_ts` or the document with `export_spec`. A failure is printed by `finish` or returned by `try_finish`. [Read more](/guide/production#export-in-ci).
++
++**Test client**: The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document. [Read more](/guide/testing).
++
++**Disabled build**: A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation and `Auth` still run, and only the APIs that read the document are missing. [Read more](/guide/compile-time-switch).
++
++
++## How the terms relate
++
++- An **ApiRouter** holds **documented routes**, **served-only routes** and **groups**; **finish** adds the **docs routes**.
++- Each **documented route** yields one **operation** per method, built by **inference** from its **inputs**, **output** and **typed error**, plus its **route details**.
++- A **hidden route** and an **excluded route** are served but have no **operation** in the **document**.
++- **Validated extractors** and **Auth** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
++
++
++## Words that mean more than one thing
++
++- **Document, spec, the JSON.** The guide says *document* for the OpenAPI document. The names `spec_path`, `export_spec` and `embed_spec` keep "spec" because they are in the API.
++- **Docs page.** The interactive HTML page at `/openapi`. Older text calls it the reference page, the documentation page or the Scalar API reference.
++- **Public route.** It can mean a documented route or one that needs no credentials. The guide says *documented route* for the first and *anonymous route* for the second.
++- **Hidden route.** It is served but has no operation in the document, so it is not a documented route.
++- **Enabled.** Three switches have the word. The build-time **disabled build** (`AXUM_AUTODOC_ENABLED=false`) leaves the engine out of the binary. The run-time `OpenApi::enabled(false)` only turns the docs routes off. `client_path(None)` turns off the client route alone. Say which one you mean.
++- **Client.** The generated TypeScript **client** and the in-memory **test client** are different things.
++- **Renderer.** A docs page renderer draws the page (`ScalarRenderer`, `SwaggerRenderer` or your own `DocsRenderer`). The client renderer writes the TypeScript client.
++- **Rejection.** A **request rejection** is this crate's JSON body, an **axum rejection** is axum's plain-text one, an extractor's `Rejection` type is a Rust associated type, and `WithRejection` is axum-extra's wrapper. Say which one.
+diff --git a/docs/guide/migrating.md b/docs/guide/migrating.md
+new file mode 100644
+index 0000000..b0c40df
+--- /dev/null
++++ b/docs/guide/migrating.md
+@@ -0,0 +1,120 @@
++---
++title: "Migrate from utoipa or aide to axum-autodoc"
++description: "Move an axum API documented with utoipa or aide to axum-autodoc: what each annotation becomes, how to swap the router and docs page, and how to compare the two documents."
++---
++
++# Migrating from utoipa and aide
++
++Both libraries document the same axum handlers, so the move is mostly deleting: what utoipa and aide ask you to write beside a handler, axum-autodoc reads from its signature. This page maps one to the other and shows how to check that the document did not change on the way.
++
++The code shapes of utoipa and aide below are the ones in their own READMEs ([utoipa](https://github.com/juhaku/utoipa), [utoipa-axum](https://github.com/juhaku/utoipa/tree/master/utoipa-axum), [aide](https://github.com/tamasfe/aide) and its [axum example](https://github.com/tamasfe/aide/tree/master/examples/example-axum)); check them against the version you use. [Why axum-autodoc](/guide/why) compares what each of the three does, and when another library is the better choice.
++
++## Plan the move
++
++1. Move **one router at a time**. `ApiRouter` serves what it does not document, so an old and a new module can live in one app ([Add to an existing app](/guide/existing-app)).
++2. Keep the old document. Serve both for a while, or save the old one with `curl`, and compare them at the end ([Compare the documents](#compare-the-documents)).
++3. Start with a module whose handlers use `Json`, `Path` and `Query`. The rest (auth, multipart, streams) have their own pages.
++
++## From utoipa
++
++A handler that utoipa documents carries an attribute that repeats its signature:
++
++<!-- unchecked -->
++```rust
++#[utoipa::path(
++    get,
++    path = "/pets/{id}",
++    responses(
++        (status = 200, description = "Pet found successfully", body = Pet),
++        (status = NOT_FOUND, description = "Pet was not found")
++    ),
++    params(
++        ("id" = u64, Path, description = "Pet database id to get Pet for"),
++    )
++)]
++async fn get_pet_by_id(Path(id): Path<u64>) -> Result<Json<Pet>, StatusCode> {
++    // ...
++}
++```
++
++In axum-autodoc the path is on the route and the `Path` argument is the parameter, so the same handler needs only what the signature cannot say, here the description of the `404`:
++
++```rust
++#[api(summary = "Find a user")]
++async fn find_user(Path(id): Path<u32>) -> Result<Json<User>, FindUserError> {
++    match id {
++        0 => Err(FindUserError::NotFound(id)),
++        id => Ok(Json(User {
++            id,
++            name: "Ann".to_string(),
++            nickname: None,
++        })),
++    }
++}
++```
++
++`FindUserError` says its `404` once, for every handler that returns it ([Error responses](/guide/error-responses)). The route is `.get("/{id}", find_user)`.
++
++| utoipa                                              | axum-autodoc                                                   |
++| --------------------------------------------------- | -------------------------------------------------------------- |
++| `#[derive(ToSchema)]`                               | `#[derive(JsonSchema)]` from schemars 1                        |
++| `#[utoipa::path(get, path = "..")]`                 | `.get("/path", handler)`; the method and the path are the route's |
++| `params(..)`, `IntoParams`                          | the `Path`, `Query` and `Headers` arguments                    |
++| `request_body = T`                                  | the `Json<T>` or `Body<T>` argument                            |
++| `responses((status = 200, body = T))`               | the return type; extra statuses with `#[api(response(404, "..", body = ..))]` or a `DocError` |
++| `/// doc comment` as summary and description        | the same, read by `#[api]`                                     |
++| `#[derive(OpenApi)] #[openapi(paths(..), components(schemas(..)))]` | `.openapi(OpenApi::new()..)` and `.model::<T>()` for a schema no route uses |
++| `utoipa-swagger-ui`, `utoipa-scalar`                | built in: `Provider::scalar()` (default) or `Provider::swagger_ui()` |
++| `OpenApiRouter` and `routes!`                       | `ApiRouter` and `.get(..)`                                     |
++| `security(("bearer" = []))`                         | `Auth<C>` adds `bearerAuth`; `Detail::security(..)` names another scheme |
++| `tag = ".."`                                        | `.tag(..)` on a group, or `#[api(tag = "..")]`                 |
++
++A schema derive that carries attributes (`#[schema(..)]`, `value_type`) moves to schemars' own (`#[schemars(..)]`, for example `#[schemars(with = ..)]` for another type's schema); see its documentation for the list. Serde attributes carry over: schemars reads them the way serde does.
++
++## From aide
++
++aide's router lists each route with a documentation function beside it:
++
++<!-- unchecked -->
++```rust
++ApiRouter::new()
++    .api_route("/{id}", get_with(get_todo, get_todo_docs).delete_with(delete_todo, delete_todo_docs))
++    .finish_api_with(&mut api, api_docs)
++    .layer(Extension(Arc::new(api)))
++    .with_state(state)
++```
++
++| aide                                              | axum-autodoc                                                    |
++| ------------------------------------------------- | --------------------------------------------------------------- |
++| `aide::axum::ApiRouter`                           | `axum_autodoc::ApiRouter`                                       |
++| `.api_route(path, get_with(h, docs).post_with(..))` | `.route(path, routing::get(h).post(h2))`, or `.get(path, h)`; the `docs` closure becomes `#[api(..)]` or a `Detail` |
++| `finish_api_with(&mut api, ..)` and `Extension(Arc::new(api))` | `.openapi(OpenApi::new().title(..))` and `.finish(state)`; there is no `OpenApi` value to share |
++| `impl IntoApiResponse` as a return type           | a concrete type, or `impl IntoResponse` with `#[api(response(.., body = ..))]` ([Route details](/guide/route-details#impl-intoresponse)) |
++| `#[derive(OperationIo)]` and `OperationInput` / `OperationOutput` | `DocInput` and `DocOutput` ([Custom extractors](/guide/custom-extractors)) |
++| `.with_state(state)`                              | `.finish(state)`                                                |
++| the docs routes you add (`Redoc`, `Scalar`, `Swagger`) | built in, at `/openapi`; `Provider::custom(..)` for another page |
++| `TransformOperation` closures                     | `#[api(..)]` options, or `.detail(&Detail::new()..)`            |
++
++aide builds its schemas with schemars, so the `JsonSchema` derives stay. axum-autodoc needs schemars **1**: check the one your aide version uses with `cargo tree -i schemars`, and move to 1 first if you are on an earlier one. A derive from another major version implements a different trait, and the compiler says `JsonSchema` is not satisfied ([Troubleshooting](/guide/troubleshooting#type-jsonschema-is-not-satisfied)).
++
++## What the move changes
++
++- **The default OpenAPI version is 3.2.0.** utoipa writes 3.1. If a consumer needs 3.1, set `.openapi_version("3.1.0")` and the document stays 3.1 ([Compatibility](/guide/compatibility#openapi-versions)).
++- **A handler that does not compile.** axum-autodoc refuses a route it cannot describe; an attribute-based library documents what the attribute says, whatever the signature. Each error has a fix ([Troubleshooting](/guide/troubleshooting)).
++- **Request and response schemas are separate.** A type whose serialized and deserialized shapes differ is published twice, the request side as `…Input` ([What gets inferred](/guide/inference)).
++- **Validation comes from the same types.** With `garde`, `Body<T>`, `Query<T>` and `Params<T>` validate and document their rules, and answer a failure with a [JSON error body](/guide/error-format). axum's own extractors answer with plain text, as before.
++- **A TypeScript client is served** at `/client.ts` and exported with `export_ts` ([TypeScript client](/guide/typescript-client)).
++- **The docs routes are public by default.** If your old docs page was behind a layer, put the layer in `map_docs` ([Production](/guide/production)).
++
++## Compare the documents
++
++Save the document of the old build, then the new one, and diff them with a tool that understands OpenAPI, such as [oasdiff](https://github.com/oasdiff/oasdiff), or with `diff` after sorting the keys with `jq -S`:
++
++```sh
++curl -s http://localhost:3000/openapi/json | jq -S . > new.json
++diff <(jq -S . old.json) new.json
++```
++
++Expect these differences, and read the rest: the `openapi` field (unless you set the version), operation ids (axum-autodoc uses the handler's function name, deduplicated across modules), tags (a route has none unless you give it one), schema names and the `…Input` components, and the responses axum-autodoc adds because the signature says them (every status an extractor can answer).
++
++Move the next router when the diff holds only what you meant to change. When the last router is moved, remove utoipa or aide and its UI crate from `Cargo.toml`.
+diff --git a/docs/guide/performance.md b/docs/guide/performance.md
+new file mode 100644
+index 0000000..8f9abdb
+--- /dev/null
++++ b/docs/guide/performance.md
+@@ -0,0 +1,88 @@
++---
++title: "axum-autodoc performance: start-up time, per-request cost and compile time"
++description: "Measured start-up time of finish() for 10 to 1,000 routes, per-request allocation counts of Headers and Auth, and compile time, with the bench to run on your own machine."
++---
++
++# Performance
++
++axum-autodoc does its work once, when the router is finished. After that, a request to one of your routes goes through axum as it always did, and a request to a docs route returns text that was already built.
++
++Every number below was measured on a busy machine, so read it as an order of magnitude and run the bench on yours ([Run it yourself](#run-it-yourself)).
++
++::: warning How these were measured
++Measured on a 4-CPU machine at a load of 11 to 13, with other builds running at the same time, so the absolute times are inflated. The comparison between two columns of one run is the useful part, and the 0.3.4 figures are one run each. They are not a benchmark of your hardware.
++:::
++
++## Start-up
++
++`finish` builds the document, the docs page and the client, once. The bench generates a router of 10, 100 and 1,000 routes. Each route has its own request and response types, which hold a nested type, an enum and a date, in four handler shapes. The routes come in two layouts: flat, in groups of ten on one router, or nested, as ten routers of 100 routes mounted with `nest`. It times `finish` and `document` separately, in a release build, and takes the median.
++
++| Routes | Shape  | `finish` (ms) | `document` (ms) |
++| -----: | ------ | ------------: | --------------: |
++| 10     | flat   | 1.0           | 0.3             |
++| 100    | flat   | 11 to 13      | 3 to 4          |
++| 1,000  | flat   | 122 to 159    | 48 to 56        |
++| 10     | nested | 1.0 to 1.1    | 0.3             |
++| 100    | nested | 9             | 3.1             |
++| 1,000  | nested | 145 to 206    | 61 to 65        |
++
++Each cell is the range of two runs of the same bench (9 runs a cell, then 15), so a range is the noise of a loaded machine, not a spread across inputs. `finish` includes `document`, the serialization of the document and the client, and the routes.
++
++For comparison, the same bench on 0.3.4, one run:
++
++| Routes | Shape  | `finish` (ms) | `document` (ms) |
++| -----: | ------ | ------------: | --------------: |
++| 1,000  | flat   | 45,352        | 171             |
++| 1,000  | nested | 41,524        | 91              |
++
++0.3.4 took about 45 seconds to finish 1,000 routes. A loop in the finish step was quadratic, and 0.3.5 removed it. From these numbers, inferred: a large API finishes in a fraction of a second and a small one in a few milliseconds.
++
++## Per request
++
++Your handlers run as plain axum handlers. The extractors axum-autodoc adds to a request are `Headers<T>`, `Cookies<T>`, `Auth<C>`, `Body<T>`, `Query<T>` and `Params<T>`. The cost of the first three was counted with a counting allocator on prepared request parts, in a release build:
++
++| Extractor           | 0.3.4                    | 0.3.5                    |
++| ------------------- | ------------------------ | ------------------------ |
++| `Headers<T>`, two fields | 16 allocations, 1,143 B | 7 allocations, 418 B    |
++| `Auth<Claims>`      | 9 allocations, 388 B     | 7 allocations, 243 B     |
++
++The 0.3.5 `Auth<Claims>` count equals calling `jsonwebtoken::decode` by hand, so the extractor adds nothing on top of the library. `axum-autodoc/tests/allocations.rs` holds the 0.3.5 counts, and the `Cookies<T>` and docs route counts, exactly, so CI fails when one grows:
++
++```sh
++cargo test -p axum-autodoc --all-features --test allocations
++```
++
++A request to `/openapi`, `/openapi/json` or `/client.ts` is a static response: the text is built when the router is finished, not on each request.
++
++## Compile time
++
++Measured, one run each:
++
++- The generic registration cut the LLVM lines of a 50-route crate from 201,118 to 181,609 (9.7 % fewer), counted with `cargo llvm-lines`.
++- Moving the macros crate to syn 3 left syn 2 out of the default dependency tree. A clean default build went from 52.7 s to 44.2 s, on a noisy machine.
++
++`AXUM_AUTODOC_ENABLED=false` leaves the engine out of a build altogether ([Compile-time switch](/guide/compile-time-switch)); these two figures were measured with it on.
++
++## Run it yourself
++
++The bench is its own crate in `bench/`, outside the published packages:
++
++```sh
++cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000
++```
++
++It prints one row for each shape and size: `shape routes finish_ms document_ms`. `--runs` sets the number of runs a cell takes the median of (7 by default), and `--sizes` takes up to 1,000 routes.
++
++CI runs it in `perf.yml` on every pull request and push to `main`, with a limit:
++
++```sh
++cargo run --release --manifest-path bench/Cargo.toml -- --max-finish-ms 2000
++```
++
++The job fails when `finish` at 1,000 routes reaches 2 seconds. That limit is generous on purpose: about ten times the slowest 1,000-route time above and a twentieth of the 0.3.4 time, so it catches the quadratic loop coming back and not a noisy runner.
++
++## What to do about a slow start-up
++
++- Measure in a release build, as the bench does.
++- If a router with a few hundred routes takes seconds to finish, run the bench and [open an issue](https://github.com/HamCache/axum-autodoc/issues) with the output.
++- `OpenApi::enabled(false)` skips the build entirely at run time, and `AXUM_AUTODOC_ENABLED=false` removes it at compile time ([Production](/guide/production)).
+diff --git a/docs/guide/production.md b/docs/guide/production.md
+new file mode 100644
+index 0000000..fc5333c
+--- /dev/null
++++ b/docs/guide/production.md
+@@ -0,0 +1,135 @@
++---
++title: "Run axum-autodoc in production: protect, switch off and export the docs"
++description: "The axum-autodoc docs routes are public by default in release builds. Switch them off, protect them with map_docs, compile them out, host the assets yourself and export in CI."
++---
++
++# Production
++
++Before you ship, decide who may read the docs routes. This page covers the defaults that matter in a release build, the three ways to change them and the CI side: self-hosted assets and exports.
++
++## What a release build serves by default
++
++The docs routes are **public by default, in release builds too**. `OpenApi::enabled` is `true` unless you set it, and `finish` adds three routes whatever the build profile:
++
++| Route           | Serves                          |
++| --------------- | ------------------------------- |
++| `/openapi`      | the docs page                   |
++| `/openapi/json` | the OpenAPI document            |
++| `/client.ts`    | the TypeScript client (`ts`)    |
++
++Anyone who can reach your server can read them, and the document lists every documented route, its parameters, its schemas and the security schemes it needs. Hidden and excluded routes are left out of it ([Documentation page](/guide/documentation-page#leaving-routes-out)), and so are the schemas only they use. A public API may want the page public. An internal one usually wants it off, or behind the same login as the rest.
++
++Only the exports (`export_ts`, `export_spec`) depend on the build profile: they run in debug builds unless `export_in_release(true)` ([below](#export-in-ci)).
++
++Pick one of the three, or combine them.
++
++## Switch the docs routes off
++
++`enabled(false)` leaves the docs routes out, and `finish` serves only your routes. It is a run-time value, so one binary can decide from its own configuration:
++
++<!-- unchecked -->
++```rust
++let config = OpenApi::new()
++    .path("/docs")
++    .spec_path("/docs/openapi.json")
++    .embed_spec(true)
++    .client_path(None)
++    .enabled(cfg!(debug_assertions));
++```
++
++That is the `OpenApi` doc test of the crate: the docs are on in debug builds and off in release builds. `cfg!(debug_assertions)` can be any `bool` you read at start-up, for example one from your own environment variable. The documentation engine is still in the binary, but `finish` returns before it builds the document, so a router with `enabled(false)` pays nothing at start-up, writes no export (not even with `export_in_release(true)`) and reports no route conflict.
++
++## Protect the docs routes
++
++`map_docs` layers only the docs page, the document and the client, so the rest of the app is unaffected. Put your login in the layer. `require_key` below only checks that an `x-api-key` header is present, to keep the example short: replace the check with your own:
++
++```rust
++fn protect_docs<S: Clone + Send + Sync + 'static>(router: ApiRouter<S>) -> ApiRouter<S> {
++    router.map_docs(|docs| docs.layer(axum::middleware::from_fn(require_key)))
++}
++
++async fn require_key(
++    request: axum::extract::Request,
++    next: axum::middleware::Next,
++) -> Response {
++    if request.headers().contains_key("x-api-key") {
++        next.run(request).await
++    } else {
++        StatusCode::UNAUTHORIZED.into_response()
++    }
++}
++```
++
++Only the outermost router's `map_docs` runs; a router passed to `nest` or `merge` has its hooks ignored. Browsers do not send a custom header when you open the page, so for a page people open in a tab, use what your gateway already offers (a session cookie, mutual TLS, a VPN) rather than a header. `map_docs` is the right place to attach it.
++
++## Compile the docs out
++
++To keep the whole documentation engine out of the binary, build with `AXUM_AUTODOC_ENABLED=false`:
++
++```sh
++AXUM_AUTODOC_ENABLED=false cargo build --release
++```
++
++No docs routes, no document, no client and no schema generation are compiled in, and your code builds unchanged. Validation and `Auth` still run. [Compile-time switch](/guide/compile-time-switch) lists what is left out and what keeps working, and how to set it in `.cargo/config.toml`. A value other than `true`, `false`, `1`, `0`, `yes`, `no`, `on` or `off` stops the build, so a typo cannot ship the docs by accident.
++
++This is not `enabled(false)`. That one keeps the engine and turns the routes off at run time; this one removes the engine, and the APIs that read the document (`document()`, `typescript_client`) are gone with it. `axum_autodoc::ENABLED` tells which build you are in.
++
++| You want                                        | Use                                   |
++| ----------------------------------------------- | ------------------------------------- |
++| docs on in development, off in production       | `enabled(cfg!(debug_assertions))` or a setting you read |
++| docs for staff only                             | `map_docs` with your login            |
++| no trace of the docs in the binary              | `AXUM_AUTODOC_ENABLED=false`          |
++| docs for everyone                               | nothing: this is the default          |
++
++## Self-hosted CDN assets
++
++The default docs page loads its JavaScript from a CDN: Scalar from `cdn.jsdelivr.net` and Swagger UI from `unpkg.com`. The versions are pinned (Scalar `@scalar/api-reference` 1.79.0, `swagger-ui-dist` 5.35.0), and the script tag carries a Subresource Integrity hash with `crossorigin="anonymous"`, so a browser refuses a file that is not the one the crate was released with. A weekly CI job refetches the pinned files and checks the hashes.
++
++The integrity attributes are written only for the pinned defaults. With another `.version(..)` or a custom `.cdn(..)` the page has **no** integrity attribute, because the crate cannot know the hash of a file it has not seen. A custom Swagger CDN keeps a bare `crossorigin` attribute on the script and the stylesheet gets none. If you host the files yourself, you pin the content yourself: serve a copy you have checked, from a path you control.
++
++To host the assets yourself, download them, serve them from your own origin and point the renderer at them. Scalar takes the full URL of the script, Swagger UI the base URL that holds `swagger-ui.css` and `swagger-ui-bundle.js`:
++
++<!-- unchecked -->
++```rust
++let scalar = ScalarRenderer::default().cdn("https://assets.example.com/scalar.js");
++let swagger = SwaggerRenderer::default().cdn("https://assets.example.com/swagger-ui");
++```
++
++Pass either one to `Provider::Scalar(..)` or `Provider::SwaggerUi(..)`. Both lines are doc tests of the renderers.
++
++The page itself holds one inline `<script>` that starts the viewer, so a strict `Content-Security-Policy` for the docs path has to allow it (a nonce or a hash) and the script host. If that does not fit, serve your own page: a `DocsRenderer` returns any HTML ([Your own docs page](/guide/documentation-page#your-own-docs-page)), and `Provider::None` serves only the document.
++
++## Export in CI
++
++`export_ts(path)` writes the TypeScript client and `export_spec(path)` the document when the router is finished. In a release build they do nothing, unless you ask:
++
++<!-- unchecked -->
++```rust
++let config = OpenApi::new()
++    .export_ts("web/src/api/client.ts")
++    .export_spec("openapi.json")
++    .export_in_release(true);
++```
++
++The call is the `OpenApi` doc test. A write error is `FinishError::Export` from `try_finish`, and `finish` prints it and keeps serving. Two ways to use it in a pipeline:
++
++- **Run the binary's own start-up path and exit.** Build the router with `try_finish`, so a failed export fails the job, then `git diff --exit-code` on the exported files to catch a client or document that was not committed.
++- **Skip the server.** A test or a small command builds the router and renders the files from the document itself. This works in a debug test run and needs no flag:
++
++```rust
++let document = router().document();
++let client = axum_autodoc::typescript_client(&document);
++```
++
++`document()` and `typescript_client` read the document, so they are not in a build with the engine compiled out; run this step in a build that has it.
++
++If you commit `openapi.json` and the client, a pull request shows the API change as a diff. The [TypeScript client](/guide/typescript-client) page covers what to do with the client file.
++
++## A short checklist
++
++- Decide the docs routes' audience: public, protected with `map_docs`, off with `enabled(false)` or compiled out.
++- Keep the JWT secret out of the source and make it at least as long as the algorithm needs ([Authentication](/guide/auth)).
++- Self-host the page assets if your policy forbids a third-party script, and remember that a custom `.cdn(..)` has no integrity hash.
++- Export the client and the document in CI and fail the job on a diff.
++- Run the tests in both builds, with docs on and with `AXUM_AUTODOC_ENABLED=false`, if you ship the compiled-out build.
++- Look at the [performance numbers](/guide/performance) before you worry about start-up time.
+diff --git a/docs/guide/troubleshooting.md b/docs/guide/troubleshooting.md
+new file mode 100644
+index 0000000..7c7aa3e
+--- /dev/null
++++ b/docs/guide/troubleshooting.md
+@@ -0,0 +1,280 @@
++---
++title: "Troubleshooting axum-autodoc compile errors and startup problems"
++description: "Fix the axum-autodoc compile errors for an undocumented request input, response, handler or typed handler, a docs route conflict at startup and a missing schemars feature."
++---
++
++# Troubleshooting
++
++A handler that cannot be documented does not compile, so most problems show up as a compiler error. Each section below shows the error as you see it, what it means and the fix. The compiler prints the link to this page in a `note:` of the first four errors.
++
++Each error comes from a compile-fail case in the repository, `axum-autodoc/tests/ui/fail/`, so what you read here is what the compiler printed. The path in the second line is that test's; in your project it is your own file. The long lists of other types that implement a trait, and the tail of the `required by a bound` note, are cut here and read `...`.
++
++## Before you start
++
++- Run `cargo check`, then read the **first** error. The others often follow from it.
++- An error on a route (`this handler cannot be documented`) points at the handler, not at one of its types: the compiler cannot say which argument or return type is at fault, so check them one at a time. An error that names a type (`cannot be documented as a request input`) is the one to fix first.
++- `Documented` is a wrapper type, not a derive. You never write `#[derive(Documented)]`.
++
++## `{Type}` cannot be documented as a request input
++
++A handler argument has no request documentation:
++
++<!-- unchecked -->
++```rust
++struct Tenant;
++
++impl<S: Send + Sync> FromRequestParts<S> for Tenant {
++    type Rejection = Infallible;
++
++    async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
++        Ok(Tenant)
++    }
++}
++```
++
++```text
++error[E0277]: `Tenant` cannot be documented as a request input
++  --> tests/ui/fail/input_without_doc_input.rs:19:13
++   |
++19 |     input::<Tenant>();
++   |             ^^^^^^ this argument has no request documentation
++   |
++help: the trait `DocInput` is not implemented for `Tenant`
++  --> tests/ui/fail/input_without_doc_input.rs:6:1
++   |
++ 6 | struct Tenant;
++   | ^^^^^^^^^^^^^
++   = note: a handler argument is documented when it implements `DocInput`; axum extractors such as `Path`, `Query`, `Json` and `State` already do
++   = note: for your own extractor, implement `DocInput` for it, or wrap it in one of the documented extractors
++   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
++   = help: the following other types implement trait `DocInput`:
++             Auth<C>
++             ConnectInfo<T>
++             ...
++```
++
++**Cause.** `Tenant` is an extractor of your own, and axum-autodoc cannot read what it takes from the request. The same error appears for a tuple of two extractors, such as `(Json<User>, Json<User>)`, because a tuple is not an extractor.
++
++**Fix.** Implement `DocInput` for it. Its `describe` adds what the extractor contributes to the operation through the `DocContext`: parameters, a body, response statuses or a security requirement. This one adds the `403` it answers with (the readme example names its extractor `TenantId`):
++
++```rust
++impl DocInput for TenantId {
++    fn describe(cx: &mut DocContext<'_>) {
++        cx.response(403, "tenant is missing or suspended");
++    }
++}
++```
++
++An extractor that reads nothing the client could set can describe nothing, with an empty `describe`. [Custom extractors](/guide/custom-extractors) lists every `DocContext` method. If you would rather not implement it, take one of the documented extractors (`Path`, `Query`, `Json`, `Headers<T>`, `Extension<T>`) in the handler and read your value from it.
++
++## `{Type}` cannot be documented as a response
++
++A handler's return type has no response documentation:
++
++<!-- unchecked -->
++```rust
++struct Protobuf;
++
++impl IntoResponse for Protobuf {
++    fn into_response(self) -> Response {
++        Response::new(axum::body::Body::empty())
++    }
++}
++```
++
++```text
++error[E0277]: `Protobuf` cannot be documented as a response
++  --> tests/ui/fail/output_without_doc_output.rs:15:14
++   |
++15 |     output::<Protobuf>();
++   |              ^^^^^^^^ this return type has no response documentation
++   |
++help: the trait `DocOutput` is not implemented for `Protobuf`
++  --> tests/ui/fail/output_without_doc_output.rs:4:1
++   |
++ 4 | struct Protobuf;
++   | ^^^^^^^^^^^^^^^
++   = note: a handler's return type is documented when it implements `DocOutput`; `Json<T>`, `StatusCode`, `String`, `Html<T>` and tuples of them already do
++   = note: for your own response type, document it by implementing `DocOutput` for it, or by returning it wrapped in `Documented`; with the `macros` feature, `#[api(response(.., body = ..))]` documents it
++   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
++   = help: the following other types implement trait `DocOutput`:
++             ()
++             (T,)
++             ...
++```
++
++**Cause.** Your type implements axum's `IntoResponse`, which says how to send it but not what it looks like in the document.
++
++**Fix.** Pick one of three:
++
++1. Implement `DocOutput` for the type, once, and every handler that returns it is documented:
++
++```rust
++impl DocOutput for Maintenance {
++    fn describe(cx: &mut DocContext<'_>) {
++        cx.json_response::<Notice>(503, "Down for maintenance");
++    }
++}
++```
++
++2. Wrap the value you return in `Documented`, naming the type that documents it. Use this for a value without a type of its own, or for a part of a response tuple that is your own `IntoResponseParts` type:
++
++```rust
++async fn served_by() -> Documented<(ServedBy, Json<User>), Json<User>> {
++    Documented::new((ServedBy("api-1"), Json(ann())))
++}
++```
++
++3. With the `macros` feature, keep the handler as it is, return `impl IntoResponse` and say the body in the attribute. The macro writes the `Documented` wrapper for you ([Route details](/guide/route-details#impl-intoresponse)):
++
++```rust
++#[api(
++    response(
++        200,
++        "the item",
++        body = Json<Item>,
++    ),
++)]
++```
++
++A response tuple that fails with ``the trait bound `Marker: DocPart` is not satisfied`` has a part of your own in it. A part type of your own has no trait to implement; wrap the whole tuple in `Documented` as in the second fix ([Custom extractors](/guide/custom-extractors#responses-docoutput)).
++
++## This handler cannot be documented
++
++```text
++error[E0277]: this handler cannot be documented
++  --> tests/ui/fail/handler_with_undocumented_argument.rs:22:50
++   |
++22 |     let _ = ApiRouter::<()>::new().get("/items", list);
++   |                                    ---           ^^^^ every argument and the return type of a documented handler must be documented
++   |                                    |
++   |                                    required by a bound introduced by this call
++   |
++   = help: the trait `DocHandler<_>` is not implemented for fn item `fn(Tenant) -> impl Future<Output = axum::Json<u32>> {list}`
++   = note: one argument or the return type of this handler is not documented, and the compiler cannot say which; check each argument for `DocInput` and the return type for `DocOutput`
++   = note: document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`
++   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
++note: required by a bound in `ApiRouter::<S>::get`
++  ...
++```
++
++**Cause.** This error stands on the route, not on the type. Rust cannot tell which of the handler's arguments or its return type has no documentation, so the message cannot name it. The `help` line shows the handler's signature: here `fn(Tenant) -> impl Future<Output = axum::Json<u32>>`.
++
++**Fix.** Check each type of that signature, one at a time:
++
++1. For each argument, ask whether axum-autodoc documents it. A bound written outside the handler finds the one at fault with an error of the first kind: `fn assert_input<T: DocInput>() {}`, then `assert_input::<Tenant>();`.
++2. For the return type, do the same with `DocOutput`.
++3. Fix what it names with the sections above.
++
++The same happens with `post`, `put`, `patch`, `delete` and every other method shortcut, and with a handler in `routing::get(..)`. A handler returning `impl IntoResponse` with no `#[api(response(.., body = ..))]` ends here too.
++
++## This typed handler cannot be documented
++
++With the `extra` feature, the `typed_get` to `typed_connect` methods take a handler whose first argument is a `TypedPath`:
++
++```text
++error[E0277]: this typed handler cannot be documented
++  --> tests/ui/fail/typed_handler_with_undocumented_response.rs:26:46
++   |
++26 |     let _ = ApiRouter::<()>::new().typed_get(find_user);
++   |                                    --------- ^^^^^^^^^ the typed path, every argument and the return type must be documented
++   |                                    |
++   |                                    required by a bound introduced by this call
++   |
++   = help: the trait `DocTypedHandler<UserPath, _>` is not implemented for fn item `fn(UserPath) -> impl Future<Output = Protobuf> {find_user}`
++   = note: the first argument must be a `TypedPath` type, and one other argument or the return type is not documented; the compiler cannot say which
++   = note: document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`
++   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
++note: required by a bound in `axum_autodoc::...::typed_get`
++  ...
++```
++
++**Cause and fix.** The same as for a plain handler: one argument after the typed path, or the return type, is not documented, and the compiler cannot say which. Here the return type is `Protobuf`. The first argument must be a type that derives axum-extra's `TypedPath`. Apply the response fix above. [Composing routers](/guide/composition#typed-paths) has a working typed path.
++
++## The trait bound `{Error}: DocError` is not satisfied
++
++A handler returns `Result<T, E>` and `E` has no description of its statuses:
++
++```text
++error[E0277]: the trait bound `Teapot: DocError` is not satisfied
++  --> tests/ui/fail/error_without_doc_error.rs:15:13
++   |
++15 |     error::<Teapot>();
++   |             ^^^^^^ unsatisfied trait bound
++   |
++help: the trait `DocError` is not implemented for `Teapot`
++  --> tests/ui/fail/error_without_doc_error.rs:4:1
++   |
++ 4 | struct Teapot;
++   | ^^^^^^^^^^^^^
++   = help: the following other types implement trait `DocError`:
++             !
++             &'static str
++             ...
++```
++
++**Fix.** Implement `DocError` for the error type, or derive it for an enum with `#[derive(DocError)]` and one `#[doc_error(status = ..)]` per variant. [Error responses](/guide/error-responses) shows both, and its `200` trap: `Result<T, String>` documents the error as a `200`, because axum sends a `String` with status 200.
++
++```rust
++impl DocError for FindUserError {
++    fn responses() -> Vec<(u16, &'static str)> {
++        vec![(404, "user not found")]
++    }
++
++    fn describe(cx: &mut DocContext<'_>) {
++        cx.error_responses::<ErrorResponse>(&Self::responses());
++    }
++}
++```
++
++## `{Type}: JsonSchema` is not satisfied
++
++Schemas come from schemars. The first line of the error reads like ``the trait bound `User: JsonSchema` is not satisfied``, and it has two causes:
++
++- **The type has no derive.** Add `#[derive(JsonSchema)]` next to `Serialize` or `Deserialize`, with `use schemars::JsonSchema;`. Any type in a handler that is sent or read as JSON needs it.
++- **The type is from another crate.** `uuid::Uuid`, a `chrono` date or a `url::Url` has an implementation only when schemars' matching feature is on, and axum-autodoc turns on none of them. Enable it in your own `Cargo.toml`:
++
++```toml
++schemars = { version = "1", features = ["chrono04", "uuid1"] }
++```
++
++[Compatibility](/guide/compatibility#schemars-type-features) lists the feature for each crate.
++
++axum-autodoc uses schemars 1. A `JsonSchema` derive from another major version of schemars implements a different trait, and the error says the trait is not implemented even though a derive is there. `cargo tree -i schemars` shows which versions your build has, and `schemars = "1"` in your `Cargo.toml` is the one to keep.
++
++## A docs route is used by one of your routes
++
++This is not a compile error. `finish` prints it to stderr when the server starts, and serves your route without the colliding docs route:
++
++```text
++axum-autodoc: route /openapi/json is used by both the documentation and your routes
++```
++
++With `try_finish`, the same condition is `FinishError::RouteConflict { path }`, so the build or the test can fail on it:
++
++```rust
++let conflict = ApiRouter::new()
++    .get("/openapi/json", health)
++    .try_finish(())
++    .err();
++let conflicted = matches!(conflict, Some(FinishError::RouteConflict { .. }));
++```
++
++**Cause.** A route of yours is on `/openapi`, `/openapi/json`, `/client.ts` or on the paths you set, with any method, or a service or a `nest_service` prefix covers one of them. A documented route, a hidden route and a route that only serves count alike.
++
++**Fix.** Move your route, or move the docs routes with `OpenApi::path`, `spec_path` and `client_path` ([Documentation page](/guide/documentation-page#routes)). A route added through `map_router` cannot be read, so a collision there is axum's own panic at startup instead. [Documentation page](/guide/documentation-page#conflicts) has the full rules.
++
++## The docs page is missing
++
++`/openapi` answers 404 when:
++
++- the router was finished with `OpenApi::enabled(false)`, so the docs routes are off ([Production](/guide/production#switch-the-docs-routes-off)),
++- the binary was built with `AXUM_AUTODOC_ENABLED=false`, which leaves the documentation engine out ([Compile-time switch](/guide/compile-time-switch)),
++- the provider is `Provider::None`, which serves only the document at the spec path, or
++- the document could not be serialized, or a route conflict removed the docs route: `finish` prints the reason to stderr.
++
++An exported client or document that is not written in a release build is not a bug either: exports run in debug builds only, unless `export_in_release(true)` ([Production](/guide/production#export-in-ci)).
++
++## Still stuck
++
++[Open an issue](https://github.com/HamCache/axum-autodoc/issues) with the first compiler error and the signature of the handler. The [glossary](/guide/glossary) defines the words this guide uses, and [Architecture](/guide/architecture) shows where each part lives.
+diff --git a/docs/guide/upgrading.md b/docs/guide/upgrading.md
+new file mode 100644
+index 0000000..7cb987a
+--- /dev/null
++++ b/docs/guide/upgrading.md
+@@ -0,0 +1,94 @@
++---
++title: "Upgrade axum-autodoc from 0.2 to 0.3"
++description: "Every breaking change of axum-autodoc 0.3 with the compiler symptom and the fix, the changes that compile but behave differently, the 0.3.x deprecations and how to check the result."
++---
++
++# Upgrading from 0.2
++
++0.3 has a few breaking changes, all of them small and each with a one-line fix. The 0.2 examples (`readme`, `jwt_keys` and the users service) compile against 0.3 unchanged, and the 0.2 users service built against 0.3 answers a document that differs from the 0.2 one by `style: cookie` on two cookie parameters and a `Cache-Control` header on the event stream (measured by diffing both).
++
++This page is the changelog's *Migrating from 0.2* section with the symptom added, followed by what changed in the 0.3.x patch releases. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) has every entry.
++
++## The steps
++
++1. Change the dependency to `axum-autodoc = "0.3"` and make sure your Rust is 1.89 or later (0.3.0 raised the minimum from 1.88).
++2. Run `cargo check` and fix what the list below names. Most projects hit none, or one.
++3. Run your tests, then compare the document and the client ([Check the result](#check-the-result)).
++
++## Breaking changes
++
++### `route` takes a method router
++
++`ApiRouter::route(method, path, handler)` is now `route_method(method, path, handler)`. `route(path, method_router)` takes axum's shape, with `axum_autodoc::routing::get(a).post(b)` as the method router. The compiler reports a call with the wrong number of arguments.
++
++```diff
++-.route(Method::Get, "/x", h)
+++.route_method(Method::Get, "/x", h)
++```
++
++or write `.get("/x", h)`.
++
++### `match` on a type that grew
++
++`Method` (which gains `Connect`), `ParameterLocation`, `openapi::Json` (the schema value) and `error::SignTokenError` are `#[non_exhaustive]`. An exhaustive `match` on one fails with a non-exhaustive patterns error: add a `_ =>` arm. `Method::ALL` now has nine entries. `DocsPage` is new and `#[non_exhaustive]` from the start, so nothing of yours breaks.
++
++### A bound on `JsonSchema`
++
++- `axum_extra::extract::JsonLines<S>` as a handler argument needs `S: JsonSchema`, and as a return type its stream's `Ok` item must be `JsonSchema`, because the item schema is documented now.
++- `impl FromRequestParts for Headers<T>` needs `T: JsonSchema` (it was `DeserializeOwned + Validate + Send`), because the header names come from the schema. Only a use of `Headers<T>` outside `ApiRouter` is newly affected; a documented handler already needed it.
++- `Headers<T>` also requires `T: 'static`, already implied for any `T` in a handler argument, so the names are computed once per type. Only a direct `from_request_parts` call with a non-`'static` `T` is affected.
++
++Derive `JsonSchema` on the type.
++
++### The TypeScript client
++
++- The `createClient` option `fetch` (the fetch function) is now `fetcher`, and `fetch` is a default `RequestInit` for every call, as in Eden Treaty:
++
++```diff
++-createClient(url, { fetch: myFetch })
+++createClient(url, { fetcher: myFetch })
++```
++
++- Date fields (`format: date-time` and `date`) are typed `Date` in the client and revived from the response, and request bodies accept `Date | string`. Read them as `Date`, or pass `parseDate: false` to `createClient` to keep strings ([TypeScript client](/guide/typescript-client#dates)).
++- The client leaves out `CONNECT` and `TRACE` operations, because the Fetch standard forbids those methods. The document still lists them. Call such a route with another HTTP client.
++
++### Traits that went away
++
++- `Detail` no longer implements `Eq` (it keeps `PartialEq`). Drop an `Eq` bound on a type that holds a `Detail`.
++- `OpenApi` and `Provider` no longer implement `PartialEq`, because they can hold closures and a custom renderer, and their `Debug` is written by hand. Compare the served document instead.
++- In a build with `AXUM_AUTODOC_ENABLED=false`, `ScalarRenderer` and `SwaggerRenderer` are the same types as with docs on, so `Provider::custom(SwaggerRenderer::default())` compiles in both builds. The disabled stand-ins no longer derive `Eq`, which the enabled types never had: drop an `Eq` bound on them in a disabled build.
++
++### A route on a docs path
++
++A route of yours on a docs route path (`/openapi`, `/openapi/json`, `/client.ts`, or the paths you set), whichever method, is now `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves without that docs route. The same holds for a route that only serves: `route_service`, the method services, `any(..).fallback_service(..)` and a `nest_service` whose prefix is or contains a docs path. In 0.2 it panicked, or merged methods onto the docs path. Move your route, or change `path`, `spec_path` or `client_path` ([Troubleshooting](/guide/troubleshooting#a-docs-route-is-used-by-one-of-your-routes)).
++
++### OpenAPI 3.0 documents
++
++Under `.openapi_version("3.0.x")` the document is now a valid OpenAPI 3.0 document, every schema written in the 3.0 dialect. A document that relied on 3.1 keywords under a 3.0 version changes ([Compatibility](/guide/compatibility#openapi-versions)). 3.1 and 3.2 output is unchanged.
++
++### The docs moved
++
++The documentation lives at https://axum-autodoc.hamcache.work/ with base `/`, where it was under the GitHub Pages project path. Update bookmarks and links; the crate's `homepage` points there.
++
++## 0.3.x patch releases
++
++These keep source compatibility and change behavior in the ways below. Each is in the changelog with its version.
++
++- **0.3.1: the client types a status as every body it can carry.** An extractor `400` beside a typed error `400` goes from `Err<400, string>` to `Err<400, ApiError | string>`. A caller narrows `error.value` before reading a field (the [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md#031---2026-12-01) has the example). A client regenerated from an unchanged router changes only where 0.3.0 dropped a body.
++- **0.3.1: four deprecations**, all removed in 0.4.0: `Method::accepts_body` and `Documented::into_inner` have no replacement, and `Operation::has_tag` and `Parameter::describe` give way to the public `tags` and `description` fields.
++- **0.3.1: a status declared by more than one source** lists every media type and every header once, where the first used to win.
++- **0.3.3 and later: more of axum's response forms** are documented: response tuples of one to sixteen parts, `NoContent`, `Extensions`, axum-extra's `JavaScript`, `Css` and `Wasm`, more `Result` error types. A handler that compiled before compiles and documents the same.
++- **0.3.5: `JwtKeys` rejects a token whose `nbf` is more than 60 seconds ahead.** It accepted one before. A token without `nbf`, or one past its `nbf`, is unaffected, and the rejection is the existing `401` `invalid token`. A malformed `nbf` claim is rejected too, where 0.3.4 accepted it ([Authentication](/guide/auth)).
++
++## Check the result
++
++Serve the old and the new build, or save the old document, and diff them, as in [Migrating from utoipa and aide](/guide/migrating#compare-the-documents):
++
++```sh
++curl -s http://localhost:3000/openapi/json | jq -S . > new.json
++diff <(jq -S . old.json) new.json
++```
++
++Expect `style: cookie` on cookie parameters, a `Cache-Control` header on an event stream and, with the 0.3.1 changes, a client that is regenerated from the same router with wider error types. Anything else is worth a look, and an unexpected difference is a bug: [open an issue](https://github.com/HamCache/axum-autodoc/issues) with the two documents.
++
++The [Compatibility](/guide/compatibility) page lists what the crate supports today.
