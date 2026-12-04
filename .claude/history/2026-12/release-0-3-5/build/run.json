@@ -517,6 +517,11 @@
           "tag": "reviewer · round-1c · try 1",
           "event": "start",
           "at": "2026-12-04T02:48:35.587Z"
+        },
+        {
+          "tag": "builder · release-notes · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:49:05.900Z"
         }
       ],
       "rounds": {},
@@ -600,6 +605,11 @@
           "q": "Lead's choice on round 1a's cleanup (export_rendered_client's Result argument)?",
           "recommend": "Left open: style only, no behaviour change, and its other half is router.rs, which the rustdoc piece owns now; the crate-private signature can change in any later release.",
           "answer": "lead: left open"
+        },
+        {
+          "q": "Lead's choice: start release-notes before the three docs pieces merge?",
+          "recommend": "Yes: it needs none of their code, only what they add, which their briefs fix (the nine page slugs, the guide fixes, the rustdoc examples); its files are disjoint from theirs. The lead checks its CHANGELOG against the merged docs before the squash.",
+          "answer": "lead: started early"
         }
       ]
     }
