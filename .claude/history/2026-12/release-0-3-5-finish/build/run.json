@@ -503,6 +503,11 @@
           "tag": "builder · fix-review-2b · try 2",
           "event": "end",
           "at": "2026-12-04T11:29:24.528Z"
+        },
+        {
+          "tag": "builder · perf-page-final · try 1",
+          "event": "end",
+          "at": "2026-12-04T11:36:48.292Z"
         }
       ],
       "rounds": {
