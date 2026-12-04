@@ -500,6 +500,11 @@
           "q": "Lead's choice: the SRI hashes came from npm package files because the proxy refuses cdn.jsdelivr.net and unpkg.com; a wrong hash breaks the default docs page. Ship them?",
           "recommend": "Ship, guarded: startup-bench also adds .github/workflows/sri.yml, which fetches each pinned URL and fails unless its sha384 equals the constant in docs_page.rs, so CI with network checks them before any release; the PR body asks the maintainer to see that job green before merging.",
           "answer": "lead: ship with the CI check"
+        },
+        {
+          "q": "Lead's choice: the workspace has unsafe_code = forbid, so alloc-tests cannot write its own counting GlobalAlloc. Relax to deny, move the test out of the workspace, or use a crate?",
+          "recommend": "Keep forbid and use the dhat crate's allocator in testing mode as a dev-dependency (declaring dhat::Alloc as the global allocator needs no unsafe; dhat::HeapStats gives exact block counts). alloc-tests gets the one dev-dependency line in axum-autodoc/Cargo.toml.",
+          "answer": "lead: dhat dev-dependency; forbid kept"
         }
       ]
     }
