@@ -498,6 +498,11 @@
           "tag": "builder · fix-ts-own-bits · try 1",
           "event": "start",
           "at": "2026-12-04T11:27:24.180Z"
+        },
+        {
+          "tag": "builder · fix-review-2b · try 2",
+          "event": "end",
+          "at": "2026-12-04T11:29:24.528Z"
         }
       ],
       "rounds": {
