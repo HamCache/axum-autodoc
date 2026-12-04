@@ -1,0 +1,72 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 686cd63..f6a6bf9 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ## [0.3.5] - 2026-12-04
+ 
+-A patch release: startup at 1,000 routes goes from about 45 s to under 0.1 s on CI's runner, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment, and a client with a response field or enum variant key named like an `Object.prototype` member such as `toString` or `constructor`), and handlers and routers are written the same way.
++A patch release: startup at 1,000 routes goes from about 45 s to under 0.1 s on CI's runner, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated OpenAPI document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment, and a client whose revived field, meaning a date or a type holding one, or `oneOf` variant key is named like an `Object.prototype` member such as `toString` or `constructor`; a plain `toString: string` field keeps its bytes), the default Scalar docs page's HTML changes (the palette and gradient), and handlers and routers are written the same way.
+ 
+ ### Security
+ 
+diff --git a/axum-autodoc/tests/features.rs b/axum-autodoc/tests/features.rs
+index dcd9d20..c584420 100644
+--- a/axum-autodoc/tests/features.rs
++++ b/axum-autodoc/tests/features.rs
+@@ -184,15 +184,24 @@ async fn scalar_default_page_carries_the_soft_palette() {
+     assert!(body.contains(".dark-mode"));
+ }
+ 
++async fn scalar_configuration(renderer: ScalarRenderer) -> serde_json::Value {
++    let body = scalar_page(renderer).await;
++    let argument = body
++        .split("Scalar.createApiReference('#app', ")
++        .nth(1)
++        .and_then(|rest| rest.split("</script>").next())
++        .and_then(|rest| rest.strip_suffix(')'))
++        .expect("the page calls Scalar.createApiReference");
++    serde_json::from_str(argument).expect("the argument is JSON")
++}
++
+ #[tokio::test]
+ async fn scalar_default_page_carries_a_background_gradient_in_both_modes() {
+-    let body = scalar_page(ScalarRenderer::default()).await;
+-    let css = body
+-        .split(r#""customCss":""#)
+-        .nth(1)
++    let configuration = scalar_configuration(ScalarRenderer::default()).await;
++    let css = configuration["customCss"]
++        .as_str()
+         .expect("the default page carries customCss")
+-        .replace("\\n", "")
+-        .replace(' ', "");
++        .replace(char::is_whitespace, "");
+     for mode in [".light-mode{", ".dark-mode{"] {
+         let block = css
+             .split(mode)
+@@ -208,16 +217,13 @@ async fn scalar_default_page_carries_a_background_gradient_in_both_modes() {
+ }
+ 
+ #[tokio::test]
+-async fn scalar_palette_survives_the_script_escaping() {
+-    let body = scalar_page(ScalarRenderer::default()).await;
+-    let script = body
+-        .split("Scalar.createApiReference(")
+-        .nth(1)
+-        .and_then(|rest| rest.split("</script>").next())
+-        .expect("the page calls Scalar.createApiReference");
+-    assert!(!script.contains('<'));
+-    assert!(!script.contains('>'));
+-    assert!(!script.contains('&'));
++async fn scalar_default_page_hands_the_palette_to_scalar_unchanged() {
++    let configuration = scalar_configuration(ScalarRenderer::default()).await;
++    assert_eq!(
++        configuration["customCss"],
++        include_str!("../src/adapters/outbound/scalar-theme.css")
++    );
++    assert_eq!(configuration["theme"], "none");
+ }
+ 
+ #[tokio::test]
