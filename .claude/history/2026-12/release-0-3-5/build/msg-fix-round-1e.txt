@@ -1,0 +1,8 @@
+Fix round 1e: guide facts on aud, versions, export and docs routes
+
+The auth guide says a token carrying aud is refused until the expected
+audience is set, and how to set it. Compatibility says an
+openapi_version outside 3.0 to 3.2 makes no valid document and lists
+every dependency floor. The app() snippets define their state, the
+export_ts note names when it fails, and a map_router route on a docs
+path is a panic only for a GET.
