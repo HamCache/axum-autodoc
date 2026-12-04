@@ -375,6 +375,11 @@
           "tag": "builder · docs-page-sri · try 1",
           "event": "start",
           "at": "2026-12-04T01:48:45.614Z"
+        },
+        {
+          "tag": "builder · extractor-allocs · try 1",
+          "event": "end",
+          "at": "2026-12-04T01:53:36.866Z"
         }
       ],
       "rounds": {},

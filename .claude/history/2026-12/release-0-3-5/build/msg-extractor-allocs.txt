@@ -1,0 +1,9 @@
+Read Headers and Cookies without rebuilding a name table per request
+
+Headers<T> built an Arc of field names and a lowercased BTreeMap on every
+request. It now matches header names case-insensitively against the
+static field names, the last declared name still winning, and pre-sizes
+its buffers, as Cookies<T> now does too. Upload<T> checks the
+multipart prefix case-insensitively instead of lowercasing a copy of
+the content type. A two-field Headers<T> goes from 16 allocations and
+1,143 B to 7 allocations and 418 B per request.
