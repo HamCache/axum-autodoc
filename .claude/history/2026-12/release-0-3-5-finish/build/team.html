@@ -48,6 +48,7 @@
   <tr><td>.claude/history in the PR</td><td>keep it, the maintainer can drop it</td><td>lead: kept, said in the PR body</td></tr>
   <tr><td>ts-proto-revive try 1 measured that a __proto__ field already revives as an own property (JSON.parse makes it an own data property, so the assignment never reaches the prototype setter). Drop the item?</td><td>close the __proto__ item as not a bug (measured), and take the wider case it found: reviveObject and reviveVariants test 'key in value', which is true for any name inherited from Object.prototype (constructor, toString, __proto__ ...), so a variant requiring such a key can match without it and an absent field of that name gets an own property; fix it byte-safely, a helper emitted only when a field or variant key collides with an Object.prototype name</td><td>lead: as recommended, try 2 verifies the wider case first and fixes it only if it reproduces</td></tr>
   <tr><td>The maintainer asked that every performance number measured in this work be on the web docs</td><td>one more piece, perf-page-all: re-measure on the final code what the plan measured on prototypes (per-request time, router overhead, the 50-route crate's build time and size, Cookies and spec-route allocations, ETag savings) and put every number on docs/guide/performance.md with its source, machine and runs</td><td>lead: as recommended</td></tr>
+  <tr><td>The maintainer asked for a soft Scalar palette in light and dark, like Elysia's openapi page. Default or opt-in?</td><td>Default: the Scalar page ships a soft palette for light and dark through customCss with theme none, applied only when the user sets neither theme nor customCss; nothing new to learn (D2); the OpenAPI document and the client keep their bytes, only the docs page HTML changes</td><td>Default, as recommended (lead's call; the maintainer said not to ask)</td></tr>
 </table>
 <!-- /team-record:questions -->
   <h2 id="pieces">Pieces</h2>
@@ -60,12 +61,28 @@
   <tr><td><code>test-support</code></td><td><code>axum-autodoc/tests/allocations.rs</code>, <code>axum-autodoc/tests/properties.rs</code></td><td>1</td><td>none</td><td>same test counts under every matrix configuration; the cfg predicate written once per file</td><td>merged</td><td>1</td></tr>
   <tr><td><code>sri-cors-ci</code></td><td><code>.github/workflows/sri.yml</code></td><td>1</td><td>none</td><td>the workflow also fails unless each pinned CDN file answers with access-control-allow-origin; actionlint or a YAML parse</td><td>merged</td><td>1</td></tr>
   <tr><td><code>perf-page</code></td><td><code>docs/guide/performance.md</code></td><td>1</td><td>none</td><td>bench numbers from the CI runner, binary size measured; docs snippets check</td><td>merged</td><td>1</td></tr>
-  <tr><td><code>changelog</code></td><td><code>CHANGELOG.md</code></td><td>2</td><td><code>ts-proto-revive</code>, <code>auth-non-ascii</code>, <code>sri-cors-ci</code>, <code>perf-page</code></td><td>0.3.5 section names each user-visible change</td><td>pending</td><td></td></tr>
+  <tr><td><code>changelog</code></td><td><code>CHANGELOG.md</code></td><td>2</td><td><code>ts-proto-revive</code>, <code>auth-non-ascii</code>, <code>sri-cors-ci</code>, <code>perf-page</code></td><td>0.3.5 section names each user-visible change</td><td>merged</td><td>1</td></tr>
   <tr><td><code>perf-page-all</code></td><td><code>docs/guide/performance.md</code></td><td>2</td><td><code>perf-page</code></td><td>every performance number measured in 0.3.5 on the page, each with its source, machine and runs; check:snippets</td><td>pending</td><td></td></tr>
+  <tr><td><code>scalar-theme</code></td><td><code>axum-autodoc/src/adapters/outbound/docs_page.rs</code>, <code>axum-autodoc/src/adapters/outbound/scalar-theme.css</code>, <code>docs/guide/documentation-page.md</code>, <code>CHANGELOG.md</code>, <code>axum-autodoc/tests/features.rs</code></td><td>3</td><td><code>changelog</code></td><td>the default Scalar page carries the soft light and dark palette; a user's theme or customCss replaces it; screenshots in light and dark from a locally served Scalar 1.79.0</td><td>pending</td><td></td></tr>
+  <tr><td><code>fix-ts-own</code></td><td><code>axum-autodoc/src/adapters/outbound/typescript/client.rs</code>, <code>axum-autodoc/src/adapters/outbound/typescript/mod.rs</code>, <code>axum-autodoc/src/adapters/outbound/typescript/types.rs</code>, <code>axum-autodoc/tests/typescript_runtime.rs</code></td><td>2</td><td><code>ts-proto-revive</code></td><td>round 1 findings a1 a2 a3 and the object_helper cleanup; scaffold zz-r1a-inherited red then green</td><td>pending</td><td></td></tr>
+  <tr><td><code>fix-sri-cors</code></td><td><code>bench/check-sri.sh</code>, <code>.github/workflows/sri.yml</code></td><td>2</td><td><code>sri-cors-ci</code></td><td>round 1b cleanup: one parser in check-sri.sh with a --cors mode, final-response ACAO</td><td>pending</td><td></td></tr>
+  <tr><td><code>fix-export-dedupe</code></td><td><code>axum-autodoc/src/application/publish_service.rs</code>, <code>axum-autodoc/src/router.rs</code></td><td>2</td><td><code>export-client-cleanup</code></td><td>round 1b cleanup: one export method; publish_service and tests_without_client green</td><td>pending</td><td></td></tr>
 </table>
 <!-- /team-record:pieces -->
   <h2 id="rounds">Review rounds</h2>
-  <p>{each athena round: its start commit, each finding with its severity and what became of it}</p>
+  <!-- team-record:rounds -->
+<h3>Round 1: fix-then-ship (1a), ship (1b)</h3>
+<table>
+  <tr><th>Finding</th><th>Severity</th><th>Where</th><th>What</th><th>Route</th><th>Became</th></tr>
+  <tr><td>r1a-1</td><td>correctness</td><td>typescript/client.rs:202</td><td>a variant told apart by a required key __proto__ matches a response without it</td><td>fix</td><td>fix-ts-own</td></tr>
+  <tr><td>r1a-2</td><td>correctness</td><td>typescript/mod.rs:28</td><td>runtime_own.ts appended when any client text contains reviveOwn</td><td>fix</td><td>fix-ts-own</td></tr>
+  <tr><td>r1a-3</td><td>spec-gap</td><td>tests/fixtures/compat</td><td>no test pins generated clients byte for byte</td><td>fix</td><td>fix-ts-own</td></tr>
+  <tr><td>r1a-c1</td><td>cleanup</td><td>typescript/client.rs:283</td><td>object_helper checks every property, not only revived ones</td><td>fix</td><td>fix-ts-own</td></tr>
+  <tr><td>r1b-c1</td><td>cleanup</td><td>docs/guide/performance.md:72</td><td>binary size measured before ts-proto-revive merged; run id not cited</td><td>fix</td><td>perf-page-all</td></tr>
+  <tr><td>r1b-c2</td><td>cleanup</td><td>.github/workflows/sri.yml:33</td><td>second URL parser; ACAO read across redirect hops</td><td>fix</td><td>fix-sri-cors</td></tr>
+  <tr><td>r1b-c3</td><td>cleanup</td><td>application/publish_service.rs:115</td><td>export_rendered_client duplicates export_spec</td><td>fix</td><td>fix-export-dedupe</td></tr>
+</table>
+<!-- /team-record:rounds -->
   <h2 id="set-aside">Set aside</h2>
   <p>{each piece held back, with the reason and the handoff that carries it; or the line that nothing was set aside}</p>
   <h2 id="budget">Budget</h2>

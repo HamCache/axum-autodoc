@@ -80,7 +80,9 @@
             "perf-page"
           ],
           "tests": "0.3.5 section names each user-visible change",
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "perf-page-all": {
           "files": [
@@ -90,6 +92,59 @@
             "perf-page"
           ],
           "tests": "every performance number measured in 0.3.5 on the page, each with its source, machine and runs; check:snippets",
+          "late": true,
+          "wave": 2
+        },
+        "scalar-theme": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/docs_page.rs",
+            "axum-autodoc/src/adapters/outbound/scalar-theme.css",
+            "docs/guide/documentation-page.md",
+            "CHANGELOG.md",
+            "axum-autodoc/tests/features.rs"
+          ],
+          "dependsOn": [
+            "changelog"
+          ],
+          "tests": "the default Scalar page carries the soft light and dark palette; a user's theme or customCss replaces it; screenshots in light and dark from a locally served Scalar 1.79.0",
+          "late": true,
+          "wave": 3
+        },
+        "fix-ts-own": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/typescript/client.rs",
+            "axum-autodoc/src/adapters/outbound/typescript/mod.rs",
+            "axum-autodoc/src/adapters/outbound/typescript/types.rs",
+            "axum-autodoc/tests/typescript_runtime.rs"
+          ],
+          "dependsOn": [
+            "ts-proto-revive"
+          ],
+          "tests": "round 1 findings a1 a2 a3 and the object_helper cleanup; scaffold zz-r1a-inherited red then green",
+          "late": true,
+          "wave": 2
+        },
+        "fix-sri-cors": {
+          "files": [
+            "bench/check-sri.sh",
+            ".github/workflows/sri.yml"
+          ],
+          "dependsOn": [
+            "sri-cors-ci"
+          ],
+          "tests": "round 1b cleanup: one parser in check-sri.sh with a --cors mode, final-response ACAO",
+          "late": true,
+          "wave": 2
+        },
+        "fix-export-dedupe": {
+          "files": [
+            "axum-autodoc/src/application/publish_service.rs",
+            "axum-autodoc/src/router.rs"
+          ],
+          "dependsOn": [
+            "export-client-cleanup"
+          ],
+          "tests": "round 1b cleanup: one export method; publish_service and tests_without_client green",
           "late": true,
           "wave": 2
         }
@@ -102,7 +157,11 @@
         "sri-cors-ci",
         "perf-page",
         "changelog",
-        "perf-page-all"
+        "perf-page-all",
+        "scalar-theme",
+        "fix-ts-own",
+        "fix-sri-cors",
+        "fix-export-dedupe"
       ],
       "agents": [
         {
@@ -199,9 +258,101 @@
           "tag": "reviewer · round-1b · try 1",
           "event": "start",
           "at": "2026-12-04T09:41:44.527Z"
+        },
+        {
+          "tag": "reviewer · round-1a · try 1",
+          "event": "end",
+          "at": "2026-12-04T09:52:14.246Z"
+        },
+        {
+          "tag": "reviewer · round-1b · try 1",
+          "event": "end",
+          "at": "2026-12-04T09:52:14.270Z"
+        },
+        {
+          "tag": "builder · scalar-theme · try 1",
+          "event": "start",
+          "at": "2026-12-04T09:52:57.236Z"
+        },
+        {
+          "tag": "builder · fix-ts-own · try 1",
+          "event": "start",
+          "at": "2026-12-04T09:52:57.273Z"
+        },
+        {
+          "tag": "builder · fix-sri-cors · try 1",
+          "event": "start",
+          "at": "2026-12-04T09:52:57.313Z"
+        },
+        {
+          "tag": "builder · fix-export-dedupe · try 1",
+          "event": "start",
+          "at": "2026-12-04T09:52:57.349Z"
         }
       ],
-      "rounds": {},
+      "rounds": {
+        "1": {
+          "verdict": "fix-then-ship (1a), ship (1b)",
+          "findings": [
+            {
+              "id": "r1a-1",
+              "severity": "correctness",
+              "where": "typescript/client.rs:202",
+              "what": "a variant told apart by a required key __proto__ matches a response without it",
+              "route": "fix",
+              "became": "fix-ts-own"
+            },
+            {
+              "id": "r1a-2",
+              "severity": "correctness",
+              "where": "typescript/mod.rs:28",
+              "what": "runtime_own.ts appended when any client text contains reviveOwn",
+              "route": "fix",
+              "became": "fix-ts-own"
+            },
+            {
+              "id": "r1a-3",
+              "severity": "spec-gap",
+              "where": "tests/fixtures/compat",
+              "what": "no test pins generated clients byte for byte",
+              "route": "fix",
+              "became": "fix-ts-own"
+            },
+            {
+              "id": "r1a-c1",
+              "severity": "cleanup",
+              "where": "typescript/client.rs:283",
+              "what": "object_helper checks every property, not only revived ones",
+              "route": "fix",
+              "became": "fix-ts-own"
+            },
+            {
+              "id": "r1b-c1",
+              "severity": "cleanup",
+              "where": "docs/guide/performance.md:72",
+              "what": "binary size measured before ts-proto-revive merged; run id not cited",
+              "route": "fix",
+              "became": "perf-page-all"
+            },
+            {
+              "id": "r1b-c2",
+              "severity": "cleanup",
+              "where": ".github/workflows/sri.yml:33",
+              "what": "second URL parser; ACAO read across redirect hops",
+              "route": "fix",
+              "became": "fix-sri-cors"
+            },
+            {
+              "id": "r1b-c3",
+              "severity": "cleanup",
+              "where": "application/publish_service.rs:115",
+              "what": "export_rendered_client duplicates export_spec",
+              "route": "fix",
+              "became": "fix-export-dedupe"
+            }
+          ]
+        }
+      },
       "questions": [
         {
           "q": "Commit policy",
@@ -247,6 +398,11 @@
           "q": "The maintainer asked that every performance number measured in this work be on the web docs",
           "recommend": "one more piece, perf-page-all: re-measure on the final code what the plan measured on prototypes (per-request time, router overhead, the 50-route crate's build time and size, Cookies and spec-route allocations, ETag savings) and put every number on docs/guide/performance.md with its source, machine and runs",
           "answer": "lead: as recommended"
+        },
+        {
+          "q": "The maintainer asked for a soft Scalar palette in light and dark, like Elysia's openapi page. Default or opt-in?",
+          "recommend": "Default: the Scalar page ships a soft palette for light and dark through customCss with theme none, applied only when the user sets neither theme nor customCss; nothing new to learn (D2); the OpenAPI document and the client keep their bytes, only the docs page HTML changes",
+          "answer": "Default, as recommended (lead's call; the maintainer said not to ask)"
         }
       ]
     }
