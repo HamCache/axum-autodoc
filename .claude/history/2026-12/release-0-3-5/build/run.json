@@ -373,7 +373,9 @@
           "dependsOn": [],
           "tests": "lead cleanup: fix-round-1d's contract note, the map_router collision line",
           "late": true,
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [

@@ -1,0 +1,12 @@
+piece worktree: /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-route-details (new, try 1)
+branch: team/release-0-3-5--fix-route-details
+base tree: af8f135a6fee592f3afcff53882540c9fa9df276
+machine: 4 CPUs, load 5.9, 33.5 GB free
+edited
+merged fix-route-details on team/release-0-3-5: b2e5bbb7a4401b52df0dbe87d4d5dc504bded915. Files:
+  docs/guide/route-details.md
+suite: green
+piece: fix-route-details merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-route-details and team/release-0-3-5--fix-route-details
+landed
+exit 0
