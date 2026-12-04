@@ -294,6 +294,11 @@
           "tag": "builder · publish-once · try 1",
           "event": "start",
           "at": "2026-12-04T00:40:19.300Z"
+        },
+        {
+          "tag": "builder · ts-client · try 1",
+          "event": "end",
+          "at": "2026-12-04T00:57:42.778Z"
         }
       ],
       "rounds": {},
