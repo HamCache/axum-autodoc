@@ -1,0 +1,39 @@
+diff --git a/axum-autodoc/src/domain/errors.rs b/axum-autodoc/src/domain/errors.rs
+index b9fdec0..a4fa278 100644
+--- a/axum-autodoc/src/domain/errors.rs
++++ b/axum-autodoc/src/domain/errors.rs
+@@ -162,7 +162,7 @@ pub struct UnsupportedMediaType(pub String);
+ ///
+ /// `Auth` answers it as a request rejection of kind `unauthorized` with status 401.
+ ///
+-/// `Auth` returns it inside `AuthenticateError::Missing`. A handler that wants the token optional takes `Option<Auth<C>>`, which gives `None` when no bearer credential is sent. An empty bearer token (`Authorization: Bearer `) counts as sent, so it is still refused with this error:
++/// `Auth` returns it inside `AuthenticateError::Missing`. A handler that wants the token optional takes `Option<Auth<C>>`, which gives `None` when the request carries no bearer token: no `Authorization` header, another scheme, or a bare `Bearer` with nothing after it, as an HTTP client sends it. A bearer header that carries a token is checked and refused when it is wrong. The error converts like this:
+ ///
+ /// ```
+ /// use axum_autodoc::error::{AuthenticateError, MissingCredentials};
+diff --git a/docs/guide/getting-started.md b/docs/guide/getting-started.md
+index be47d18..d20e162 100644
+--- a/docs/guide/getting-started.md
++++ b/docs/guide/getting-started.md
+@@ -202,7 +202,7 @@ fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+ }
+ ```
+ 
+-`state` is the value your handlers read with `State` or `FromRef`; here it holds the JWT keys and the expected API key. `AppState` and `ExpectedApiKey` are defined in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L53-L66), and the keys are explained in [Authentication](/guide/auth#keys-in-state). `main` binds the router:
++`state` is the value your handlers read with `State` or `FromRef`; here it holds the JWT keys and the expected API key. `AppState` is defined in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L53-L66) and `ExpectedApiKey` in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L163), and the keys are explained in [Authentication](/guide/auth#keys-in-state). `main` binds the router:
+ 
+ ```rust
+ #[tokio::main]
+diff --git a/docs/index.md b/docs/index.md
+index fc36bda..122e551 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -235,7 +235,7 @@ else if (user.status === 404) user.error.value.message;
+ </template>
+ </Split>
+ 
+-The router's `state` holds the JWT keys and the expected API key; `AppState` and `ExpectedApiKey` are defined in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L53-L66).
++The router's `state` holds the JWT keys and the expected API key; `AppState` is defined in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L53-L66) and `ExpectedApiKey` in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L163).
+ 
+ </section>
+ 

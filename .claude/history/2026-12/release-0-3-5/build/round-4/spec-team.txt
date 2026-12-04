@@ -1,0 +1,95 @@
+# axum-autodoc 0.3.5: faster, complete, easiest to use [running]
+2026-12-04 {one line: the task as the team took it, and the branch team/{slug}}
+
+## Task #task
+{the task as the person typed it, then the lead's reading of it in one or two sentences}
+
+## Questions #questions
+| Question | Recommendation | Answer |
+| Commit policy | Commits on team/release-0-3-5, one per merged piece, squashed at a done close into one commit on the start branch | Given in the task: commit on the session branch claude/hamcache-axum-autodoc-update-buq37v (the start branch), push it and open a pull request, never merge. So the squash policy, then push and PR. |
+| Scope and open questions Q0 to Q4 | R1 to R35 with the spec's defaults | Accepted as recommended (plan adr.html D6): nbf ships as a security fix, axum-extra impls only where enabled features reach, compile-error text may change, no AI statement in the README. |
+| Estimate and context end | 20 builders, up to 2 retries each, a reviewer per round, a documenter; commit what passed and hand off the rest | Not asked: the maintainer said not to be asked (plan D5); the recommendation is taken. |
+| Wave 1 concurrency (lead's choice) | Start every ready piece at once | Lead's choice: this machine has 4 cores and 15 GB, and 11 parallel Rust builds of the workspace would run out of memory, so wave 1 starts in two batches of 6 and 5, each builder with CARGO_BUILD_JOBS=2 and running only the tests its files touch; the full suite runs at each merge. |
+| Disk (lead's choice, mid-run) | - | The ts-client merge's suite failed with No space left on device: five worktrees held 7.8 to 13 GB of build folders each. The lead deleted finished build folders, set CARGO_PROFILE_DEV_DEBUG=0 in every check and builder, and has builders delete their target/ before replying. ts-client gets try 2 from the current tip with its try-1 diff, its code not at fault. |
+| Load over twice the CPUs at the ts-client try 2 start (lead's choice) | Hold new builders | Started ts-client try 2 and schema-registry anyway: 4 builders is the CPU count, the load figure was taken right after a merge suite ended and lags, and ts-client and schema-registry are what the startup bench waits on. |
+| Lead's choice: ts-client found that runtime.ts reviveObject tests 'key in value', true for an inherited __proto__. Change runtime.ts? | No in this release: changing runtime.ts changes every generated client's bytes (D2), and the path is reached only by a date field named __proto__, which the emitted reviver keys now guard. Listed in implemented.html Still open. | lead: not changed; recorded as still open |
+| Lead's choice: load is 11 on 4 CPUs (the piece script warns at twice the CPUs). Start a 4th builder? | Start diagnostics only, as the 4th of 4 slots: it is on the critical path (readme, guides, rustdoc and release-notes wait on it); docs-page-sri's worktree waits for the next free slot. | lead: diagnostics started; docs-page-sri held |
+| Lead's choice: schema-registry left two R5 copies (each generator cloned before take_definitions; endpoints.to_vec in compose) because removing them needs router.rs and a consuming document path. Add a piece? | No: document(&self) is public and must keep borrowing, so both copies are needed by contract; document() at 1,000 routes already fell from about 190 to 67 ms (measured, loaded machine), under the 100 ms requirement. Listed in implemented.html. | lead: kept; recorded |
+| Lead's choice: jwt-auth's borrowed decode leaves AuthService, BearerToken, TokenVerifier and EmptyToken unused (clippy -D warnings). Delete them, or keep a borrowed BearerToken path? | Delete: all four are crate-private (lib.rs re-exports only AuthenticateError, which stays), no public item changes, and no running piece owns application/ or domain/. jwt-auth's file list grows by application/mod.rs and domain/{mod,ports,errors}.rs; it continues as the same try. | lead: delete; the jwt-auth builder continues |
+| Lead's choice: compat-ports cannot bind port 0 because each served example's main() binds a literal port and the test include!s it. Env var, fn app() split, or only fail on bind error? | Split each of the 8 examples into a router-building fn and a main that binds the same literal: cargo run --example is unchanged, the example reads like ordinary axum code (no env var for users to learn), and the test binds port 0 itself. compat-ports gets those 8 example files; readme-hello, which owns examples/ later, is held until compat-ports has merged. | lead: fn split; readme-hello held behind compat-ports |
+| Lead's choice: the SRI hashes came from npm package files because the proxy refuses cdn.jsdelivr.net and unpkg.com; a wrong hash breaks the default docs page. Ship them? | Ship, guarded: startup-bench also adds .github/workflows/sri.yml, which fetches each pinned URL and fails unless its sha384 equals the constant in docs_page.rs, so CI with network checks them before any release; the PR body asks the maintainer to see that job green before merging. | lead: ship with the CI check |
+| Lead's choice: the workspace has unsafe_code = forbid, so alloc-tests cannot write its own counting GlobalAlloc. Relax to deny, move the test out of the workspace, or use a crate? | Keep forbid and use the dhat crate's allocator in testing mode as a dev-dependency (declaring dhat::Alloc as the global allocator needs no unsafe; dhat::HeapStats gives exact block counts). alloc-tests gets the one dev-dependency line in axum-autodoc/Cargo.toml. | lead: dhat dev-dependency; forbid kept |
+| Lead's choice: start round 1's review before the last pieces merge? | Yes, as two early areas whose files are final (outbound document and client code; inbound extractors, auth, registration, macros), each in its own review worktree at the merged tip 516c1be. router.rs, the examples, bench, workflows, manifests, README and docs are reviewed when their pieces merge. | lead: areas 1a and 1b started |
+| Lead's choice on round 1b's cleanups: delete the doc-hidden JwtKeys::verifier and JwtVerifier; raise proc-macro2's floor? | Keep verifier and JwtVerifier: they are pub (doc-hidden), and D2 removes no public item; left open with that reason. Raise proc-macro2 to 1.0.91 in the release-notes piece, which owns axum-autodoc-macros/Cargo.toml; no runtime behaviour changes. | lead: first left open, second folded into release-notes |
+| Lead's choice on round 1a's cleanup (export_rendered_client's Result argument)? | Left open: style only, no behaviour change, and its other half is router.rs, which the rustdoc piece owns now; the crate-private signature can change in any later release. | lead: left open |
+| Lead's choice: start release-notes before the three docs pieces merge? | Yes: it needs none of their code, only what they add, which their briefs fix (the nine page slugs, the guide fixes, the rustdoc examples); its files are disjoint from theirs. The lead checks its CHANGELOG against the merged docs before the squash. | lead: started early |
+| Round 1d finding 2: R29 examples missing on fourteen exported error types: add them, or narrow the CHANGELOG? | add tested examples to all fourteen (the maintainer asked for complete docs) | add tested examples to all fourteen, as a fix piece of its own (rustdoc only, no public item changes) |
+
+## Pieces #pieces
+| Piece | Files | Wave | Depends on | Tests it owns | Outcome | Tries |
+| `ts-client` | `axum-autodoc/src/adapters/outbound/typescript/client.rs`, `axum-autodoc/src/adapters/outbound/typescript/types.rs` | 1 | none | R1, R19 | merged | 2 |
+| `publish-once` | `axum-autodoc/src/adapters/inbound/http/router.rs`, `axum-autodoc/src/application/publish_service.rs`, `axum-autodoc/src/adapters/inbound/http/test_client.rs` | 1 | none | R2, R4, R9 | merged | 1 |
+| `schema-registry` | `axum-autodoc/src/adapters/outbound/schemas/mod.rs`, `axum-autodoc/src/adapters/outbound/schemas/merge.rs`, `axum-autodoc/src/adapters/outbound/schemas/union.rs` | 1 | none | R3, R5 | merged | 1 |
+| `extractor-allocs` | `axum-autodoc/src/adapters/inbound/http/headers.rs`, `axum-autodoc/src/adapters/inbound/http/multipart.rs` | 1 | none | R6, R8 | merged | 1 |
+| `jwt-auth` | `axum-autodoc/src/adapters/inbound/http/auth.rs`, `axum-autodoc/src/adapters/outbound/jwt.rs`, `axum-autodoc/src/domain/auth.rs`, `axum-autodoc/src/application/auth_service.rs` | 1 | none | R7, R17 | merged | 1 |
+| `generic-registration` | `axum-autodoc/src/adapters/inbound/http/routing.rs`, `axum-autodoc/src/adapters/inbound/http/status.rs`, `axum-autodoc/src/adapters/inbound/http/context.rs`, `axum-autodoc/src/adapters/inbound/http/output.rs` | 1 | none | R10 | merged | 1 |
+| `syn3-macros` | `axum-autodoc-macros/Cargo.toml`, `axum-autodoc-macros/src/lib.rs` | 1 | none | R11 | merged | 1 |
+| `ci-and-floors` | `Cargo.toml`, `axum-autodoc/Cargo.toml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml`, `deny.toml` | 1 | none | R12, R20 | merged | 1 |
+| `docs-page-sri` | `axum-autodoc/src/adapters/outbound/docs_page.rs` | 1 | none | R15 | merged | 1 |
+| `extra-impls` | `axum-autodoc/src/adapters/inbound/http/extra.rs`, `axum-autodoc/src/adapters/inbound/http/disabled/extra.rs` | 1 | none | R14 | merged (no code: none of the eight types is reachable through the enabled axum-extra features (Q2); coverage rows in build/r14-coverage.md) | 1 |
+| `compat-ports` | `axum-autodoc/tests/document_compat.rs`, `axum-autodoc/tests/common/mod.rs` | 1 | none | R21 | merged | 1 |
+| `property-tests` | `axum-autodoc/tests/properties.rs` | 2 | `ci-and-floors` | R22 | merged | 1 |
+| `diagnostics` | `axum-autodoc/src/adapters/inbound/http/handler.rs`, `axum-autodoc/src/adapters/inbound/http/input.rs`, `axum-autodoc/src/adapters/inbound/http/output.rs`, `axum-autodoc/src/adapters/inbound/http/typed_routing.rs`, `axum-autodoc/src/adapters/inbound/http/disabled/typed_routing.rs`, `axum-autodoc/src/adapters/inbound/http/disabled/docs.rs`, `axum-autodoc/tests/ui` | 2 | `generic-registration`, `extra-impls` | R13 | merged | 1 |
+| `alloc-tests` | `axum-autodoc/tests/allocations.rs` | 2 | `extractor-allocs`, `jwt-auth`, `publish-once`, `ci-and-floors` | R23 | merged | 1 |
+| `startup-bench` | `bench/`, `Cargo.toml`, `.github/workflows/perf.yml` | 2 | `ts-client`, `publish-once`, `schema-registry`, `ci-and-floors` | R24 | merged | 1 |
+| `readme-hello` | `README.md`, `axum-autodoc/examples/hello.rs`, `axum-autodoc/Cargo.toml`, `axum-autodoc/examples/` | 3 | `ci-and-floors`, `diagnostics`, `jwt-auth`, `docs-page-sri`, `extra-impls`, `startup-bench` | R25, R32, R33 | merged | 1 |
+| `guide-fixes` | `docs/guide/`, `docs/index.md` | 4 | `readme-hello` | R16, R18, R26, R27, R30 | merged | 2 |
+| `guide-new-pages` | `docs/guide/troubleshooting.md`, `docs/guide/production.md`, `docs/guide/performance.md`, `docs/guide/existing-app.md`, `docs/guide/migrating.md`, `docs/guide/upgrading.md`, `docs/guide/error-format.md`, `docs/guide/examples.md`, `docs/guide/glossary.md`, `docs/.vitepress/` | 4 | `readme-hello` | R28 | merged | 1 |
+| `rustdoc` | `axum-autodoc/src/lib.rs`, `axum-autodoc/src/adapters/inbound/http/router.rs`, `axum-autodoc/src/adapters/inbound/http/ws.rs`, `axum-autodoc/src/adapters/inbound/http/config.rs`, `axum-autodoc/src/adapters/inbound/http/rejection.rs`, `axum-autodoc/src/adapters/inbound/http/validated.rs` | 4 | `publish-once`, `diagnostics`, `readme-hello` | R29 | merged | 1 |
+| `release-notes` | `CHANGELOG.md`, `Cargo.toml`, `axum-autodoc/Cargo.toml`, `axum-autodoc-macros/Cargo.toml`, `CONTRIBUTING.md` | 5 | `guide-fixes`, `guide-new-pages`, `rustdoc`, `property-tests`, `alloc-tests`, `compat-ports`, `syn3-macros`, `schema-registry` | R31, release | merged | 1 |
+| `fix-round-1c` | `axum-autodoc/examples/readme.rs`, `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `README.md`, `bench/src/main.rs` | 4 | `ci-and-floors`, `readme-hello` | round 1c findings 1 to 6 and the properties.rs tsc gap | merged | 1 |
+| `fix-r29-error-docs` | `axum-autodoc/src/domain/errors.rs`, `axum-autodoc/src/application/authenticate_error.rs`, `axum-autodoc/src/application/publish_service.rs`, `axum-autodoc/src/adapters/outbound/jwt.rs` | 2 | `publish-once`, `jwt-auth` | round 1d finding 2: doc tests on fourteen error types | merged | 1 |
+| `fix-round-1d` | `CHANGELOG.md`, `docs/guide/existing-app.md`, `docs/guide/troubleshooting.md`, `docs/guide/examples.md`, `docs/.vitepress/config.mts`, `axum-autodoc/tests/readme_hello.rs`, `README.md`, `axum-autodoc/examples/users/main.rs` | 6 | `readme-hello`, `guide-new-pages`, `release-notes`, `fix-round-1c` | round 1d findings 1, 3 to 9, README snippet and garde row | merged | 1 |
+| `fix-round-1e` | `docs/guide/auth.md`, `docs/guide/compatibility.md`, `docs/guide/getting-started.md`, `docs/index.md`, `docs/guide/typescript-client.md`, `docs/guide/documentation-page.md` | 5 | `guide-fixes` | round 1e findings 1 to 5 and round 1d's documentation-page.md line | merged | 1 |
+| `fix-route-details` | `docs/guide/route-details.md` | 1 | none | lead cleanup: fix-round-1d's contract note, the map_router collision line | merged | 1 |
+| `fix-round-2` | `axum-autodoc/src/domain/errors.rs`, `axum-autodoc/src/application/publish_service.rs`, `docs/guide/getting-started.md`, `docs/index.md`, `docs/guide/inference.md`, `docs/guide/why.md`, `.github/workflows/perf.yml` | 6 | `publish-once`, `startup-bench`, `guide-fixes`, `fix-r29-error-docs`, `fix-round-1e` | round 2 findings and the two claims round 2 did not reach | merged | 1 |
+| `fix-round-3` | `axum-autodoc/src/domain/errors.rs`, `docs/guide/getting-started.md`, `docs/index.md` | 7 | `guide-fixes`, `fix-r29-error-docs`, `fix-round-1e`, `fix-round-2` | round 3 findings 1 (came back, build) and 2 | merged | 1 |
+
+## Review rounds #rounds
+### Round 1: fix-then-ship
+| Finding | Severity | Where | What | Route | Became |
+| 1a-1 | cleanup | export_rendered_client Result argument | Result argument cleanup | left open | left open: cosmetic, no behaviour |
+| 1b-1 | cleanup | JwtKeys::verifier, JwtVerifier (doc-hidden) | doc-hidden items kept | lead | kept: D2 removes no public item |
+| 1b-2 | cleanup | axum-autodoc-macros/Cargo.toml | proc-macro2 floor below syn 3's need | fix piece | fixed in release-notes |
+| 1c-1 | correctness | axum-autodoc/examples/readme.rs:1 | run line lacks API_KEY=dev | fix piece | fixed in fix-round-1c |
+| 1c-2 | correctness | .github/workflows/release.yml:29,40-42,57 | release re-resolves the ref, tags an unchecked sha | fix piece | fixed in fix-round-1c |
+| 1c-3 | cleanup | .github/workflows/ci.yml:285 | semver baseline pinned to 0.3.4 | fix piece | fixed in fix-round-1c |
+| 1c-4 | cleanup | README.md:173 | feature matrix overclaimed | fix piece | fixed in fix-round-1c |
+| 1c-5 | cleanup | README.md:146-148 | garde sentence omits Headers, Cookies | fix piece | fixed in fix-round-1c |
+| 1c-6 | cleanup | bench/src/main.rs:115-121 | --max-finish-ms without size 1000 checks nothing | fix piece | fixed in fix-round-1c |
+| 1c-7 | correctness | tests/properties.rs:460, ci.yml | tsc property silently skipped in CI | fix piece | fixed in fix-round-1c (CI installs e2e tsc) |
+| 1d-1 | correctness | CHANGELOG.md:274 | no [0.3.5] link, Unreleased compares v0.3.4 | fix piece | fix-round-1d |
+| 1d-2 | spec gap | CHANGELOG.md:25; 14 error types | R29 examples missing on exported error types | fix piece | fix-r29-error-docs |
+| 1d-3 | correctness | existing-app.md:77, troubleshooting.md:265, documentation-page.md:172 | map_router docs-path collision panics only for GET | fix piece | fix-round-1d, fix-round-1e |
+| 1d-4 | correctness | docs/guide/examples.md:38 | users reads four env vars | fix piece | fix-round-1d |
+| 1d-5..9 | cleanup | CHANGELOG.md:11,30,38; config.mts:251; lib.rs:15-45 | five wording and test cleanups | fix piece | fix-round-1d |
+| 1e-1 | spec gap | docs/guide/auth.md:61; jwt.rs:38 | aud claim refused when no audience set | fix piece | fix-round-1e, fix-r29-error-docs |
+| 1e-2 | correctness | docs/guide/compatibility.md:144 | unparsed openapi_version is not written with 3.1 shapes | fix piece | fix-round-1e |
+| 1e-3..5 | cleanup | getting-started.md, index.md, typescript-client.md, compatibility.md | undefined state, export_ts condition, floors table | fix piece | fix-round-1e |
+### Round 2: fix-then-ship
+| Finding | Severity | Where | What | Route | Became |
+| 2a-1 | cleanup | bench/src/main.rs:144, perf.yml | bench unit tests run by no CI job | fix piece | fix-round-2 |
+| 2b-1 | correctness | axum-autodoc/src/domain/errors.rs:170 | Option<Auth<C>> does see MissingCredentials for an empty bearer token | fix piece | fix-round-2 |
+| 2b-2 | cleanup | getting-started.md:182-209, index.md:193-201 | AppState and ExpectedApiKey undefined on the pages | fix piece | fix-round-2 |
+| 2b-3 | cleanup | publish_service.rs:12, :28 | export_ts failure condition missing in rustdoc | fix piece | fix-round-2 |
+| 2-nr | not reached | inference.md:441-450, why.md:40-43 | axum-extra workarounds compile; competitor cells | fix piece | fix-round-2 settles both |
+### Round 3: fix-then-ship
+| Finding | Severity | Where | What | Route | Became |
+| 3-1 | correctness | axum-autodoc/src/domain/errors.rs:165 | came back from 2b-1 (cause build: in-process scaffold skipped hyper's parser); over HTTP/1.1 a bare Bearer gives None, not 401 | fix piece | fix-round-3 |
+| 3-2 | cleanup | getting-started.md:205, index.md:238 | ExpectedApiKey link points at AppState's lines | fix piece | fix-round-3 |
+
+## Set aside #set-aside
+{each piece held back, with the reason and the handoff that carries it; or the line that nothing was set aside}
+
+## Budget #budget
+{agents started, elapsed time, the most working at once}

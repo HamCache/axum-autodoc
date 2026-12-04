@@ -26,36 +26,114 @@
 <body>
 <header>
   <h1>axum-autodoc 0.3.5</h1>
-  <p><span class="badge">built</span> <span class="badge">athena: {ship or fix-then-ship}</span> <time datetime="2026-12-04">2026-12-04</time></p>
-  <p>{One or two sentences: what a user can do now that they couldn't before, in the source's own terms.}</p>
-  <p>Built from: <a href="../plan/spec.html">spec.html</a> · Run record: <a href="team.html">team.html</a></p>
+  <p><span class="badge">built</span> <span class="badge">athena: ROUND4VERDICT</span> <time datetime="2026-12-04">2026-12-04</time></p>
+  <p>An axum app with 1,000 documented routes now finishes its router in about a fifth of a second instead of about 45 seconds, a type that cannot be documented gets a compile error that names it and links the fix, and the README opens with a 30-line program that builds as pasted. Handlers, routers, documents and generated clients are written and produced exactly as in 0.3.4.</p>
+  <p>Built from: <a href="../plan/spec.html">spec.html</a> · Decisions: <a href="../plan/adr.html">adr.html</a> · Team run: <a href="team.html">team.html</a></p>
 </header>
 <main>
   <table>
-    <tr><th>Branch</th><td>{branch from git rev-parse --abbrev-ref HEAD}</td></tr>
-    <tr><th>Base → head</th><td><code>{base sha}</code> → <code>{head sha, or uncommitted}</code></td></tr>
-    <tr><th>Stack</th><td>{package and skill, per package touched}</td></tr>
+    <tr><th>Branch</th><td>BRANCHROW</td></tr>
+    <tr><th>Base → head</th><td><code>1d71e5b</code> → <code>HEADSHA</code></td></tr>
+    <tr><th>Stack</th><td>Rust workspace (axum-autodoc, axum-autodoc-macros), MSRV 1.89, edition 2024; no stack skill, the repository's rules in <code>build/rules.md</code>; docs on VitePress, e2e client checks on Bun and TypeScript 7.0.2</td></tr>
   </table>
+
   <h2 id="outcome">Outcome</h2>
-  <p>{what changed for the user, then Try it and Driven}</p>
-  <h2 id="flow">Flow</h2>
-  <p>{only when the build changed how something runs, or there is no flow.html and a process is worth seeing}</p>
+  <p>R1 to R33 of the plan are delivered, with the defaults of Q0 to Q4 the maintainer accepted (adr.html D6). For a user: startup is linear in routes, per-request extractors allocate less, the docs routes answer 304 to a browser's revalidation, a token with a future <code>nbf</code> is refused, the default docs page pins its CDN scripts with subresource integrity, compile errors explain themselves, and the guide gains nine pages (Troubleshooting, Production, Performance among them) with every existing page checked against the code. Nothing a user writes changes: no attribute, flag or setting to learn, no public item removed or renamed, and every compat fixture document and client is byte-identical except a <code>__proto__</code> property or route segment, now a computed key (R19).</p>
+  <p><strong>Try it</strong></p>
+  <pre>cargo run -p axum-autodoc --example hello
+curl -sI http://127.0.0.1:3000/openapi/json
+cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000</pre>
+  <p><strong>Driven</strong>: in the integration worktree after the last merge, <code>cargo run -p axum-autodoc --example hello</code> served; <code>/openapi/json</code> answered <code>HTTP/1.1 200 OK</code> with <code>etag: "d22ab9bf9e1d7db4-75d"</code> and <code>cache-control: no-cache</code>; the same request with <code>If-None-Match</code> set to that tag answered <code>HTTP/1.1 304 Not Modified</code>; the body opened <code>"openapi": "3.2.0"</code> with title <code>API</code> and version <code>1.0.0</code>; the <code>/openapi</code> page carried <code>integrity="sha384-L1JnNDE1…"</code> on the Scalar script.</p>
+
   <h2 id="delivered">Delivered vs planned</h2>
-  <p>{a table: each story, criterion, fix item or finding, its status, proven by, note}</p>
+  <table>
+    <tr><th>Item</th><th>Status</th><th>Proven by</th><th>Note</th></tr>
+    <tr><td>R1, R19 TypeScript client revivers linear; <code>__proto__</code> as a computed key</td><td>done</td><td>ts-client tests, compat client fixtures byte-identical</td><td>two tries: the first was reverted after merge; try 2 landed</td></tr>
+    <tr><td>R2, R4, R9 render once; ETag, 304, <code>Cache-Control: no-cache</code></td><td>done</td><td><code>tests/docs_routes_cache.rs</code>; Driven above</td><td></td></tr>
+    <tr><td>R3, R5 schema registry indexed; fewer copies in <code>document()</code></td><td>done</td><td>compat fixtures; startup bench</td><td>two R5 copies kept (team.html Questions 9)</td></tr>
+    <tr><td>R6, R8 <code>Headers</code>, <code>Cookies</code>, <code>Upload</code> allocations</td><td>done</td><td><code>tests/headers_lookup.rs</code>, <code>tests/allocations.rs</code></td><td>Headers&lt;T&gt; 16 allocations, 1,143 B → 7, 418 B (measured)</td></tr>
+    <tr><td>R7, R17 borrowed JWT decode; <code>nbf</code> enforced</td><td>done</td><td><code>tests/jwt_nbf.rs</code>, <code>tests/allocations.rs</code></td><td>Auth 9 → 7 allocations; the crate-private auth path deleted</td></tr>
+    <tr><td>R10 registration out of generic code</td><td>done</td><td>cargo llvm-lines on a 50-route crate</td><td>201,118 → 181,609 lines, −9.7 % (measured)</td></tr>
+    <tr><td>R11 macros on syn 3.0.10</td><td>done</td><td>suite, trybuild</td><td></td></tr>
+    <tr><td>R12, R20 dependency floors; CI gates</td><td>done</td><td>minimal-versions, deny, semver, MSRV jobs in <code>ci.yml</code>; <code>release.yml</code> gated on CI</td><td>CI jobs need GitHub to run</td></tr>
+    <tr><td>R13 <code>#[diagnostic::on_unimplemented]</code></td><td>done</td><td>4 new trybuild cases</td><td>notes link <code>/guide/troubleshooting</code></td></tr>
+    <tr><td>R14 axum-extra types</td><td>done as docs</td><td>coverage table; workarounds compiled in a scratch crate</td><td>none reachable through enabled features, so no impls (D6)</td></tr>
+    <tr><td>R15 SRI on default CDN assets</td><td>done</td><td>constants matched against npm by reviewer 1a; <code>sri.yml</code></td><td>CDN fetch blocked here; sri.yml checks it in CI</td></tr>
+    <tr><td>R16, R18, R26, R27, R30 guide accuracy and completeness</td><td>done</td><td><code>bun check-snippets.ts</code> 101/101, <code>coverage_tables</code>, vitepress build</td><td>guide-fixes took two tries</td></tr>
+    <tr><td>R21 compat examples on a port the test picks</td><td>done</td><td><code>a_busy_old_port_is_not_the_servers_port</code></td><td>examples split into <code>fn app()</code> and <code>main</code></td></tr>
+    <tr><td>R22 property tests</td><td>done</td><td><code>tests/properties.rs</code>, 13 properties</td><td>CI now installs the e2e <code>tsc</code> the client property needs</td></tr>
+    <tr><td>R23 allocation counts</td><td>done</td><td><code>tests/allocations.rs</code> (dhat)</td><td>Headers 7, Cookies 6, Auth 7, spec route 13</td></tr>
+    <tr><td>R24 startup bench</td><td>done</td><td><code>bench/</code>, <code>perf.yml</code> (2 s gate at 1,000 routes)</td><td>1,000 routes: about 45 s → 0.12 to 0.21 s (measured, loaded machine)</td></tr>
+    <tr><td>R25, R32, R33 README first screen, stability, how it is proven</td><td>done</td><td><code>tests/readme_hello.rs</code> (README and crate page equal to <code>hello.rs</code>)</td><td></td></tr>
+    <tr><td>R28 nine new guide pages</td><td>done</td><td>vitepress build, anchors resolved</td><td></td></tr>
+    <tr><td>R29 rustdoc</td><td>done</td><td>doc tests: 127 all features, 86 no default features</td><td>error-type examples added after round 1 (team.html Questions 18)</td></tr>
+    <tr><td>R31 crates.io description</td><td>done</td><td><code>axum-autodoc/Cargo.toml</code></td><td></td></tr>
+    <tr><td>R34, R35 adoption and outreach</td><td>R34 done in R25, R28, R30; R35 cut</td><td></td><td>R35 is the maintainer's outreach after release, not repository work</td></tr>
+  </table>
+
   <h2 id="changes">Changes</h2>
-  <p>{files changed by test boundary or layer, then migrations, config, dependencies, public contracts}</p>
+  <p>102 files, +5,407 −563 against <code>1d71e5b</code> (<code>git diff --stat</code>).</p>
+  <ul>
+    <li><strong>Router and publishing</strong>: <code>router.rs</code>, <code>routing.rs</code>, <code>context.rs</code>, <code>publish_service.rs</code>, <code>docs_page.rs</code>, the schema registry (<code>schemas/</code>), the TypeScript client (<code>typescript/</code>).</li>
+    <li><strong>Extractors and auth</strong>: <code>headers.rs</code>, <code>auth.rs</code>, <code>multipart.rs</code>, <code>jwt.rs</code>, <code>domain/auth.rs</code>; <code>application/auth_service.rs</code> deleted (crate-private).</li>
+    <li><strong>Diagnostics and rustdoc</strong>: <code>input.rs</code>, <code>output.rs</code>, <code>handler.rs</code>, <code>status.rs</code>, the disabled twins, <code>lib.rs</code>, <code>ws.rs</code>, <code>domain/errors.rs</code>, <code>authenticate_error.rs</code>.</li>
+    <li><strong>Tests</strong>: <code>allocations.rs</code>, <code>docs_routes_cache.rs</code>, <code>headers_lookup.rs</code>, <code>jwt_nbf.rs</code>, <code>properties.rs</code>, <code>readme_hello.rs</code>, <code>document_compat.rs</code>, trybuild cases under <code>tests/ui/fail/</code>.</li>
+    <li><strong>Examples</strong>: <code>hello.rs</code> new; the served examples split into <code>fn app()</code> and <code>main</code>, each with a <code>// Run:</code> line.</li>
+    <li><strong>Docs</strong>: 26 files under <code>docs/</code> (+1,504 −85), README, CHANGELOG, CONTRIBUTING.</li>
+    <li><strong>CI and tooling</strong>: <code>ci.yml</code>, <code>release.yml</code>, <code>perf.yml</code>, <code>sri.yml</code>, <code>dependabot.yml</code>, <code>deny.toml</code>, <code>bench/</code> (outside the workspace and the published packages).</li>
+  </ul>
+  <p><strong>Beyond code review.</strong> Dependencies: syn 2 → 3.0.10 in the macros; floors raised to the first versions that resolve and compile (axum 0.8.4, axum-extra 0.12 with <code>routing</code>, serde 1.0.228, serde_json 1.0.127, bytes 1.9.0, thiserror 2.0.7, tower 0.5.2, proc-macro2 1.0.91, quote 1.0.35); dev-dependency <code>dhat = "0.3.3"</code>. Behaviour: a JWT whose <code>nbf</code> is in the future is now refused (security fix, CHANGELOG). Public contract: no public item removed or renamed; new rustdoc examples only. Versions: workspace 0.3.5, macros pinned <code>=0.3.5</code>. No migration, env var or flag.</p>
+
   <h2 id="tests">Tests</h2>
-  <p>{against the plan per level, the runs with their result lines, regression evidence, non-functional, changed on purpose}</p>
+  <ul>
+    <li><strong>Against the plan</strong>: the plan has no <code>tests.html</code>; each piece's tests prove its R items and were seen red first (each builder's reply, saved in the run record).</li>
+    <li><strong>Runs</strong>: last merge's suite (<code>build/suite.md</code>): fmt, clippy, doc exit 0; test-all <code>875 passed; 0 failed; 40 ignored</code>, test-none <code>475 passed</code>, test-disabled <code>305 passed</code> (fix-round-2's run; later merges green). Docs: <code>101/101 Rust snippets match the compiled examples</code>; <code>build complete</code>.</li>
+    <li><strong>Non-functional</strong>: <code>finish()</code> at 1,000 routes 45,352 ms flat and 41,524 ms nested before (0.3.4, one run) → 122 to 206 ms after (medians of 9 and 15 runs on a loaded 4-CPU machine); threshold 2 s in <code>perf.yml</code>. <code>document()</code> at 1,000 routes 171 ms → 48 to 56 ms flat. Details: <code>build/perf-numbers.md</code>.</li>
+    <li><strong>Changed on purpose</strong>: the trybuild <code>.stderr</code> snapshots of the undocumented-type cases, now carrying R13's messages.</li>
+  </ul>
+
   <h2 id="review">Review</h2>
-  <p>{athena's rounds: scope, verdict, each finding and what the build did with it}</p>
+  <p>The rounds as <a href="team.html#rounds">team.html</a> records them; each reviewer's reply is saved as <code>build/round-{n}{area}.md</code>.</p>
+  <ul>
+    <li><strong>Round 1</strong>, the whole change against <code>1d71e5b</code> in five areas: fix-then-ship, 18 findings. Correctness: the readme example's run line, the release job tagging a sha the CI gate never checked, the TypeScript property skipped in CI, the CHANGELOG's missing link, docs claims about <code>map_router</code> collisions, the users example's variables and an unparsed <code>openapi_version</code>; spec gaps: error-type examples (R29) and the <code>aud</code> claim (R18). All fixed in fix-round-1c, 1d, 1e, fix-r29-error-docs and fix-route-details, except two cleanups left open (Follow-ups).</li>
+    <li><strong>Round 2</strong>, the fixes: fix-then-ship. <code>MissingCredentials</code> said <code>Option&lt;Auth&lt;C&gt;&gt;</code> never sees it; three cleanups; round 1's unreached claims settled (axum-extra workarounds compiled, the comparison table's note reworded). Fixed in fix-round-2.</li>
+    <li><strong>Round 3</strong>, fix-round-2's diff: fix-then-ship. The empty-bearer sentence came back (cause <code>build</code>: round 2's proof built the header in-process and skipped hyper's parser, which trims the trailing space); one link. Fixed in fix-round-3.</li>
+    <li><strong>Round 4</strong>, fix-round-3's diff: ROUND4LINE</li>
+  </ul>
+
   <h2 id="decisions">Decisions during the build</h2>
-  <p>{each spec gap and the reading taken, each deviation and why}</p>
+  <p>The maintainer asked not to be asked (plan D5); every call below is the lead's, recorded in <a href="team.html">team.html</a> → Questions.</p>
+  <ul>
+    <li>Commit on the session branch, push it and open a pull request, never merge (the task).</li>
+    <li>The TypeScript runtime's <code>reviveObject</code> <code>key in value</code> check on an inherited <code>__proto__</code> left as is (D2: client output unchanged); a follow-up.</li>
+    <li>Two R5 copies kept in <code>document()</code>: removing them changed no measured number worth the risk.</li>
+    <li>The crate-private auth path (AuthService, BearerToken, TokenVerifier, EmptyToken) deleted once the borrowed decode left it unused.</li>
+    <li>compat-ports splits each served example into <code>fn app()</code> and <code>main</code> rather than reading a port from an env var (no new setting).</li>
+    <li>SRI hashes computed from the npm package files (the CDNs are blocked here), shipped with <code>sri.yml</code> checking them against the CDN in CI.</li>
+    <li>Allocation counts through dhat, keeping <code>unsafe_code = "forbid"</code>.</li>
+    <li>R29 completed with tested examples on all fourteen exported error types rather than narrowing the CHANGELOG.</li>
+    <li>The doc-hidden <code>JwtKeys::verifier</code> and <code>JwtVerifier</code> kept: D2 removes no public item.</li>
+  </ul>
+
   <h2 id="deploy">Deploy &amp; operate</h2>
-  <p>{rollout order, what to watch, how to roll back}</p>
+  <ul>
+    <li>Before release: the CI jobs this machine cannot run must be green on the pull request: minimal-versions, cargo-deny, cargo-semver-checks (now against the latest published release), MSRV, <code>sri.yml</code> (the SRI hashes against the real CDN) and <code>perf.yml</code>.</li>
+    <li>Check that the CDNs send CORS headers, which <code>crossorigin</code> needs: <code>curl -sI https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.79.0/dist/browser/standalone.js | grep -i access-control-allow-origin</code>, and the same for the Swagger files on unpkg.</li>
+    <li>Release through <code>release.yml</code>: it tags the sha the CI gate checked.</li>
+    <li>Rollback: yank 0.3.5; 0.3.4 users are unaffected. The <code>nbf</code> change is the one behaviour a client can notice (tokens used before their <code>nbf</code> now get 401).</li>
+  </ul>
+
   <h2 id="follow-ups">Follow-ups</h2>
-  <p>{known limitations and deferred items, one line each, phrased as a ticket title}</p>
+  <ul>
+    <li>TypeScript runtime: make <code>reviveObject</code> ignore an inherited <code>__proto__</code> (<code>Object.hasOwn</code>), with a client fixture recapture.</li>
+    <li>Simplify <code>export_rendered_client</code>'s <code>Result</code> argument (round 1a cleanup, left open).</li>
+    <li>Measure the startup bench on an idle machine and update the Performance page's numbers.</li>
+    <li>Add a binary-size figure to the Performance page (R28 named it; not measured).</li>
+    <li>R35 outreach after release: awesome-axum, users.rust-lang.org, r/rust (plan spec R35).</li>
+  </ul>
+
   <h2 id="commits">Commits</h2>
-  <p>{one short sha and subject per line in a pre, or the line that the work is uncommitted}</p>
+  <pre>COMMITSBLOCK</pre>
 </main>
 </body>
 </html>
