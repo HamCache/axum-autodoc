@@ -150,7 +150,9 @@
             "extra-impls"
           ],
           "tests": "R13",
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "alloc-tests": {
           "files": [
@@ -399,6 +401,16 @@
           "tag": "builder · compat-ports · try 1",
           "event": "start",
           "at": "2026-12-04T02:00:40.645Z"
+        },
+        {
+          "tag": "builder · docs-page-sri · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:04:58.721Z"
+        },
+        {
+          "tag": "builder · syn3-macros · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:05:14.955Z"
         }
       ],
       "rounds": {},
@@ -457,6 +469,11 @@
           "q": "Lead's choice: compat-ports cannot bind port 0 because each served example's main() binds a literal port and the test include!s it. Env var, fn app() split, or only fail on bind error?",
           "recommend": "Split each of the 8 examples into a router-building fn and a main that binds the same literal: cargo run --example is unchanged, the example reads like ordinary axum code (no env var for users to learn), and the test binds port 0 itself. compat-ports gets those 8 example files; readme-hello, which owns examples/ later, is held until compat-ports has merged.",
           "answer": "lead: fn split; readme-hello held behind compat-ports"
+        },
+        {
+          "q": "Lead's choice: the SRI hashes came from npm package files because the proxy refuses cdn.jsdelivr.net and unpkg.com; a wrong hash breaks the default docs page. Ship them?",
+          "recommend": "Ship, guarded: startup-bench also adds .github/workflows/sri.yml, which fetches each pinned URL and fails unless its sha384 equals the constant in docs_page.rs, so CI with network checks them before any release; the PR body asks the maintainer to see that job green before merging.",
+          "answer": "lead: ship with the CI check"
         }
       ]
     }

@@ -15,3 +15,8 @@ merged diagnostics on team/release-0-3-5: a360a6f2e830c2ddc037b48acce5b734c2c38a
   axum-autodoc/tests/ui/fail/tuple_extractor.stderr
   axum-autodoc/tests/ui/fail/typed_handler_with_undocumented_response.rs
   axum-autodoc/tests/ui/fail/typed_handler_with_undocumented_response.stderr
+suite: green
+piece: diagnostics merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-diagnostics and team/release-0-3-5--diagnostics
+landed
+exit 0

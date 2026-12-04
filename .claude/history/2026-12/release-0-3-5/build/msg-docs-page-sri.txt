@@ -1,0 +1,6 @@
+Pin the default docs page scripts with subresource integrity
+
+The default Scalar script and Swagger script and stylesheet now carry
+integrity and crossorigin attributes, so a tampered CDN file is refused
+by the browser. A custom cdn or version keeps today's markup, since its
+bytes are unknown. The hashes come from the pinned npm package files.
