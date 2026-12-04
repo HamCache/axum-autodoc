@@ -63,6 +63,8 @@ pub fn document<S: Clone + Send + Sync + 'static>(
     router: &axum_autodoc::ApiRouter<S>,
 ) -> axum_autodoc::openapi::Document {
     let document = router.document();
+    #[cfg(feature = "ts")]
+    pin_typescript_client(&document);
     compat::pin_document(&serde_json::to_string(&document).unwrap());
     document
 }
@@ -511,4 +513,42 @@ mod compat {
             pin_text(body);
         }
     }
+}
+
+#[cfg(all(feature = "ts", not(autodoc_disabled)))]
+fn pin_typescript_client(document: &axum_autodoc::openapi::Document) {
+    const RUNTIME: &str = include_str!("../../src/adapters/outbound/typescript/runtime.ts");
+    const INHERITED: &[&str] = &[
+        "constructor",
+        "hasOwnProperty",
+        "isPrototypeOf",
+        "propertyIsEnumerable",
+        "toLocaleString",
+        "toString",
+        "valueOf",
+        "__defineGetter__",
+        "__defineSetter__",
+        "__lookupGetter__",
+        "__lookupSetter__",
+        "__proto__",
+    ];
+    let client = axum_autodoc::typescript_client(document);
+    let text = serde_json::to_string(document).unwrap();
+    let carries_inherited_name = INHERITED
+        .iter()
+        .any(|name| text.contains(&format!("\"{name}\"")));
+    if carries_inherited_name {
+        return;
+    }
+    assert!(
+        client.contains(&format!("{RUNTIME}\n")),
+        "the client's runtime part differs from the one every client carried before"
+    );
+    assert!(
+        !client.contains("export const reviveOwnObject")
+            && !client.contains("export const reviveOwnVariants")
+            && !client.contains("reviveOwnObject({")
+            && !client.contains("reviveOwnVariants(["),
+        "a document with no inherited name got an own-property helper"
+    );
 }

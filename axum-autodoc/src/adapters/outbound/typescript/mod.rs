@@ -5,6 +5,7 @@ use crate::domain::{ClientRenderer, Document};
 use std::fmt::Write;
 
 const RUNTIME: &str = include_str!("runtime.ts");
+const RUNTIME_OWN: &str = include_str!("runtime_own.ts");
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TypeScriptRenderer;
@@ -23,8 +24,13 @@ impl ClientRenderer for TypeScriptRenderer {
             );
         }
         out.push_str(RUNTIME);
+        let (client, own_helpers) = client::render_client(document);
+        if own_helpers {
+            out.push('\n');
+            out.push_str(RUNTIME_OWN);
+        }
         out.push('\n');
-        out.push_str(&client::render_client(document));
+        out.push_str(&client);
         out
     }
 }

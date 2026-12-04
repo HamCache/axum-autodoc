@@ -5,6 +5,7 @@ use std::fmt::Write;
 pub const SCALAR_VERSION: &str = "1.79.0";
 pub const SWAGGER_VERSION: &str = "5.35.0";
 
+const SCALAR_THEME: &str = include_str!("scalar-theme.css");
 const SCALAR_SRI: &str = "sha384-L1JnNDE1YhW1+DtFBec/sNUonpzUXyLvYkF21NCjmni3yu/untPXTfk5aDHn3a+h";
 const SWAGGER_CSS_SRI: &str =
     "sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I";
@@ -32,7 +33,7 @@ pub struct ScalarRenderer {
     pub version: String,
     /// The full URL of the Scalar script, replacing the default CDN URL.
     pub cdn: Option<String>,
-    /// Scalar configuration passed to `Scalar.createApiReference`. The page sets `url` (or `content` when the document is embedded) itself, over any value here.
+    /// Scalar configuration passed to `Scalar.createApiReference`. With neither `theme` nor `customCss` set, the page adds a soft light and dark palette. The page sets `url` (or `content` when the document is embedded) itself, over any value here.
     pub configuration: Map<String, Value>,
 }
 
@@ -107,6 +108,10 @@ impl DocsRenderer for ScalarRenderer {
             String::new()
         };
         let mut configuration = self.configuration.clone();
+        if !configuration.contains_key("theme") && !configuration.contains_key("customCss") {
+            configuration.insert("theme".into(), Value::String("none".into()));
+            configuration.insert("customCss".into(), Value::String(SCALAR_THEME.into()));
+        }
         match embedded(page) {
             Some(spec) => configuration.insert("content".into(), spec),
             None => configuration.insert("url".into(), Value::String(page.spec_url.clone())),

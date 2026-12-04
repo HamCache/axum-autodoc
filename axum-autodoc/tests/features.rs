@@ -5,7 +5,9 @@ mod common;
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum_autodoc::{ApiRouter, Detail, NoContent, OpenApi, Provider, SwaggerRenderer};
+use axum_autodoc::{
+    ApiRouter, Detail, NoContent, OpenApi, Provider, ScalarRenderer, SwaggerRenderer,
+};
 use common::{get, spec};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -159,4 +161,87 @@ async fn embeds_the_spec_in_the_page() {
     assert_eq!(swagger.status, StatusCode::OK);
     assert!(swagger.body.contains(r#""spec":{"#));
     assert!(swagger.body.contains("/dark.css"));
+}
+
+const PALETTE_MARKER: &str = "--scalar-color-accent";
+
+async fn scalar_page(renderer: ScalarRenderer) -> String {
+    get(
+        &app(OpenApi::new().provider(Provider::Scalar(renderer))),
+        "/openapi",
+    )
+    .await
+    .body
+}
+
+#[tokio::test]
+async fn scalar_default_page_carries_the_soft_palette() {
+    let body = scalar_page(ScalarRenderer::default()).await;
+    assert!(body.contains(r#""theme":"none""#));
+    assert!(body.contains(r#""customCss":"#));
+    assert!(body.contains(PALETTE_MARKER));
+    assert!(body.contains(".light-mode"));
+    assert!(body.contains(".dark-mode"));
+}
+
+async fn scalar_configuration(renderer: ScalarRenderer) -> Result<serde_json::Value, String> {
+    let body = scalar_page(renderer).await;
+    let argument = body
+        .split("Scalar.createApiReference('#app', ")
+        .nth(1)
+        .and_then(|rest| rest.split("</script>").next())
+        .and_then(|rest| rest.strip_suffix(')'))
+        .ok_or("the page does not call Scalar.createApiReference")?;
+    serde_json::from_str(argument).map_err(|e| format!("the argument is not JSON: {e}"))
+}
+
+#[tokio::test]
+async fn scalar_default_page_carries_a_background_gradient_in_both_modes() -> Result<(), String> {
+    let configuration = scalar_configuration(ScalarRenderer::default()).await?;
+    let css = configuration["customCss"]
+        .as_str()
+        .ok_or("the default page carries no customCss")?
+        .replace(char::is_whitespace, "");
+    for mode in [".light-mode{", ".dark-mode{"] {
+        let block = css
+            .split(mode)
+            .nth(1)
+            .and_then(|rest| rest.split('}').next())
+            .ok_or_else(|| format!("customCss has no {mode} block"))?;
+        assert!(
+            block.contains("--axum-page-gradient:linear-gradient("),
+            "{mode} block sets no page gradient: {block}"
+        );
+    }
+    assert!(css.contains("var(--axum-page-gradient)"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn scalar_default_page_hands_the_palette_to_scalar_unchanged() -> Result<(), String> {
+    let configuration = scalar_configuration(ScalarRenderer::default()).await?;
+    assert_eq!(
+        configuration["customCss"],
+        include_str!("../src/adapters/outbound/scalar-theme.css")
+    );
+    assert_eq!(configuration["theme"], "none");
+    Ok(())
+}
+
+#[tokio::test]
+async fn scalar_user_theme_replaces_the_palette() {
+    let body = scalar_page(ScalarRenderer::default().config("theme", "purple")).await;
+    assert!(body.contains(r#""theme":"purple""#));
+    assert!(!body.contains(r#""theme":"none""#));
+    assert!(!body.contains(PALETTE_MARKER));
+    assert!(!body.contains(r#""customCss""#));
+}
+
+#[tokio::test]
+async fn scalar_user_css_replaces_the_palette() {
+    let body =
+        scalar_page(ScalarRenderer::default().config("customCss", "body { margin: 0 }")).await;
+    assert!(body.contains(r#""customCss":"body { margin: 0 }""#));
+    assert!(!body.contains(PALETTE_MARKER));
+    assert!(!body.contains(r#""theme":"none""#));
 }

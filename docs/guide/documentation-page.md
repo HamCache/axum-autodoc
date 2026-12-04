@@ -92,6 +92,8 @@ async fn health() -> &'static str {
 
 Scalar is the default, pinned to `@scalar/api-reference` 1.79.0. Swagger UI uses `swagger-ui-dist` 5.35.0. Both versions are pinned so a new CDN release cannot break your page.
 
+The default Scalar page uses a soft light and dark palette that follows the visitor's system setting, and Scalar's own light and dark toggle keeps working. Set `.config("theme", "purple")` or any other Scalar theme, or `.config("customCss", "...")`, and the page uses exactly that instead, with no palette added.
+
 ```rust
 vec![
     Provider::scalar(),

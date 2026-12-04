@@ -1,36 +1,34 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
-use std::future::Future;
-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
-use std::pin::pin;
-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
-use std::task::{Context, Poll, Waker};
-
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
 #[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
-fn poll_ready<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    let mut cx = Context::from_waker(Waker::noop());
-    match future.as_mut().poll(&mut cx) {
-        Poll::Ready(output) => output,
-        Poll::Pending => panic!("the future was not ready on its first poll"),
-    }
-}
+mod support {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
 
-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
-fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
-    let before = dhat::HeapStats::get().total_blocks;
-    let output = call();
-    let after = dhat::HeapStats::get().total_blocks;
-    (after - before, output)
+    pub fn poll_ready<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        let mut cx = Context::from_waker(Waker::noop());
+        match future.as_mut().poll(&mut cx) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future was not ready on its first poll"),
+        }
+    }
+
+    pub fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
+        let before = dhat::HeapStats::get().total_blocks;
+        let output = call();
+        let after = dhat::HeapStats::get().total_blocks;
+        (after - before, output)
+    }
 }
 
 #[cfg(feature = "garde")]
 mod extractors {
-    use super::{blocks, poll_ready};
+    use super::support::{blocks, poll_ready};
     use axum::extract::FromRequestParts;
     use axum::http::Request;
     use axum::http::request::Parts;
@@ -90,7 +88,7 @@ mod extractors {
 
 #[cfg(feature = "jwt")]
 mod auth {
-    use super::{blocks, poll_ready};
+    use super::support::{blocks, poll_ready};
     use axum::extract::FromRequestParts;
     use axum::http::Request;
     use axum_autodoc::{Auth, JwtKeys};
@@ -130,7 +128,7 @@ mod auth {
 
 #[cfg(not(autodoc_disabled))]
 mod docs {
-    use super::{blocks, poll_ready};
+    use super::support::{blocks, poll_ready};
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum_autodoc::ApiRouter;

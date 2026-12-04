@@ -30,3 +30,5 @@ jobs:
       - uses: actions/checkout@v5
       - name: Pinned CDN files match the integrity hashes in docs_page.rs
         run: bench/check-sri.sh
+      - name: Pinned CDN files answer cross-origin requests (integrity needs CORS)
+        run: bench/check-sri.sh --cors

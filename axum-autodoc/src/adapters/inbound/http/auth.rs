@@ -115,12 +115,10 @@ where
         parts: &mut Parts,
         state: &S,
     ) -> impl Future<Output = Result<Option<Self>, Self::Rejection>> + Send {
-        let bearer = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|header| header.split_once(' '))
-            .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"));
+        let bearer = parts.headers.get(AUTHORIZATION).is_some_and(|value| {
+            let bytes = value.as_bytes();
+            bytes.len() > 6 && bytes[..6].eq_ignore_ascii_case(b"bearer") && bytes[6] == b' '
+        });
         let result = if bearer {
             authenticate(parts, state).map(Some)
         } else {

@@ -108,17 +108,8 @@ impl PublishService {
         Ok(renderer.render(document))
     }
 
-    pub fn export_spec(&self, spec: &str, target: &str) -> Result<(), ArtifactWriteError> {
-        self.writer.write(target, spec)
-    }
-
-    pub fn export_rendered_client(
-        &self,
-        rendered: Result<&str, ClientDisabled>,
-        target: &str,
-    ) -> Result<(), ExportClientError> {
-        self.writer.write(target, rendered?)?;
-        Ok(())
+    pub fn export(&self, text: &str, target: &str) -> Result<(), ArtifactWriteError> {
+        self.writer.write(target, text)
     }
 }
 
@@ -237,7 +228,7 @@ mod tests {
         let s = service(Arc::clone(&writer), true);
         let source = s.client(&document("API"));
         assert_eq!(
-            s.export_rendered_client(source.as_deref().map_err(Clone::clone), "web/api.ts"),
+            s.export(source.as_deref().unwrap_or_default(), "web/api.ts"),
             Ok(())
         );
         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
@@ -251,7 +242,7 @@ mod tests {
     fn exports_spec_through_writer() {
         let writer = Arc::new(MemoryWriter::default());
         let s = service(Arc::clone(&writer), false);
-        assert_eq!(s.export_spec("{}", "api/openapi.json"), Ok(()));
+        assert_eq!(s.export("{}", "api/openapi.json"), Ok(()));
         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
         assert_eq!(
             files,
@@ -266,24 +257,20 @@ mod tests {
             ..MemoryWriter::default()
         });
         assert!(matches!(
-            service(failing, false).export_spec("{}", "a.json"),
+            service(failing, false).export("{}", "a.json"),
             Err(ArtifactWriteError { .. })
         ));
     }
 
     #[test]
-    fn export_reports_disabled_and_write_errors() {
-        assert_eq!(
-            service(Arc::default(), false).export_rendered_client(Err(ClientDisabled), "a.ts"),
-            Err(ExportClientError::Disabled(ClientDisabled))
-        );
+    fn export_reports_write_errors() {
         let failing = Arc::new(MemoryWriter {
             fail: true,
             ..MemoryWriter::default()
         });
         assert!(matches!(
-            service(failing, true).export_rendered_client(Ok("x"), "a.ts"),
-            Err(ExportClientError::Write(_))
+            service(failing, true).export("x", "a.ts"),
+            Err(ArtifactWriteError { .. })
         ));
     }
 }

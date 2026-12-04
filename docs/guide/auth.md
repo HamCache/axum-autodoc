@@ -101,6 +101,8 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
 | no `Authorization` header                    | `401`     | `None`            |
 | a scheme other than `Bearer`                 | `401`     | `None`            |
 | invalid, expired or not yet valid bearer token | `401`   | `401`             |
+| `Bearer ` followed by bytes that are not ASCII text | `401` | `401`          |
+| a header that is not ASCII text, with no `Bearer ` scheme | `401` | `None`   |
 
 ## What gets documented
 

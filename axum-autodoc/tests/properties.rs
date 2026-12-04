@@ -1,27 +1,26 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 #[cfg(any(feature = "jwt", feature = "garde"))]
-use axum::http::HeaderValue;
-#[cfg(any(feature = "jwt", feature = "garde"))]
-use proptest::prelude::*;
+mod support {
+    use axum::http::HeaderValue;
+    use proptest::prelude::*;
 
-#[cfg(any(feature = "jwt", feature = "garde"))]
-fn runtime() -> tokio::runtime::Runtime {
-    tokio::runtime::Builder::new_current_thread()
-        .build()
-        .unwrap()
-}
+    pub fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+    }
 
-#[cfg(any(feature = "jwt", feature = "garde"))]
-fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
-    prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
-        HeaderValue::from_bytes(bytes).is_ok()
-    })
+    pub fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
+        prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
+            HeaderValue::from_bytes(bytes).is_ok()
+        })
+    }
 }
 
 #[cfg(feature = "jwt")]
 mod bearer {
-    use super::{header_bytes, runtime};
+    use super::support::{header_bytes, runtime};
     use axum::Json;
     use axum::body::Body;
     use axum::extract::FromRef;
@@ -150,7 +149,7 @@ mod bearer {
 
 #[cfg(feature = "garde")]
 mod inputs {
-    use super::{header_bytes, runtime};
+    use super::support::{header_bytes, runtime};
     use axum::extract::FromRequestParts;
     use axum::http::HeaderValue;
     use axum::http::request::Parts;

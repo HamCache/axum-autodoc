@@ -4,7 +4,7 @@ summary: What axum-autodoc 0.3.5 changed, the choices behind it and what stays o
 sources: []
 updated: 2026-12-04
 ---
-axum-autodoc 0.3.5 is a performance, diagnostics and documentation release. No public item is removed or renamed, and generated documents and clients stay byte-identical to 0.3.4, except that a `__proto__` property or route segment is now written as a computed key in the TypeScript client.
+axum-autodoc 0.3.5 is a performance, diagnostics and documentation release. No public item is removed or renamed, and generated documents and clients stay byte-identical to 0.3.4, except that a `__proto__` property or route segment is now written as a computed key in the TypeScript client, a client carrying a field or required variant key named like an `Object.prototype` member changes (see below), and the default Scalar page's HTML changes.
 
 ## Decisions
 
@@ -20,13 +20,16 @@ axum-autodoc 0.3.5 is a performance, diagnostics and documentation release. No p
 - Two schema copies stay in `document()`: removing them changed no measured number worth the risk.
 - Every exported error type carries a tested rustdoc example.
 
+- The TypeScript client tells an absent field or variant key named like an `Object.prototype` member (`toString`, `constructor`) from an inherited one. Each reviver carries a bit saying it calls an own-property helper, and `runtime_own.ts` is appended only when the written client calls one, so other clients keep their bytes. The `__proto__` follow-up was closed as not a bug: `JSON.parse` makes it an own data property (measured; decided 2026-12-04).
+- The default Scalar page ships a soft light and dark palette with a page-background gradient, applied as `theme: "none"` plus `customCss` only when the user sets neither `theme` nor `customCss`. It is a default and not an option, so there is nothing new to learn; every text colour keeps 4.5:1 contrast or more (decided 2026-12-04).
+- The SRI workflow also fails unless each pinned CDN file answers with an `access-control-allow-origin` header (`bench/check-sri.sh --cors`).
+- The Performance page holds every number measured in this release, each with its commit, machine and runs, including the binary size.
+
 ## Known behaviour documented, not changed
 
-`Option<Auth<C>>` reads a bare `Bearer` header from an HTTP client as no token (`None`), and a header value that is not ASCII text the same way. A header built in a test as `Bearer ` (with the trailing space) is refused with `MissingCredentials`, because hyper's parser trims it in a real request.
+`Option<Auth<C>>` reads a bare `Bearer` header from an HTTP client as no token (`None`). A header value that is not ASCII text and starts with the `Bearer` scheme is now refused with the 401 `Auth<C>` gives, as the `nbf` change was; other non-ASCII values stay `None` (changed 2026-12-04, listed under Security in the CHANGELOG). A header built in a test as `Bearer ` (with the trailing space) is refused with `MissingCredentials`, because hyper's parser trims it in a real request.
 
 ## Open follow-ups
 
-- The TypeScript runtime's `reviveObject` should ignore an inherited `__proto__` (`Object.hasOwn`), with a client fixture recapture.
-- Refuse a non-ASCII bearer header under `Option<Auth<C>>` instead of treating it as anonymous.
-- Measure the startup bench on an idle machine and update the Performance page.
-- Add a binary-size figure to the Performance page.
+- Post the outreach drafts (awesome-axum entry, users.rust-lang.org post, r/rust post) once 0.3.5 is on crates.io: posting is the maintainer's call.
+- The SRI CORS step has not run against the real CDN, since the build machine could not reach it; watch the first CI run.

@@ -1274,14 +1274,20 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let router = self.router.merge(docs_router);
 
         let client_export = match (&self.openapi.export_ts, &client) {
-            (Some(target), Some(rendered)) if exports => publish
-                .export_rendered_client(rendered.as_deref().map_err(Clone::clone), target)
+            (Some(target), Some(rendered)) if exports => rendered
+                .as_deref()
+                .map_err(|disabled| ExportClientError::from(disabled.clone()))
+                .and_then(|source| {
+                    publish
+                        .export(source, target)
+                        .map_err(ExportClientError::from)
+                })
                 .map_err(FinishError::from),
             _ => Ok(()),
         };
         let spec_export = match &self.openapi.export_spec {
             Some(target) if exports => publish
-                .export_spec(&spec, target)
+                .export(&spec, target)
                 .map_err(|error| FinishError::from(ExportClientError::from(error))),
             Some(_) | None => Ok(()),
         };
@@ -1476,5 +1482,26 @@ mod tests {
         counters::reset();
         let _ = ApiRouter::<()>::new().test_client(());
         assert_eq!(counters::documents(), 1);
+    }
+}
+
+#[cfg(all(test, not(feature = "ts")))]
+mod tests_without_client {
+    use super::*;
+
+    #[test]
+    fn export_without_a_client_renderer_reports_disabled() {
+        let target = std::env::temp_dir()
+            .join(format!("axum-autodoc-disabled-{}.ts", std::process::id()))
+            .display()
+            .to_string();
+        let result = ApiRouter::<()>::new()
+            .openapi(OpenApi::new().export_ts(&target).export_in_release(true))
+            .try_finish(());
+        assert!(matches!(
+            result,
+            Err(FinishError::Export(ExportClientError::Disabled(_)))
+        ));
+        assert!(!std::path::Path::new(&target).exists());
     }
 }
