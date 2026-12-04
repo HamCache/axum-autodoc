@@ -363,6 +363,15 @@
           "wave": 5,
           "outcome": "merged",
           "tries": 1
+        },
+        "fix-route-details": {
+          "files": [
+            "docs/guide/route-details.md"
+          ],
+          "dependsOn": [],
+          "tests": "lead cleanup: fix-round-1d's contract note, the map_router collision line",
+          "late": true,
+          "wave": 1
         }
       },
       "order": [
@@ -389,7 +398,8 @@
         "fix-round-1c",
         "fix-r29-error-docs",
         "fix-round-1d",
-        "fix-round-1e"
+        "fix-round-1e",
+        "fix-route-details"
       ],
       "agents": [
         {
@@ -691,6 +701,11 @@
           "tag": "builder · fix-round-1e · try 1",
           "event": "end",
           "at": "2026-12-04T03:23:05.567Z"
+        },
+        {
+          "tag": "builder · fix-round-1d · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:28:10.760Z"
         }
       ],
       "rounds": {

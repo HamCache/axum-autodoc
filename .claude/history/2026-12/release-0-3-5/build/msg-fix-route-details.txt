@@ -1,0 +1,5 @@
+Route details: a map_router collision panics only for a GET
+
+The page said any path added through map_router that collides with a
+docs route is axum's panic. Only a GET does; a route with another
+method is merged onto the docs path without a warning.

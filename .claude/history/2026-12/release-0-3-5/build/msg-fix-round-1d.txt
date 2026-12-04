@@ -1,0 +1,10 @@
+Fix round 1d: changelog links and claims, docs-route collisions, README
+
+The changelog gains its 0.3.5 compare link, states the startup range,
+the semver baseline and the __proto__ exception as they are, and lists
+the guide text added for what the crate already did. The existing-app
+and troubleshooting pages say a map_router route on a docs path panics
+only for a GET. The users example names its fourth variable, the
+README's router snippet is taken from a compiled example and its garde
+row names Headers and Cookies, and a test keeps the crate page's hello
+program equal to examples/hello.rs.
