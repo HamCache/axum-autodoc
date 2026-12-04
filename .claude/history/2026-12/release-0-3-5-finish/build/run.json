@@ -216,7 +216,9 @@
           ],
           "tests": "round 2b findings 1 and 2: every size on the page re-measured at the final code commit and named",
           "late": true,
-          "wave": 6
+          "wave": 6,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-ts-own-bits": {
           "files": [
