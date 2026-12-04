@@ -1,3 +1,8 @@
 team-git: waiting up to 7200 s for land --piece fix-export-dedupe (pid 3314, since 2026-12-04T10:07:23.406Z)
 merged perf-page-all on team/release-0-3-5-finish: 34c69a0017c6dc7cbb9be2954b9adbf1b6841bbc. Files:
   docs/guide/performance.md
+suite: green
+piece: perf-page-all merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-perf-page-all and team/release-0-3-5-finish--perf-page-all
+landed
+exit 0

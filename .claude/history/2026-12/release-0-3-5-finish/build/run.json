@@ -93,7 +93,9 @@
           ],
           "tests": "every performance number measured in 0.3.5 on the page, each with its source, machine and runs; check:snippets",
           "late": true,
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "scalar-theme": {
           "files": [
@@ -108,7 +110,9 @@
           ],
           "tests": "the default Scalar page carries the soft light and dark palette; a user's theme or customCss replaces it; screenshots in light and dark from a locally served Scalar 1.79.0",
           "late": true,
-          "wave": 3
+          "wave": 3,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-ts-own": {
           "files": [
