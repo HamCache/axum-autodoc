@@ -169,6 +169,19 @@
           "tests": "a soft background gradient in light and dark; text and method colours 4.5:1 or more at both ends of the gradient; screenshots in both modes",
           "late": true,
           "wave": 4
+        },
+        "fix-ts-own-flag": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/typescript/client.rs",
+            "axum-autodoc/tests/typescript_runtime.rs"
+          ],
+          "dependsOn": [
+            "fix-ts-own",
+            "ts-proto-revive"
+          ],
+          "tests": "round 2a finding 1: own-helper flag set only by revivers written into the client; scaffold zz-r2a-own-flag red then green",
+          "late": true,
+          "wave": 3
         }
       },
       "order": [
@@ -184,7 +197,8 @@
         "fix-ts-own",
         "fix-sri-cors",
         "fix-export-dedupe",
-        "scalar-gradient"
+        "scalar-gradient",
+        "fix-ts-own-flag"
       ],
       "agents": [
         {
@@ -371,6 +385,16 @@
           "tag": "reviewer · round-2b · try 1",
           "event": "start",
           "at": "2026-12-04T10:51:08.076Z"
+        },
+        {
+          "tag": "reviewer · round-2a · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:54:10.400Z"
+        },
+        {
+          "tag": "builder · fix-ts-own-flag · try 1",
+          "event": "start",
+          "at": "2026-12-04T10:54:23.623Z"
         }
       ],
       "rounds": {

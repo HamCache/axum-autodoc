@@ -1,0 +1,68 @@
+#![cfg(all(feature = "ts", not(autodoc_disabled)))]
+#![allow(clippy::unwrap_used)]
+
+use axum_autodoc::openapi::{Document, Info, Json as Value, Method, Operation, Response};
+use axum_autodoc::typescript_client;
+
+fn timestamp() -> Value {
+    Value::object([
+        ("type", Value::string("string")),
+        ("format", Value::string("date-time")),
+    ])
+}
+
+fn stamp() -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object([("toString", timestamp())])),
+    ])
+}
+
+fn string_response() -> Response {
+    Response::with_content(
+        "OK",
+        "application/json",
+        Value::object([("type", Value::string("string"))]),
+    )
+}
+
+#[test]
+fn request_only_inherited_date_field_appends_no_own_runtime() {
+    let mut doc = Document::new(Info::default());
+    doc.components.schemas.insert("Stamp".into(), stamp());
+    let mut post = Operation::default();
+    post.set_request_body(
+        "application/json",
+        Value::object([("$ref", Value::string("#/components/schemas/Stamp"))]),
+        true,
+    );
+    post.add_response(200, string_response());
+    doc.paths
+        .entry("/stamp".into())
+        .or_default()
+        .insert(Method::Post, post);
+    let client = typescript_client(&doc);
+    assert!(!client.contains("reviveOwnObject({"), "{client}");
+    assert!(
+        !client.contains("export const reviveOwnObject"),
+        "runtime_own.ts appended to a client that calls no own-property helper"
+    );
+}
+
+#[test]
+fn unreached_component_appends_no_own_runtime() {
+    let mut doc = Document::new(Info::default());
+    doc.components.schemas.insert("Stamp".into(), stamp());
+    let mut get = Operation::default();
+    get.add_response(200, string_response());
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    let client = typescript_client(&doc);
+    assert!(!client.contains("reviveOwnObject({"), "{client}");
+    assert!(
+        !client.contains("export const reviveOwnObject"),
+        "runtime_own.ts appended to a client that calls no own-property helper"
+    );
+}

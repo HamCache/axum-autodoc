@@ -1,0 +1,1 @@
+[{"piece":"fix-ts-own-flag","files":["axum-autodoc/src/adapters/outbound/typescript/client.rs","axum-autodoc/tests/typescript_runtime.rs"],"dependsOn":["fix-ts-own"],"tests":"round 2a finding 1: own-helper flag set only by revivers written into the client; scaffold zz-r2a-own-flag red then green"}]
