@@ -122,7 +122,9 @@
           ],
           "tests": "round 1 findings a1 a2 a3 and the object_helper cleanup; scaffold zz-r1a-inherited red then green",
           "late": true,
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-sri-cors": {
           "files": [
@@ -328,6 +330,16 @@
           "tag": "builder · scalar-theme · try 1",
           "event": "end",
           "at": "2026-12-04T10:24:11.984Z"
+        },
+        {
+          "tag": "builder · fix-sri-cors · try 2",
+          "event": "start",
+          "at": "2026-12-04T10:27:40.227Z"
+        },
+        {
+          "tag": "builder · fix-sri-cors · try 2",
+          "event": "end",
+          "at": "2026-12-04T10:27:40.255Z"
         }
       ],
       "rounds": {
