@@ -142,6 +142,11 @@
           "tag": "builder · ts-proto-revive · try 2",
           "event": "start",
           "at": "2026-12-04T08:53:00.144Z"
+        },
+        {
+          "tag": "builder · test-support · try 1",
+          "event": "end",
+          "at": "2026-12-04T09:02:14.275Z"
         }
       ],
       "rounds": {},

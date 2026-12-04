@@ -1,0 +1,7 @@
+Write each test file's helper cfg once
+
+allocations.rs and properties.rs repeated one cfg predicate on every
+shared helper and import, so a new caller module had to edit each copy
+and a missed one failed only in a single-feature CI run. The helpers
+now live in one cfg-gated support module per file. Each file runs the
+same tests as before in every feature configuration.
