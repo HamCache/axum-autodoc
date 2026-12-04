@@ -218,6 +218,20 @@
           "tests": "round 2b findings 1 and 2: every size on the page re-measured at the final code commit and named",
           "late": true,
           "wave": 6
+        },
+        "fix-ts-own-bits": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/typescript/client.rs",
+            "axum-autodoc/tests/typescript_runtime.rs"
+          ],
+          "dependsOn": [
+            "fix-ts-own-flag",
+            "ts-proto-revive",
+            "fix-ts-own"
+          ],
+          "tests": "round 3a: revivers carry their own-helper bit with their text, so a dropped part drops its bit; scaffold zz-r3a-own-shadow red then green",
+          "late": true,
+          "wave": 4
         }
       },
       "order": [
@@ -236,7 +250,8 @@
         "scalar-gradient",
         "fix-ts-own-flag",
         "fix-review-2b",
-        "perf-page-final"
+        "perf-page-final",
+        "fix-ts-own-bits"
       ],
       "agents": [
         {
@@ -473,6 +488,16 @@
           "tag": "reviewer · round-3a · try 1",
           "event": "start",
           "at": "2026-12-04T11:24:01.967Z"
+        },
+        {
+          "tag": "reviewer · round-3a · try 1",
+          "event": "end",
+          "at": "2026-12-04T11:27:08.841Z"
+        },
+        {
+          "tag": "builder · fix-ts-own-bits · try 1",
+          "event": "start",
+          "at": "2026-12-04T11:27:24.180Z"
         }
       ],
       "rounds": {
@@ -579,6 +604,19 @@
               "what": "summary's byte-identity exception too broad and misses the Scalar page HTML",
               "route": "fix",
               "became": "fix-review-2b"
+            }
+          ]
+        },
+        "3": {
+          "verdict": "fix-then-ship (3a)",
+          "findings": [
+            {
+              "id": "r3a-1",
+              "severity": "correctness",
+              "where": "typescript/client.rs:173-249",
+              "what": "own-helper flag still set by sub-revivers computed then dropped (shadowed oneOf variants, socket path), so runtime_own.ts is appended to a client that calls no own helper; same class as r2a-1, came back after its fix (build)",
+              "route": "fix",
+              "became": "fix-ts-own-bits"
             }
           ]
         }

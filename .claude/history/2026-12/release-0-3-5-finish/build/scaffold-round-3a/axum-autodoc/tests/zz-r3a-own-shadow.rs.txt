@@ -1,0 +1,27 @@
+use axum_autodoc::openapi::{Document, Info, Json as Value, Method, Operation, Response};
+use axum_autodoc::typescript_client;
+
+fn obj(props: Vec<(&str, Value)>) -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object(props.into_iter().map(|(k, v)| (k.to_string(), v)))),
+    ])
+}
+
+#[test]
+fn shadowed_variant_with_inherited_date_field_appends_no_own_runtime() {
+    let stamp = Value::object([("type", Value::string("string")), ("format", Value::string("date-time"))]);
+    let strings = Value::object([("type", Value::string("array")), ("items", Value::object([("type", Value::string("string"))]))]);
+    let owned = Value::object([("type", Value::string("array")), ("items", obj(vec![("toString", stamp.clone())]))]);
+    let schema = Value::object([("oneOf", Value::Array(vec![owned, strings, stamp]))]);
+    let mut doc = Document::new(Info::default());
+    let mut get = Operation::default();
+    get.add_response(200, Response::with_content("OK", "application/json", schema));
+    doc.paths.entry("/item".into()).or_default().insert(Method::Get, get);
+    let client = typescript_client(&doc);
+    assert!(!client.contains("reviveOwnObject({"), "{client}");
+    assert!(
+        !client.contains("export const reviveOwnObject"),
+        "runtime_own.ts appended to a client that calls no own-property helper"
+    );
+}
