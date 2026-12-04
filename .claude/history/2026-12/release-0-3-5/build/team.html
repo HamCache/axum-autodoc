@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hamcache-format" content="2">
+<title>axum-autodoc 0.3.5: faster, complete, easiest to use — team run</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto;
+         padding: 0 1rem; line-height: 1.6; }
+  header { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding-bottom: .75rem; margin-bottom: 1.5rem; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+           font-size: .8rem; border: 1px solid currentColor; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding: .3rem .6rem; text-align: left; vertical-align: top; }
+  pre { overflow-x: auto; padding: .75rem; border-radius: 8px;
+        background: color-mix(in srgb, currentColor 8%, transparent); }
+  pre.mermaid { text-align: center; background: none; }
+  /* end shared core */
+  nav a { margin-right: .75rem; }
+  section.entry { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+                  border-radius: 8px; padding: .25rem 1rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>axum-autodoc 0.3.5: faster, complete, easiest to use</h1>
+  <nav><a href="../plan/spec.html">Spec</a> <a href="team.html">Team run</a> <a href="../prompt.md">Next session</a></nav>
+  <p><span class="badge">running</span> <time datetime="2026-12-04">2026-12-04</time> {one line: the task as the team took it, and the branch team/{slug}}</p>
+</header>
+<main>
+  <h2 id="task">Task</h2>
+  <p>{the task as the person typed it, then the lead's reading of it in one or two sentences}</p>
+  <h2 id="questions">Questions</h2>
+  <!-- team-record:questions -->
+<table>
+  <tr><th>Question</th><th>Recommendation</th><th>Answer</th></tr>
+  <tr><td>Commit policy</td><td>Commits on team/release-0-3-5, one per merged piece, squashed at a done close into one commit on the start branch</td><td>Given in the task: commit on the session branch claude/hamcache-axum-autodoc-update-buq37v (the start branch), push it and open a pull request, never merge. So the squash policy, then push and PR.</td></tr>
+  <tr><td>Scope and open questions Q0 to Q4</td><td>R1 to R35 with the spec's defaults</td><td>Accepted as recommended (plan adr.html D6): nbf ships as a security fix, axum-extra impls only where enabled features reach, compile-error text may change, no AI statement in the README.</td></tr>
+  <tr><td>Estimate and context end</td><td>20 builders, up to 2 retries each, a reviewer per round, a documenter; commit what passed and hand off the rest</td><td>Not asked: the maintainer said not to be asked (plan D5); the recommendation is taken.</td></tr>
+  <tr><td>Wave 1 concurrency (lead's choice)</td><td>Start every ready piece at once</td><td>Lead's choice: this machine has 4 cores and 15 GB, and 11 parallel Rust builds of the workspace would run out of memory, so wave 1 starts in two batches of 6 and 5, each builder with CARGO_BUILD_JOBS=2 and running only the tests its files touch; the full suite runs at each merge.</td></tr>
+</table>
+<!-- /team-record:questions -->
+  <h2 id="pieces">Pieces</h2>
+  <!-- team-record:pieces -->
+<table>
+  <tr><th>Piece</th><th>Files</th><th>Wave</th><th>Depends on</th><th>Tests it owns</th><th>Outcome</th><th>Tries</th></tr>
+  <tr><td><code>ts-client</code></td><td><code>axum-autodoc/src/adapters/outbound/typescript/client.rs</code>, <code>axum-autodoc/src/adapters/outbound/typescript/types.rs</code></td><td>1</td><td>none</td><td>R1, R19</td><td>pending</td><td></td></tr>
+  <tr><td><code>publish-once</code></td><td><code>axum-autodoc/src/adapters/inbound/http/router.rs</code>, <code>axum-autodoc/src/application/publish_service.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/test_client.rs</code></td><td>1</td><td>none</td><td>R2, R4, R9</td><td>pending</td><td></td></tr>
+  <tr><td><code>schema-registry</code></td><td><code>axum-autodoc/src/adapters/outbound/schemas/mod.rs</code>, <code>axum-autodoc/src/adapters/outbound/schemas/merge.rs</code>, <code>axum-autodoc/src/adapters/outbound/schemas/union.rs</code></td><td>1</td><td>none</td><td>R3, R5</td><td>pending</td><td></td></tr>
+  <tr><td><code>extractor-allocs</code></td><td><code>axum-autodoc/src/adapters/inbound/http/headers.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/multipart.rs</code></td><td>1</td><td>none</td><td>R6, R8</td><td>pending</td><td></td></tr>
+  <tr><td><code>jwt-auth</code></td><td><code>axum-autodoc/src/adapters/inbound/http/auth.rs</code>, <code>axum-autodoc/src/adapters/outbound/jwt.rs</code>, <code>axum-autodoc/src/domain/auth.rs</code>, <code>axum-autodoc/src/application/auth_service.rs</code></td><td>1</td><td>none</td><td>R7, R17</td><td>pending</td><td></td></tr>
+  <tr><td><code>generic-registration</code></td><td><code>axum-autodoc/src/adapters/inbound/http/routing.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/status.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/context.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/output.rs</code></td><td>1</td><td>none</td><td>R10</td><td>pending</td><td></td></tr>
+  <tr><td><code>syn3-macros</code></td><td><code>axum-autodoc-macros/Cargo.toml</code>, <code>axum-autodoc-macros/src/lib.rs</code></td><td>1</td><td>none</td><td>R11</td><td>pending</td><td></td></tr>
+  <tr><td><code>ci-and-floors</code></td><td><code>Cargo.toml</code>, <code>axum-autodoc/Cargo.toml</code>, <code>.github/workflows/ci.yml</code>, <code>.github/workflows/release.yml</code>, <code>.github/dependabot.yml</code>, <code>deny.toml</code></td><td>1</td><td>none</td><td>R12, R20</td><td>pending</td><td></td></tr>
+  <tr><td><code>docs-page-sri</code></td><td><code>axum-autodoc/src/adapters/outbound/docs_page.rs</code></td><td>1</td><td>none</td><td>R15</td><td>pending</td><td></td></tr>
+  <tr><td><code>extra-impls</code></td><td><code>axum-autodoc/src/adapters/inbound/http/extra.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/disabled/extra.rs</code></td><td>1</td><td>none</td><td>R14</td><td>pending</td><td></td></tr>
+  <tr><td><code>compat-ports</code></td><td><code>axum-autodoc/tests/document_compat.rs</code>, <code>axum-autodoc/tests/common/mod.rs</code></td><td>1</td><td>none</td><td>R21</td><td>pending</td><td></td></tr>
+  <tr><td><code>property-tests</code></td><td><code>axum-autodoc/tests/properties.rs</code></td><td>2</td><td><code>ci-and-floors</code></td><td>R22</td><td>pending</td><td></td></tr>
+  <tr><td><code>diagnostics</code></td><td><code>axum-autodoc/src/adapters/inbound/http/handler.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/input.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/output.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/typed_routing.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/disabled/typed_routing.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/disabled/docs.rs</code>, <code>axum-autodoc/tests/ui</code></td><td>2</td><td><code>generic-registration</code>, <code>extra-impls</code></td><td>R13</td><td>pending</td><td></td></tr>
+  <tr><td><code>alloc-tests</code></td><td><code>axum-autodoc/tests/allocations.rs</code></td><td>2</td><td><code>extractor-allocs</code>, <code>jwt-auth</code>, <code>publish-once</code>, <code>ci-and-floors</code></td><td>R23</td><td>pending</td><td></td></tr>
+  <tr><td><code>startup-bench</code></td><td><code>bench/</code>, <code>Cargo.toml</code>, <code>.github/workflows/perf.yml</code></td><td>2</td><td><code>ts-client</code>, <code>publish-once</code>, <code>schema-registry</code>, <code>ci-and-floors</code></td><td>R24</td><td>pending</td><td></td></tr>
+  <tr><td><code>readme-hello</code></td><td><code>README.md</code>, <code>axum-autodoc/examples/hello.rs</code>, <code>axum-autodoc/Cargo.toml</code>, <code>axum-autodoc/examples/</code></td><td>3</td><td><code>ci-and-floors</code>, <code>diagnostics</code>, <code>jwt-auth</code>, <code>docs-page-sri</code>, <code>extra-impls</code>, <code>startup-bench</code></td><td>R25, R32, R33</td><td>pending</td><td></td></tr>
+  <tr><td><code>guide-fixes</code></td><td><code>docs/guide/</code>, <code>docs/index.md</code></td><td>4</td><td><code>readme-hello</code></td><td>R16, R18, R26, R27, R30</td><td>pending</td><td></td></tr>
+  <tr><td><code>guide-new-pages</code></td><td><code>docs/guide/troubleshooting.md</code>, <code>docs/guide/production.md</code>, <code>docs/guide/performance.md</code>, <code>docs/guide/existing-app.md</code>, <code>docs/guide/migrating.md</code>, <code>docs/guide/upgrading.md</code>, <code>docs/guide/error-format.md</code>, <code>docs/guide/examples.md</code>, <code>docs/guide/glossary.md</code>, <code>docs/.vitepress/</code></td><td>4</td><td><code>readme-hello</code></td><td>R28</td><td>pending</td><td></td></tr>
+  <tr><td><code>rustdoc</code></td><td><code>axum-autodoc/src/lib.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/router.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/ws.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/config.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/rejection.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/validated.rs</code></td><td>4</td><td><code>publish-once</code>, <code>diagnostics</code>, <code>readme-hello</code></td><td>R29</td><td>pending</td><td></td></tr>
+  <tr><td><code>release-notes</code></td><td><code>CHANGELOG.md</code>, <code>Cargo.toml</code>, <code>axum-autodoc/Cargo.toml</code>, <code>axum-autodoc-macros/Cargo.toml</code>, <code>CONTRIBUTING.md</code></td><td>5</td><td><code>guide-fixes</code>, <code>guide-new-pages</code>, <code>rustdoc</code>, <code>property-tests</code>, <code>alloc-tests</code>, <code>compat-ports</code>, <code>syn3-macros</code>, <code>schema-registry</code></td><td>R31, release</td><td>pending</td><td></td></tr>
+</table>
+<!-- /team-record:pieces -->
+  <h2 id="rounds">Review rounds</h2>
+  <p>{each athena round: its start commit, each finding with its severity and what became of it}</p>
+  <h2 id="set-aside">Set aside</h2>
+  <p>{each piece held back, with the reason and the handoff that carries it; or the line that nothing was set aside}</p>
+  <h2 id="budget">Budget</h2>
+  <p>{agents started, elapsed time, the most working at once}</p>
+</main>
+</body>
+</html>

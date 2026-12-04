@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hamcache-format" content="2">
+<title>axum-autodoc 0.3.5: faster, complete, easiest to use — Spec</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto;
+         padding: 0 1rem; line-height: 1.6; }
+  header { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding-bottom: .75rem; margin-bottom: 1.5rem; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+           font-size: .8rem; border: 1px solid currentColor; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding: .3rem .6rem; text-align: left; vertical-align: top; }
+  pre { overflow-x: auto; padding: .75rem; border-radius: 8px;
+        background: color-mix(in srgb, currentColor 8%, transparent); }
+  pre.mermaid { text-align: center; background: none; }
+  /* end shared core */
+  nav a { margin-right: .75rem; }
+  section.entry { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+                  border-radius: 8px; padding: .25rem 1rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>axum-autodoc 0.3.5: faster, complete, easiest to use</h1>
+  <nav><a href="adr.html">ADR</a> <a href="spec.html">Spec</a> <a href="../prompt.md">Next session</a></nav>
+  <p><span class="badge">draft</span> The 0.3.5 patch release: a faster library that stays the easiest to use, with every gap found closed. Every item is a recommendation awaiting the maintainer (<a href="adr.html#d5">D5</a>).</p>
+</header>
+<main>
+  <h2 id="problem">Problem</h2>
+  <p>A team with a large API waits on startup: at 1,000 documented routes <code>finish()</code> takes about 42 s, almost all of it in building the TypeScript client, and the client is built even when it is not served. A user whose lockfile holds axum 0.8.0 to 0.8.3, or axum-extra 0.12.0 to 0.12.2 with <code>extra</code>, gets a build error inside the crate, although the manifest and README promise any 0.8.x. A handler with a type the crate cannot document fails with a generic <code>DocHandler&lt;_&gt;</code> trait-bound error that says nothing useful. A newcomer cannot paste the README's first snippet and run it, and several guide pages miss options, types and errors or say what the code does not do. The docs page loads its CDN script with no integrity check while being on by default in release builds.</p>
+
+  <h2 id="solution">Solution</h2>
+  <p>A patch release that makes startup scale linearly, trims the per-request and compile-time costs the crate adds, and closes every correctness, security, test, CI and documentation gap that can close without breaking a user, under one rule: nothing a user writes or reads changes, except that errors get clearer and docs get complete (<a href="adr.html#d1">D1</a>, <a href="adr.html#d2">D2</a>, <a href="adr.html#d3">D3</a>). What cannot ship in a patch is listed for 0.4 with its reason. Outreach follows the release and is the maintainer's to do (<a href="adr.html#d4">D4</a>).</p>
+
+  <h2 id="stories">User stories</h2>
+  <ol>
+    <li id="us1">As a developer of a large API, I want <code>finish()</code> to take well under a second at 1,000 routes, so that a restart or a test run does not wait on documentation.</li>
+    <li id="us2">As a developer, I want a documented route to cost no more per request than the plain axum extractor it wraps, so that I never trade speed for docs.</li>
+    <li id="us3">As a developer, I want the crate to add as little compile time and binary size as possible, so that my edit-compile loop stays fast.</li>
+    <li id="us4">As a developer whose handler uses a type the crate cannot document, I want a compile error that names the type and says what to do, so that I fix it in a minute.</li>
+    <li id="us5">As a developer on any axum 0.8.x my lockfile allows, I want the crate to build or cargo to pick a version that does, so that adding the crate never breaks my build.</li>
+    <li id="us6">As a newcomer, I want to paste one snippet, run it and see my docs page, so that I know in two minutes whether the crate fits.</li>
+    <li id="us7">As a user moving from utoipa or aide, I want a side-by-side guide, so that I can switch without guessing.</li>
+    <li id="us8">As an operator, I want the docs page to load only the script it was built for and to know how to hide or protect it in production, so that the docs do not open a hole.</li>
+    <li id="us9">As a maintainer, I want CI to catch a too-low dependency floor, a breaking API change, a vulnerable dependency and a performance regression, so that a patch release stays a patch.</li>
+  </ol>
+
+  <h2 id="scope">Scope</h2>
+  <p><strong>In</strong>, as recommendations R1 to R35 below, each awaiting the maintainer (<a href="adr.html#d5">D5</a>): startup, request path, compile time, correctness and compatibility, security, tests and CI, documentation, first impression.</p>
+  <p><strong>Out</strong> of 0.3.5, each kept for 0.4 or dropped, with its reason:</p>
+  <ul>
+    <li>Dropping <code>ts</code> from the default features (about 130 KB of code in every default binary): changes the defaults, a breaking change. 0.3.5 documents <code>default-features = false, features = ["macros"]</code> instead (R27).</li>
+    <li>Compact (not pretty-printed) spec JSON: changes the bytes of every served and exported spec (<a href="adr.html#d2">D2</a>).</li>
+    <li>A custom deserializer for <code>Headers&lt;T&gt;</code> instead of <code>serde_html_form</code> (about 330 ns more to win): risks changing which inputs are accepted.</li>
+    <li>Transforms through <code>serde_json::to_value</code> instead of a print-and-parse: could change number output when a crate in the user's build turns on serde_json's <code>arbitrary_precision</code>.</li>
+    <li><code>Params&lt;T&gt;</code> answering 500 instead of 400 for a wrong parameter count or an unsupported type, as axum does: a change of behaviour users may rely on.</li>
+    <li>A minimum HS256 secret length enforced at run time: rejects configurations that work today. 0.3.5 documents it (R18).</li>
+    <li>Removing the duplicate crates under all features (two <code>serde_html_form</code>, two digest stacks, syn 2 through axum-macros): each needs a downgrade or a feature removal.</li>
+    <li>Removing <code>serde_json</code> from the macros crate: measured, no gain (79.5 s against 79.4 s CPU).</li>
+    <li>Posting or announcing anything: the maintainer's (<a href="adr.html#d4">D4</a>).</li>
+  </ul>
+
+  <h2 id="requirements">Requirements</h2>
+  <p>Every recommendation below carries its own number; these hold for the release as a whole.</p>
+  <ul>
+    <li>Every compat fixture, every example's served document and every generated TypeScript client is byte-identical to 0.3.4 (<a href="adr.html#d2">D2</a>), except where an R item names the change.</li>
+    <li>cargo-semver-checks against 0.3.4 reports additions only.</li>
+    <li>The workspace builds and its tests pass on Rust 1.89 (the MSRV) and 1.100, and with <code>-Z direct-minimal-versions</code>.</li>
+    <li>At 1,000 documented routes (the startup bench of R24), <code>finish()</code> takes under 1 s in a release build; measured with the fixes, 250 to 330 ms against about 42 s today.</li>
+    <li>At 1,000 routes, <code>document()</code> takes under 100 ms; measured 73 to 75 ms with R3 against 128 to 135 ms today.</li>
+    <li>Per request, <code>Headers&lt;T&gt;</code> of two fields makes at most 7 allocations (16 today) and <code>Auth&lt;C&gt;</code> at most 7 (9 today, 7 for <code>jsonwebtoken::decode</code> called directly).</li>
+    <li>No new attribute, feature flag or setting is required for anything that worked in 0.3.4 (<a href="adr.html#d2">D2</a>).</li>
+  </ul>
+
+  <h2 id="design">Design</h2>
+  <p>The recommendations, grouped by what they change. Every measured number comes from the research runs on a shared 4-core machine with other builds running, so timings are noisy (medians of 5 to 9 runs); allocation counts and byte comparisons are exact. Each prototype and bench is kept in <a href="experiments/README.md">experiments/</a> and was checked against the original output with <code>cmp</code>. <em>Label</em>: measured, inferred or guess.</p>
+
+  <h3>A. Startup: building the document and the client</h3>
+  <table>
+    <tr><th>R</th><th>Change</th><th>Evidence</th><th>Gain</th><th>Recommendation</th></tr>
+    <tr><td>R1</td><td>The TypeScript reviver loop (<code>component_revivers</code> in the typescript client module) rescans every pending reviver over the whole growing client text on every pass and re-formats each name every check. Read the body once into a set of <code>revive_*</code> names and search only new text.</td><td>measured: this phase is 42,154 of 42,170 ms of the client render at 1,000 routes; growth about n<sup>2.8</sup></td><td><code>finish()</code> at 1,000 routes 42 s to 250 ms; at 100 routes 91 ms to a few ms; client byte-identical at 10, 100, 300, 1,000 routes, flat and nested</td><td>Recommend, first</td></tr>
+    <tr><td>R2</td><td>Render the client only when <code>client_path</code> is set (today the tuple in <code>finish</code> renders it before checking the path), and render it once when <code>export_ts</code> also writes it.</td><td>measured: same <code>finish()</code> time with and without the client route; export adds a second render (+1.7 s at 300 routes before R1)</td><td>One or two client renders saved</td><td>Recommend</td></tr>
+    <tr><td>R3</td><td>Index the schema registry once (encoded name to target) instead of scanning and re-encoding every name on every <code>$ref</code>.</td><td>measured</td><td><code>document()</code> at 1,000 routes 130 to 75 ms; merge 44 to 8 ms; byte-identical</td><td>Recommend</td></tr>
+    <tr><td>R4</td><td>Reuse work done twice: <code>embed_spec(true)</code> serializes the spec twice; <code>test_client</code> builds the document twice.</td><td>inferred from code; 9 to 12 ms at 1,000 routes for the spec</td><td>Shorter <code>finish</code> and test setup</td><td>Recommend</td></tr>
+    <tr><td>R5</td><td>Remove whole-copy clones inside <code>document()</code> (every endpoint copied, the whole component map cloned, each generator cloned) through a private consuming build, and replace the quadratic claimed-name scan in the union step with a reverse count, keeping the visit order.</td><td>measured cost 28 to 32 ms (absorb) and 7.5 to 11 ms (copy) at 1,000 routes; fix inferred</td><td>About 30 ms and one copy of every endpoint and schema at peak</td><td>Recommend, after R1 to R4</td></tr>
+  </table>
+
+  <h3>B. The request path</h3>
+  <p>Measured: <code>ApiRouter</code> hands each handler straight to axum's <code>MethodRouter</code> with no layer of its own; <code>Body</code>, <code>Query</code> and <code>Params</code> cost what plain axum plus garde costs; the docs routes cost what a static <code>Bytes</code> route costs. The extra cost sits in three extractors.</p>
+  <table>
+    <tr><th>R</th><th>Change</th><th>Evidence</th><th>Gain</th><th>Recommendation</th></tr>
+    <tr><td>R6</td><td><code>Headers&lt;T&gt;</code> rebuilds its name table on every request (an <code>Arc&lt;[String]&gt;</code>, a lowercased <code>BTreeMap</code>). Match header names case-insensitively against the static field names, last one winning as today; pre-size the buffers.</td><td>measured: 592 ns, 16 allocations, 1,143 B for 2 fields against 68 ns and 2 allocations by hand</td><td>16 to 7 allocations, 1,143 to 418 B, about 25 to 35 % faster; 116 lib and 28 header tests pass on the prototype</td><td>Recommend</td></tr>
+    <tr><td>R7</td><td><code>Auth&lt;C&gt;</code> boxes a verifier and copies the token per request. Decode the borrowed token through a crate-private path with the same parsing and the same rejection text.</td><td>measured: 9 allocations, 388 B</td><td>9 to 7 allocations, equal to calling jsonwebtoken directly</td><td>Recommend</td></tr>
+    <tr><td>R8</td><td>Small ones: pre-size <code>Cookies&lt;T&gt;</code> buffers; a case-insensitive prefix check instead of a lowercased copy of the content type in <code>Upload&lt;T&gt;</code>; store lowercased names in the flatten cache of <code>Headers&lt;T&gt;</code>, which takes a global read lock per request.</td><td>measured (one or two allocations each); lock contention inferred</td><td>One or two allocations each</td><td>Recommend</td></tr>
+    <tr><td>R9</td><td>Docs routes: compute a strong <code>ETag</code> once at <code>finish</code>, answer <code>If-None-Match</code> with 304, send <code>Cache-Control: no-cache</code>.</td><td>verified: no ETag, Cache-Control or compression today</td><td>Bandwidth on reload (8.7 KB spec and 16 KB client in the test router; 3.4 MB spec at 1,000 routes)</td><td>Recommend; additive headers</td></tr>
+  </table>
+
+  <h3>C. Compile time and binary size</h3>
+  <p>Measured on a downstream crate with 50 routes: plain axum 21.5 s clean release and 1.67 MB stripped; with axum-autodoc 34 to 51 s and 3.08 MB. <code>#[api]</code> itself costs about 470 B and a few hundred LLVM lines per route; the bulk is the library and schemars.</p>
+  <table>
+    <tr><th>R</th><th>Change</th><th>Evidence</th><th>Gain</th><th>Recommendation</th></tr>
+    <tr><td>R10</td><td>Move the non-generic part of route registration (<code>ApiMethodRouter::on</code>, <code>describe_moved</code>, the path and query parameter readers, the response describers taking <code>impl Fn</code>) out of the functions generic over the handler.</td><td>measured on a prototype: about 510 LLVM lines per route were copies</td><td>LLVM lines down 7.3 %, rebuild after touching a handler about 10 % faster, 25.7 KB smaller binary; document and client byte-identical</td><td>Recommend</td></tr>
+    <tr><td>R11</td><td>Port <code>axum-autodoc-macros</code> from syn 2 to syn 3.0.10 (two edits). With default features it is the only crate that pulls syn 2, while serde_derive, schemars_derive and others already pull syn 3.</td><td>measured: all 9 trybuild <code>.stderr</code> files identical, macro tests pass, documents byte-identical; syn 3 needs Rust 1.71</td><td>About 6 % less clean build time with default features; none with <code>extra</code> or <code>jwt</code>, whose deps keep syn 2</td><td>Recommend</td></tr>
+  </table>
+
+  <h3>D. Correctness and compatibility</h3>
+  <table>
+    <tr><th>R</th><th>Change</th><th>Evidence</th><th>Recommendation</th></tr>
+    <tr><td>R12</td><td>Declare the real floors: <code>axum = "0.8.4"</code> (<code>Router::reset_fallback</code> first appears there), add <code>routing</code> to the axum-extra features (0.12.0 to 0.12.2 fail without it), <code>tower</code> 0.5.2, <code>tower-layer</code> and <code>tower-service</code> 0.3.3, <code>serde</code> 1.0.228. Correct the README and compatibility page.</td><td>verified by building each version; reset_fallback confirmed in axum 0.8.4's source and absent in 0.8.3</td><td>Recommend, first: a user on an older lockfile gets a resolvable upgrade instead of a build error inside the crate</td></tr>
+    <tr><td>R13</td><td>Add <code>#[diagnostic::on_unimplemented]</code> to <code>DocInput</code>, <code>DocOutput</code>, <code>DocHandler</code> and <code>DocTypedHandler</code>: name the type, say it cannot be documented, and point at <code>#[api(response(..))]</code>, <code>Documented</code> or the troubleshooting page.</td><td>verified: none exists; stable since Rust 1.78</td><td>Recommend strongly: the largest ease-of-use gain in the release. The trybuild <code>.stderr</code> snapshots change, on purpose</td></tr>
+    <tr><td>R14</td><td>axum-extra 0.12.6 types with no impl (users cannot add one: orphan rule): <code>Cached</code>, <code>JsonDeserializer</code>, <code>InternalServerError</code>, <code>Scheme</code>, axum-extra's <code>Multipart</code>, <code>MultipartForm</code>, <code>FileStream</code>, <code>Protobuf</code>.</td><td>verified by reading</td><td>Recommend the impls the already-enabled axum-extra features reach; for types that need a new axum-extra feature, list them in the coverage table with the workaround instead, since enabling more features adds compile time for every <code>extra</code> user (Q2)</td></tr>
+  </table>
+
+  <h3>E. Security</h3>
+  <table>
+    <tr><th>R</th><th>Change</th><th>Evidence</th><th>Recommendation</th></tr>
+    <tr><td>R15</td><td>Emit <code>integrity</code> and <code>crossorigin</code> on the default Scalar and Swagger scripts and stylesheet, only when the version and CDN are the pinned defaults; a custom <code>.cdn(..)</code> or <code>.version(..)</code> stays without them.</td><td>verified: no <code>integrity</code>; docs on by default (<code>enabled: true</code>)</td><td>Recommend. Only the docs page HTML changes, not the document</td></tr>
+    <tr><td>R16</td><td>Say on a Production page that the docs routes are public by default in release builds, and show <code>.enabled(..)</code>, <code>map_docs</code> protection and <code>AXUM_AUTODOC_ENABLED=false</code>.</td><td>verified</td><td>Recommend (part of R27)</td></tr>
+    <tr><td>R17</td><td>JWT: a token whose <code>nbf</code> is in the future is accepted today (probe returned 200). Turn on <code>nbf</code> validation, within the same 60 s leeway, as a security fix named in the changelog.</td><td>verified with a probe</td><td>Recommend, but it rejects tokens accepted today, so it is the maintainer's call (Q1)</td></tr>
+    <tr><td>R18</td><td>Document the 60 s leeway, <code>nbf</code>, and a secret of at least 32 bytes for HS256 (RFC 7518 §3.2). Algorithm confusion, a missing <code>exp</code> and a wrong <code>aud</code> are already rejected.</td><td>verified</td><td>Recommend</td></tr>
+    <tr><td>R19</td><td>TypeScript client: a property or segment named <code>__proto__</code> in an object literal sets the prototype. Emit it as a computed key; every other name keeps its bytes. Injection through names is otherwise closed (JSON string literals, cleaned type names, escaped templates and comments).</td><td>verified by reading</td><td>Recommend, low priority</td></tr>
+  </table>
+
+  <h3>F. Tests and CI</h3>
+  <ul>
+    <li><strong>R20.</strong> CI jobs: <code>-Z direct-minimal-versions</code> then <code>cargo check</code>; cargo-deny (advisories and licences; all licences are permissive today and <code>rsa</code> 0.10.0 is patched); cargo-semver-checks against the last release; <code>permissions: contents: read</code>; dependabot for actions and cargo; the release workflow refuses a ref whose CI did not pass. Recommend.</li>
+    <li><strong>R21.</strong> <code>document_compat</code> serves examples on fixed ports 3001 to 3008 and drops a bind error, so a busy port can fail the test or pass it against the wrong server: bind port 0 and fail on a bind error. Recommend.</li>
+    <li><strong>R22.</strong> Property tests for <code>BearerToken</code>, header and cookie parsing, and TypeScript names checked by <code>tsc</code>. Recommend.</li>
+    <li><strong>R23.</strong> Allocation-count tests for <code>Headers</code>, <code>Cookies</code>, <code>Auth</code> and the docs routes, with a counting allocator: exact numbers, so CI can hold them. Recommend.</li>
+    <li><strong>R24.</strong> A startup bench (generated 10, 100 and 1,000 routes, nested and flat), outside the published packages, with a CI check that 1,000 routes finish under a generous bound (2 s) to catch a return of the quadratic loop. Recommend.</li>
+  </ul>
+
+  <h3>G. Documentation (<a href="adr.html#d3">D3</a>)</h3>
+  <ul>
+    <li><strong>R25. README first screen.</strong> A complete program of about 20 lines that builds as pasted: <code>use</code> lines, two plain handlers with no <code>#[api]</code>, <code>ApiRouter</code>, <code>main</code>, then "open http://localhost:3000/openapi". <code>#[api]</code> follows as optional polish, so the "no per-handler annotations" claim holds at first sight. Install becomes <code>cargo add axum-autodoc schemars</code> plus axum, tokio and serde; garde and jwt move to "add when you need them". Backed by a new <code>examples/hello.rs</code> that CI runs.</li>
+    <li><strong>R26. Accuracy fixes.</strong> Swagger's <code>.cdn(..)</code> takes a base URL (documentation-page example and table say a script URL); auth.md says the rejection body never varies, but missing and invalid tokens differ; the home page says routes need <code>.openapi(..)</code>, they are served by default; architecture.md says "single crate" and omits <code>routing</code>; three Redocly versions disagree; the <code>finish</code> row omits serialize and route-conflict errors and has a stray sentence; typescript-client.md omits <code>export_in_release</code>; error-responses.md has no frontmatter; <code>openapi_version</code> accepts any string, only 3.0.x to 3.2.x are supported; the README's "any 0.8.x" (R12).</li>
+    <li><strong>R27. Completeness.</strong> Your own 400 and 401 body (<code>BodyRejection</code>, <code>InputRejection</code>, <code>RequestRejection::document</code>, <code>RejectionKind</code>, <code>RequestIssue</code>); five missing <code>DocContext</code> methods; the defaults with no <code>.openapi(..)</code> (title "API", version "1.0.0"); coverage rows for <code>()</code>, <code>Infallible</code>, <code>&amp;'static [u8; N]</code>, <code>BytesMut</code> input, <code>TypedHeader</code> and <code>CookieJar</code> returned alone, the generic <code>(StatusCode, T)</code>, <code>Host</code> deprecated, and the R14 types; run commands for <code>errors</code>, <code>inputs</code> and <code>responses</code> and a <code>//!</code> run line in every example; the users example's environment variables; the <code>macros</code> feature row naming <code>#[api_impl]</code> and <code>DocError</code>; <code>AXUM_AUTODOC_ENABLED</code> parsing; the capture variables in CONTRIBUTING; memory when raising <code>DefaultBodyLimit</code> and the 64 MiB socket message limit; the slim build without <code>ts</code>.</li>
+    <li><strong>R28. New pages.</strong> Troubleshooting (each compile error R13 prints, a route conflict, a missing schemars feature); Production (R16, self-hosted CDN assets, export in CI); Performance (the R24 numbers: startup, per request, binary size); Add to an existing axum app (<code>map_router</code>, state, <code>finish</code> returning <code>Router&lt;()&gt;</code>); Migrating from utoipa and aide; Upgrading from 0.2; Error format; Examples index (features, port, what each shows); Glossary (CONTEXT.md on the site). Compile-time switch moves from Advanced to Production.</li>
+    <li><strong>R29. Rustdoc.</strong> One crate-level doc, tested, with intra-doc links and a full example, instead of the README on docs.rs (it shows the snippet that does not build); examples on <code>ApiRouter::group</code>, <code>guard</code>, <code>nest</code>, <code>merge</code>, <code>finish</code>, <code>document</code>, <code>map_router</code>, <code>SocketConnection::recv</code> and <code>send</code>, and the error types. <code>cargo doc</code> with <code>-D warnings</code> already passes.</li>
+    <li><strong>R30. why.md.</strong> Add rovo and axum-auto-openapi, link each competitor cell to its docs with a version, and add "when to pick utoipa or aide instead".</li>
+  </ul>
+
+  <h3>H. First impression and adoption (<a href="adr.html#d4">D4</a>)</h3>
+  <p>Measured on crates.io today: utoipa 70.6 M downloads (26.4 M recent), aide 4.6 M, axum-autodoc 26; it ranks first for "axum typescript" and second for "axum swagger" but is not in the top 10 for "axum openapi". axum removed its ECOSYSTEM.md list on 2026-04-27; awesome-axum takes a PR with no bar; awesome-rust needs 50 stars or 2,000 downloads; This Week in Rust no longer takes project updates and refuses LLM-written articles.</p>
+  <ul>
+    <li><strong>R31.</strong> Start the crates.io description with "OpenAPI for axum" (guess: crates.io's ranking weights are not published).</li>
+    <li><strong>R32.</strong> A stability note: from 0.3 on, no breaking release without a deprecation cycle, and a slower release cadence (seven releases in three days, two of them breaking, reads as unstable: inferred).</li>
+    <li><strong>R33.</strong> A short line on how the crate is built and proven (CI gates, wire tests, byte-identical fixtures). Whether to say it was built with AI help is the maintainer's call (Q4); community threads push back on undisclosed LLM-made crates (search results, inferred).</li>
+    <li><strong>R34.</strong> R25, R28 (migration) and R30 are the in-repo adoption work.</li>
+    <li><strong>R35.</strong> After release, the maintainer's outreach, in order: a one-line PR to awesome-axum; an announcement on users.rust-lang.org, then r/rust, leading with the 20-line example and the TypeScript client; asking for feedback in the Tokio Discord's axum channel; a hand-written walkthrough submitted to This Week in Rust; Crate of the Week once others use it; awesome-rust once past its bar; later, a reproducible comparison page against utoipa and aide.</li>
+  </ul>
+
+  <h3>Build order</h3>
+  <p>As team pieces, each with one owner per hot file (<code>router.rs</code> is touched by R2, R4, R9 and R10, so they go in sequence):</p>
+  <ol>
+    <li>Wave 1: R12 floors with R20's minimal-versions job; R1 and R2 (client); R3 (registry); R6 to R8 (extractors); R11 (syn 3).</li>
+    <li>Wave 2: R4 and R5; R9 and R15 (docs routes); R10 (generic code); R13 (diagnostics); R14; R17 to R19.</li>
+    <li>Wave 3: R20 to R24 (CI and tests); R25 to R30 (docs, once behaviour is final); R31 to R33; CHANGELOG, version 0.3.5.</li>
+  </ol>
+
+  <h2 id="test-boundaries">Interfaces &amp; test boundaries</h2>
+  <p>No new public interface. The boundaries the build tests at are the ones the repository already holds: the served document and client compared byte for byte with the compat fixtures (<code>ApiRouter::finish</code>, <code>document()</code>, <code>export_ts</code>), the extractors on a real request through the router (the wire tests), the trybuild UI cases for compile errors, and the public API as cargo-semver-checks reads it. Two are added: an allocation count per request (R23) and the startup bench (R24).</p>
+
+  <h2 id="testing">Testing</h2>
+  <p>The test plan, tests.html, is written once the maintainer confirms the recommendations (<a href="adr.html#d5">D5</a>), status draft.</p>
+
+  <h2 id="decisions">Decisions</h2>
+  <ul>
+    <li><a href="adr.html#d1">D1 · 0.3.5 is a performance and optimization release that also closes every gap found</a></li>
+    <li><a href="adr.html#d2">D2 · Ease of use is the constraint every change must keep</a></li>
+    <li><a href="adr.html#d3">D3 · The documentation is complete in this release</a></li>
+    <li><a href="adr.html#d4">D4 · Wider adoption is part of the goal</a></li>
+    <li><a href="adr.html#d5">D5 · Recommendations are written for review, not asked one by one</a></li>
+  </ul>
+
+  <h2 id="open">Open questions</h2>
+  <p>Each needs the maintainer; the default is what the build takes if the answer is "go with the recommendations".</p>
+  <ul>
+    <li><strong>Q0.</strong> Accept R1 to R35 as written? Default: yes, all of them.</li>
+    <li><strong>Q1.</strong> R17, <code>nbf</code> validation: ship in 0.3.5 as a security fix, or document only and enforce in 0.4? Default: ship it, named under Security in the changelog.</li>
+    <li><strong>Q2.</strong> R14: turn on more axum-extra features (protobuf, multipart, file-stream) under <code>extra</code> to document every type, or document the already-reachable ones and list the rest? Default: the already-reachable ones only.</li>
+    <li><strong>Q3.</strong> R13 changes the compile-error text: acceptable in a patch? Default: yes; it is not part of the public API and only adds help.</li>
+    <li><strong>Q4.</strong> R33: disclose AI assistance in the README? Default: say how it is proven, and leave the disclosure to the maintainer.</li>
+  </ul>
+</main>
+
+</body>
+</html>

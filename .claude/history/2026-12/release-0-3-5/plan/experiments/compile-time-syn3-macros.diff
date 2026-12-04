@@ -1,0 +1,32 @@
+diff -ru -x target a/axum-autodoc-macros/Cargo.toml b/axum-autodoc-macros/Cargo.toml
+--- a/axum-autodoc-macros/Cargo.toml	2026-12-03 15:27:56.585518540 +0000
++++ b/axum-autodoc-macros/Cargo.toml	2026-12-03 15:34:12.775763537 +0000
+@@ -19,7 +19,7 @@
+ proc-macro2 = "1"
+ quote = "1"
+ serde_json = "1"
+-syn = { version = "2", features = ["full"] }
++syn = { version = "3", features = ["full"] }
+ 
+ [dev-dependencies]
+ axum = "0.8"
+diff -ru -x target a/axum-autodoc-macros/src/lib.rs b/axum-autodoc-macros/src/lib.rs
+--- a/axum-autodoc-macros/src/lib.rs	2026-12-03 15:27:56.585518540 +0000
++++ b/axum-autodoc-macros/src/lib.rs	2026-12-03 15:34:23.070827104 +0000
+@@ -503,7 +503,6 @@
+             GenericParam::Type(ty) => {
+                 ty.bounds = parse_quote!(?Sized);
+                 ty.colon_token = Some(<Token![:]>::default());
+-                ty.eq_token = None;
+                 ty.default = None;
+                 let ident = &ty.ident;
+                 markers.push(quote!(fn() -> *const #ident));
+@@ -686,7 +685,7 @@
+ fn expand_impl(mut block: ItemImpl) -> syn::Result<TokenStream2> {
+     let generic = !block.generics.params.is_empty();
+     let self_ty = (*block.self_ty).clone();
+-    let trait_path = block.trait_.as_ref().map(|(_, path, _)| path.clone());
++    let trait_path = block.trait_.as_ref().map(|(path, _)| path.clone());
+     if generic && trait_path.is_some() {
+         return Err(syn::Error::new(
+             block.generics.span(),

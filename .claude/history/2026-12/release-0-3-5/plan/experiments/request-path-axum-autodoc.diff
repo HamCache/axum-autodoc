@@ -1,0 +1,89 @@
+diff -ru -x target -x 'target*' -x bench -x .git -x Cargo.lock a/axum-autodoc/src/adapters/inbound/http/auth.rs b/axum-autodoc/src/adapters/inbound/http/auth.rs
+--- a/axum-autodoc/src/adapters/inbound/http/auth.rs	2026-12-03 15:27:56.585518540 +0000
++++ b/axum-autodoc/src/adapters/inbound/http/auth.rs	2026-12-03 15:43:11.513527629 +0000
+@@ -76,13 +76,16 @@
+     C: DeserializeOwned + Send + 'static,
+ {
+     let keys = JwtKeys::from_ref(state);
+-    let service = AuthService::new(Arc::new(keys.verifier::<C>()));
+     let token = parts
+         .headers
+         .get(AUTHORIZATION)
+         .and_then(|value| value.to_str().ok())
+-        .and_then(|header| BearerToken::from_authorization(header).ok());
+-    service.authenticate(token).map(Auth)
++        .and_then(|header| header.split_once(' '))
++        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
++        .map(|(_, token)| token.trim())
++        .filter(|token| !token.is_empty())
++        .ok_or(crate::domain::MissingCredentials)?;
++    Ok(Auth(keys.decode_claims::<C>(token)?))
+ }
+ 
+ impl<S, C> FromRequestParts<S> for Auth<C>
+diff -ru -x target -x 'target*' -x bench -x .git -x Cargo.lock a/axum-autodoc/src/adapters/inbound/http/headers.rs b/axum-autodoc/src/adapters/inbound/http/headers.rs
+--- a/axum-autodoc/src/adapters/inbound/http/headers.rs	2026-12-03 15:27:56.589518540 +0000
++++ b/axum-autodoc/src/adapters/inbound/http/headers.rs	2026-12-03 15:43:11.487912928 +0000
+@@ -15,7 +15,7 @@
+ use serde::de::{self, DeserializeOwned, Deserializer, Visitor};
+ use serde_json::Value;
+ use std::any::TypeId;
+-use std::collections::{BTreeMap, HashMap};
++use std::collections::HashMap;
+ use std::fmt::{self, Write};
+ use std::future::{Future, ready};
+ use std::sync::{Arc, LazyLock, RwLock};
+@@ -297,8 +297,8 @@
+     }
+ }
+ 
+-fn form_of<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)>) -> String {
+-    let mut form = String::new();
++fn form_of<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)> + Clone) -> String {
++    let mut form = String::with_capacity(pairs.clone().map(|(n, v)| n.len() + v.len() + 2).sum());
+     for (name, value) in pairs {
+         if !form.is_empty() {
+             form.push('&');
+@@ -327,18 +327,16 @@
+ {
+     let declared = field_names::<T>();
+     let exhaustive = !declared.is_empty();
+-    let names: Arc<[String]> = if exhaustive {
+-        declared.iter().map(|name| (*name).to_string()).collect()
+-    } else {
+-        discovered_names::<T>()
++    let discovered: Option<Arc<[String]>> = (!exhaustive).then(discovered_names::<T>);
++    let canonical_of = |name: &str| -> Option<&str> {
++        match &discovered {
++            None => declared.iter().rev().copied().find(|d| d.eq_ignore_ascii_case(name)),
++            Some(names) => names.iter().rev().find(|d| d.eq_ignore_ascii_case(name)).map(String::as_str),
++        }
+     };
+-    let canonical: BTreeMap<String, &str> = names
+-        .iter()
+-        .map(|name| (name.to_ascii_lowercase(), name.as_str()))
+-        .collect();
+-    let mut pairs = Vec::new();
++    let mut pairs = Vec::with_capacity(if exhaustive { declared.len() } else { parts.headers.len() });
+     for (name, value) in &parts.headers {
+-        let canonical_name = canonical.get(name.as_str()).copied();
++        let canonical_name = canonical_of(name.as_str());
+         if canonical_name.is_none() && exhaustive {
+             continue;
+         }
+diff -ru -x target -x 'target*' -x bench -x .git -x Cargo.lock a/axum-autodoc/src/adapters/outbound/jwt.rs b/axum-autodoc/src/adapters/outbound/jwt.rs
+--- a/axum-autodoc/src/adapters/outbound/jwt.rs	2026-12-03 15:27:56.593518541 +0000
++++ b/axum-autodoc/src/adapters/outbound/jwt.rs	2026-12-03 15:43:11.513706451 +0000
+@@ -383,6 +383,12 @@
+     }
+ 
+     /// A verifier for tokens whose claims decode into `C`, built on these keys.
++    pub(crate) fn decode_claims<C: DeserializeOwned>(&self, token: &str) -> Result<C, InvalidToken> {
++        jsonwebtoken::decode::<C>(token, &self.keys.decoding, &self.keys.validation)
++            .map(|data| data.claims)
++            .map_err(|e| InvalidToken(e.to_string()))
++    }
++
+     #[doc(hidden)]
+     pub fn verifier<C>(&self) -> JwtVerifier<C> {
+         JwtVerifier {

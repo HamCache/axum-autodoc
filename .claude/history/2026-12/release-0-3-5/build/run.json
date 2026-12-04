@@ -1,0 +1,325 @@
+{
+  "runs": {
+    "": {
+      "pieces": {
+        "ts-client": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/typescript/client.rs",
+            "axum-autodoc/src/adapters/outbound/typescript/types.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R1, R19",
+          "wave": 1
+        },
+        "publish-once": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/router.rs",
+            "axum-autodoc/src/application/publish_service.rs",
+            "axum-autodoc/src/adapters/inbound/http/test_client.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R2, R4, R9",
+          "wave": 1
+        },
+        "schema-registry": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/schemas/mod.rs",
+            "axum-autodoc/src/adapters/outbound/schemas/merge.rs",
+            "axum-autodoc/src/adapters/outbound/schemas/union.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R3, R5",
+          "wave": 1
+        },
+        "extractor-allocs": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/headers.rs",
+            "axum-autodoc/src/adapters/inbound/http/multipart.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R6, R8",
+          "wave": 1
+        },
+        "jwt-auth": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/auth.rs",
+            "axum-autodoc/src/adapters/outbound/jwt.rs",
+            "axum-autodoc/src/domain/auth.rs",
+            "axum-autodoc/src/application/auth_service.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R7, R17",
+          "wave": 1
+        },
+        "generic-registration": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/routing.rs",
+            "axum-autodoc/src/adapters/inbound/http/status.rs",
+            "axum-autodoc/src/adapters/inbound/http/context.rs",
+            "axum-autodoc/src/adapters/inbound/http/output.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R10",
+          "wave": 1
+        },
+        "syn3-macros": {
+          "files": [
+            "axum-autodoc-macros/Cargo.toml",
+            "axum-autodoc-macros/src/lib.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R11",
+          "wave": 1
+        },
+        "ci-and-floors": {
+          "files": [
+            "Cargo.toml",
+            "axum-autodoc/Cargo.toml",
+            ".github/workflows/ci.yml",
+            ".github/workflows/release.yml",
+            ".github/dependabot.yml",
+            "deny.toml"
+          ],
+          "dependsOn": [],
+          "tests": "R12, R20",
+          "wave": 1
+        },
+        "docs-page-sri": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/docs_page.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R15",
+          "wave": 1
+        },
+        "extra-impls": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/extra.rs",
+            "axum-autodoc/src/adapters/inbound/http/disabled/extra.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R14",
+          "wave": 1
+        },
+        "compat-ports": {
+          "files": [
+            "axum-autodoc/tests/document_compat.rs",
+            "axum-autodoc/tests/common/mod.rs"
+          ],
+          "dependsOn": [],
+          "tests": "R21",
+          "wave": 1
+        },
+        "property-tests": {
+          "files": [
+            "axum-autodoc/tests/properties.rs"
+          ],
+          "dependsOn": [
+            "ci-and-floors"
+          ],
+          "tests": "R22",
+          "wave": 2
+        },
+        "diagnostics": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/handler.rs",
+            "axum-autodoc/src/adapters/inbound/http/input.rs",
+            "axum-autodoc/src/adapters/inbound/http/output.rs",
+            "axum-autodoc/src/adapters/inbound/http/typed_routing.rs",
+            "axum-autodoc/src/adapters/inbound/http/disabled/typed_routing.rs",
+            "axum-autodoc/src/adapters/inbound/http/disabled/docs.rs",
+            "axum-autodoc/tests/ui"
+          ],
+          "dependsOn": [
+            "generic-registration",
+            "extra-impls"
+          ],
+          "tests": "R13",
+          "wave": 2
+        },
+        "alloc-tests": {
+          "files": [
+            "axum-autodoc/tests/allocations.rs"
+          ],
+          "dependsOn": [
+            "extractor-allocs",
+            "jwt-auth",
+            "publish-once",
+            "ci-and-floors"
+          ],
+          "tests": "R23",
+          "wave": 2
+        },
+        "startup-bench": {
+          "files": [
+            "bench/",
+            "Cargo.toml",
+            ".github/workflows/perf.yml"
+          ],
+          "dependsOn": [
+            "ts-client",
+            "publish-once",
+            "schema-registry",
+            "ci-and-floors"
+          ],
+          "tests": "R24",
+          "wave": 2
+        },
+        "readme-hello": {
+          "files": [
+            "README.md",
+            "axum-autodoc/examples/hello.rs",
+            "axum-autodoc/Cargo.toml",
+            "axum-autodoc/examples/"
+          ],
+          "dependsOn": [
+            "ci-and-floors",
+            "diagnostics",
+            "jwt-auth",
+            "docs-page-sri",
+            "extra-impls",
+            "startup-bench"
+          ],
+          "tests": "R25, R32, R33",
+          "wave": 3
+        },
+        "guide-fixes": {
+          "files": [
+            "docs/guide/",
+            "docs/index.md"
+          ],
+          "dependsOn": [
+            "readme-hello"
+          ],
+          "tests": "R16, R18, R26, R27, R30",
+          "wave": 4
+        },
+        "guide-new-pages": {
+          "files": [
+            "docs/guide/troubleshooting.md",
+            "docs/guide/production.md",
+            "docs/guide/performance.md",
+            "docs/guide/existing-app.md",
+            "docs/guide/migrating.md",
+            "docs/guide/upgrading.md",
+            "docs/guide/error-format.md",
+            "docs/guide/examples.md",
+            "docs/guide/glossary.md",
+            "docs/.vitepress/"
+          ],
+          "dependsOn": [
+            "readme-hello"
+          ],
+          "tests": "R28",
+          "wave": 4
+        },
+        "rustdoc": {
+          "files": [
+            "axum-autodoc/src/lib.rs",
+            "axum-autodoc/src/adapters/inbound/http/router.rs",
+            "axum-autodoc/src/adapters/inbound/http/ws.rs",
+            "axum-autodoc/src/adapters/inbound/http/config.rs",
+            "axum-autodoc/src/adapters/inbound/http/rejection.rs",
+            "axum-autodoc/src/adapters/inbound/http/validated.rs"
+          ],
+          "dependsOn": [
+            "publish-once",
+            "diagnostics",
+            "readme-hello"
+          ],
+          "tests": "R29",
+          "wave": 4
+        },
+        "release-notes": {
+          "files": [
+            "CHANGELOG.md",
+            "Cargo.toml",
+            "axum-autodoc/Cargo.toml",
+            "axum-autodoc-macros/Cargo.toml",
+            "CONTRIBUTING.md"
+          ],
+          "dependsOn": [
+            "guide-fixes",
+            "guide-new-pages",
+            "rustdoc",
+            "property-tests",
+            "alloc-tests",
+            "compat-ports",
+            "syn3-macros",
+            "schema-registry"
+          ],
+          "tests": "R31, release",
+          "wave": 5
+        }
+      },
+      "order": [
+        "ts-client",
+        "publish-once",
+        "schema-registry",
+        "extractor-allocs",
+        "jwt-auth",
+        "generic-registration",
+        "syn3-macros",
+        "ci-and-floors",
+        "docs-page-sri",
+        "extra-impls",
+        "compat-ports",
+        "property-tests",
+        "diagnostics",
+        "alloc-tests",
+        "startup-bench",
+        "readme-hello",
+        "guide-fixes",
+        "guide-new-pages",
+        "rustdoc",
+        "release-notes"
+      ],
+      "agents": [
+        {
+          "tag": "builder · ts-client · try 1",
+          "event": "start",
+          "at": "2026-12-04T00:40:19.209Z"
+        },
+        {
+          "tag": "builder · ci-and-floors · try 1",
+          "event": "start",
+          "at": "2026-12-04T00:40:19.241Z"
+        },
+        {
+          "tag": "builder · generic-registration · try 1",
+          "event": "start",
+          "at": "2026-12-04T00:40:19.272Z"
+        },
+        {
+          "tag": "builder · publish-once · try 1",
+          "event": "start",
+          "at": "2026-12-04T00:40:19.300Z"
+        }
+      ],
+      "rounds": {},
+      "questions": [
+        {
+          "q": "Commit policy",
+          "recommend": "Commits on team/release-0-3-5, one per merged piece, squashed at a done close into one commit on the start branch",
+          "answer": "Given in the task: commit on the session branch claude/hamcache-axum-autodoc-update-buq37v (the start branch), push it and open a pull request, never merge. So the squash policy, then push and PR."
+        },
+        {
+          "q": "Scope and open questions Q0 to Q4",
+          "recommend": "R1 to R35 with the spec's defaults",
+          "answer": "Accepted as recommended (plan adr.html D6): nbf ships as a security fix, axum-extra impls only where enabled features reach, compile-error text may change, no AI statement in the README."
+        },
+        {
+          "q": "Estimate and context end",
+          "recommend": "20 builders, up to 2 retries each, a reviewer per round, a documenter; commit what passed and hand off the rest",
+          "answer": "Not asked: the maintainer said not to be asked (plan D5); the recommendation is taken."
+        },
+        {
+          "q": "Wave 1 concurrency (lead's choice)",
+          "recommend": "Start every ready piece at once",
+          "answer": "Lead's choice: this machine has 4 cores and 15 GB, and 11 parallel Rust builds of the workspace would run out of memory, so wave 1 starts in two batches of 6 and 5, each builder with CARGO_BUILD_JOBS=2 and running only the tests its files touch; the full suite runs at each merge."
+        }
+      ]
+    }
+  },
+  "badge": null
+}
