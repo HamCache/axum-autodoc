@@ -226,9 +226,8 @@
           ],
           "tests": "R16, R18, R26, R27, R30",
           "wave": 4,
-          "outcome": "failed",
-          "tries": 1,
-          "reason": "test-all: test result: FAILED. 311 passed; 3 failed; 0 ignored (12 test binaries summed)"
+          "outcome": "merged",
+          "tries": 2
         },
         "guide-new-pages": {
           "files": [
@@ -600,6 +599,11 @@
           "tag": "builder · guide-fixes · try 2",
           "event": "end",
           "at": "2026-12-04T03:14:29.690Z"
+        },
+        {
+          "tag": "reviewer · round-1e · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:16:27.558Z"
         }
       ],
       "rounds": {},
