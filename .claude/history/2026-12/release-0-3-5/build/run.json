@@ -456,6 +456,16 @@
           "tag": "builder · readme-hello · try 1",
           "event": "start",
           "at": "2026-12-04T02:32:23.086Z"
+        },
+        {
+          "tag": "reviewer · round-1a · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:33:17.228Z"
+        },
+        {
+          "tag": "reviewer · round-1b · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:33:17.281Z"
         }
       ],
       "rounds": {},
@@ -524,6 +534,11 @@
           "q": "Lead's choice: the workspace has unsafe_code = forbid, so alloc-tests cannot write its own counting GlobalAlloc. Relax to deny, move the test out of the workspace, or use a crate?",
           "recommend": "Keep forbid and use the dhat crate's allocator in testing mode as a dev-dependency (declaring dhat::Alloc as the global allocator needs no unsafe; dhat::HeapStats gives exact block counts). alloc-tests gets the one dev-dependency line in axum-autodoc/Cargo.toml.",
           "answer": "lead: dhat dev-dependency; forbid kept"
+        },
+        {
+          "q": "Lead's choice: start round 1's review before the last pieces merge?",
+          "recommend": "Yes, as two early areas whose files are final (outbound document and client code; inbound extractors, auth, registration, macros), each in its own review worktree at the merged tip 516c1be. router.rs, the examples, bench, workflows, manifests, README and docs are reviewed when their pieces merge.",
+          "answer": "lead: areas 1a and 1b started"
         }
       ]
     }

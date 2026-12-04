@@ -1,0 +1,1008 @@
+diff --git a/axum-autodoc/src/adapters/outbound/docs_page.rs b/axum-autodoc/src/adapters/outbound/docs_page.rs
+index a5d405c..dcdd2aa 100644
+--- a/axum-autodoc/src/adapters/outbound/docs_page.rs
++++ b/axum-autodoc/src/adapters/outbound/docs_page.rs
+@@ -5,6 +5,12 @@ use std::fmt::Write;
+ pub const SCALAR_VERSION: &str = "1.79.0";
+ pub const SWAGGER_VERSION: &str = "5.35.0";
+ 
++const SCALAR_SRI: &str = "sha384-L1JnNDE1YhW1+DtFBec/sNUonpzUXyLvYkF21NCjmni3yu/untPXTfk5aDHn3a+h";
++const SWAGGER_CSS_SRI: &str =
++    "sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I";
++const SWAGGER_JS_SRI: &str =
++    "sha384-gjRm0bEPMeTmMh5jT2cHccIwCUZSTd8YC+j0d0sXw0MdGEfScduGpSyF3ZSSLkX9";
++
+ /// Renders the docs page with Scalar's API reference, loaded from a CDN.
+ ///
+ /// This is the default provider. Build it with `ScalarRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
+@@ -88,19 +94,25 @@ impl ScalarRenderer {
+ 
+ impl DocsRenderer for ScalarRenderer {
+     fn render(&self, page: &DocsPage) -> String {
++        let pinned = self.cdn.is_none() && self.version == SCALAR_VERSION;
+         let script = self.cdn.clone().unwrap_or_else(|| {
+             format!(
+                 "https://cdn.jsdelivr.net/npm/@scalar/api-reference@{}/dist/browser/standalone.js",
+                 self.version
+             )
+         });
++        let attributes = if pinned {
++            format!(" integrity=\"{SCALAR_SRI}\" crossorigin=\"anonymous\"")
++        } else {
++            String::new()
++        };
+         let mut configuration = self.configuration.clone();
+         match embedded(page) {
+             Some(spec) => configuration.insert("content".into(), spec),
+             None => configuration.insert("url".into(), Value::String(page.spec_url.clone())),
+         };
+         let body = format!(
+-            "<div id=\"app\"></div>\n<script src=\"{}\"></script>\n<script>Scalar.createApiReference('#app', {})</script>",
++            "<div id=\"app\"></div>\n<script src=\"{}\"{attributes}></script>\n<script>Scalar.createApiReference('#app', {})</script>",
+             escape_html(&script),
+             script_json(&Value::Object(configuration)),
+         );
+@@ -227,6 +239,7 @@ impl SwaggerRenderer {
+ 
+ impl DocsRenderer for SwaggerRenderer {
+     fn render(&self, page: &DocsPage) -> String {
++        let pinned = self.cdn.is_none() && self.version == SWAGGER_VERSION;
+         let base = self
+             .cdn
+             .clone()
+@@ -238,7 +251,16 @@ impl DocsRenderer for SwaggerRenderer {
+             None => options.insert("url".into(), Value::String(page.spec_url.clone())),
+         };
+         options.insert("dom_id".into(), Value::String("#swagger-ui".into()));
+-        let mut head = format!("<link rel=\"stylesheet\" href=\"{base}/swagger-ui.css\" />");
++        let (css_attributes, js_attributes) = if pinned {
++            (
++                format!(" integrity=\"{SWAGGER_CSS_SRI}\" crossorigin=\"anonymous\""),
++                format!(" integrity=\"{SWAGGER_JS_SRI}\" crossorigin=\"anonymous\""),
++            )
++        } else {
++            (String::new(), " crossorigin".to_string())
++        };
++        let mut head =
++            format!("<link rel=\"stylesheet\" href=\"{base}/swagger-ui.css\"{css_attributes} />");
+         if let Some(theme) = &self.theme {
+             let _ = write!(
+                 head,
+@@ -254,7 +276,7 @@ impl DocsRenderer for SwaggerRenderer {
+             );
+         }
+         let body = format!(
+-            "<div id=\"swagger-ui\"></div>\n<script src=\"{base}/swagger-ui-bundle.js\" crossorigin></script>\n<script>window.onload = () => {{ window.ui = SwaggerUIBundle({}) }}</script>",
++            "<div id=\"swagger-ui\"></div>\n<script src=\"{base}/swagger-ui-bundle.js\"{js_attributes}></script>\n<script>window.onload = () => {{ window.ui = SwaggerUIBundle({}) }}</script>",
+             script_json(&Value::Object(options)),
+         );
+         layout(&page.title, &head, &body)
+@@ -349,6 +371,58 @@ mod tests {
+         assert!(html.contains(r#""url":"/openapi/json""#));
+     }
+ 
++    const SCALAR_SRI: &str =
++        "sha384-L1JnNDE1YhW1+DtFBec/sNUonpzUXyLvYkF21NCjmni3yu/untPXTfk5aDHn3a+h";
++    const SWAGGER_CSS_SRI: &str =
++        "sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I";
++    const SWAGGER_JS_SRI: &str =
++        "sha384-gjRm0bEPMeTmMh5jT2cHccIwCUZSTd8YC+j0d0sXw0MdGEfScduGpSyF3ZSSLkX9";
++
++    #[test]
++    fn default_scalar_script_carries_integrity() {
++        let html = ScalarRenderer::default().render(&page());
++        assert!(html.contains(&format!(
++            r#"standalone.js" integrity="{SCALAR_SRI}" crossorigin="anonymous"></script>"#
++        )));
++    }
++
++    #[test]
++    fn default_swagger_assets_carry_integrity() {
++        let html = SwaggerRenderer::default().render(&page());
++        assert!(html.contains(&format!(
++            r#"swagger-ui.css" integrity="{SWAGGER_CSS_SRI}" crossorigin="anonymous" />"#
++        )));
++        assert!(html.contains(&format!(
++            r#"swagger-ui-bundle.js" integrity="{SWAGGER_JS_SRI}" crossorigin="anonymous"></script>"#
++        )));
++    }
++
++    #[test]
++    fn custom_cdn_or_version_carries_no_integrity() {
++        let scalars = [
++            ScalarRenderer::default().cdn("https://assets.example.com/scalar.js"),
++            ScalarRenderer::default().version("1.80.0"),
++        ];
++        for scalar in scalars {
++            assert!(!scalar.render(&page()).contains("integrity"));
++        }
++        let swaggers = [
++            SwaggerRenderer::default().cdn("https://assets.example.com/swagger-ui"),
++            SwaggerRenderer::default().version("5.30.0"),
++        ];
++        for swagger in swaggers {
++            let html = swagger.render(&page());
++            assert!(!html.contains("integrity"));
++            assert!(!html.contains(r#"swagger-ui.css" crossorigin"#));
++        }
++    }
++
++    #[test]
++    fn custom_swagger_bundle_keeps_its_bare_crossorigin() {
++        let html = SwaggerRenderer::default().version("5.30.0").render(&page());
++        assert!(html.contains(r#"swagger-ui-bundle.js" crossorigin></script>"#));
++    }
++
+     #[test]
+     fn escapes_script_breakouts() {
+         let mut renderer = ScalarRenderer::default();
+diff --git a/axum-autodoc/src/adapters/outbound/schemas/merge.rs b/axum-autodoc/src/adapters/outbound/schemas/merge.rs
+index b67801b..15642c5 100644
+--- a/axum-autodoc/src/adapters/outbound/schemas/merge.rs
++++ b/axum-autodoc/src/adapters/outbound/schemas/merge.rs
+@@ -81,6 +81,8 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
+         .filter(|name| neutral_input.get(*name) != neutral_output.get(*name))
+         .cloned()
+         .collect();
++    let mut differing_encoded: BTreeSet<String> =
++        differing.iter().map(|name| encode_ref_name(name)).collect();
+     loop {
+         let before = differing.len();
+         for name in &shared {
+@@ -88,8 +90,9 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
+                 .into_iter()
+                 .flatten()
+                 .flat_map(referenced)
+-                .any(|target| differing.iter().any(|d| encode_ref_name(d) == target));
++                .any(|target| differing_encoded.contains(&target));
+             if touches {
++                differing_encoded.insert(encode_ref_name(name));
+                 differing.insert(name.clone());
+             }
+         }
+@@ -113,11 +116,7 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
+         input_names.insert(name.clone(), target);
+     }
+ 
+-    let mut registry = SchemaRegistry {
+-        components: BTreeMap::new(),
+-        input_names,
+-        output_names,
+-    };
++    let mut registry = SchemaRegistry::new(BTreeMap::new(), input_names, output_names);
+     for (name, schema) in output {
+         let mut schema = schema;
+         registry.rewrite(&mut schema);
+@@ -144,6 +143,15 @@ mod tests {
+         assert_eq!(encode_ref_name("Vec<u8>"), "Vec%3Cu8%3E");
+     }
+ 
++    #[test]
++    fn encoding_keeps_tricky_names_apart() {
++        let names = [
++            "a/b", "a~1b", "a~01b", "a%2Fb", "a%252Fb", "a b", "a%20b", "a~", "a%7E",
++        ];
++        let encoded: BTreeSet<String> = names.iter().map(|n| encode_ref_name(n)).collect();
++        assert_eq!(encoded.len(), names.len());
++    }
++
+     #[test]
+     fn avoids_existing_input_names() {
+         let taken = BTreeSet::from(["UserInput".to_string()]);
+diff --git a/axum-autodoc/src/adapters/outbound/schemas/mod.rs b/axum-autodoc/src/adapters/outbound/schemas/mod.rs
+index 049d454..aef5c16 100644
+--- a/axum-autodoc/src/adapters/outbound/schemas/mod.rs
++++ b/axum-autodoc/src/adapters/outbound/schemas/mod.rs
+@@ -6,7 +6,7 @@ use merge::{encode_ref_name, merge};
+ use schemars::JsonSchema;
+ use schemars::generate::{SchemaGenerator, SchemaSettings};
+ use serde_json::Value;
+-use std::collections::BTreeMap;
++use std::collections::{BTreeMap, HashMap};
+ 
+ const INPUT_PATH: &str = "/x-autodoc-input";
+ const OUTPUT_PATH: &str = "/x-autodoc-output";
+@@ -128,34 +128,57 @@ pub struct SchemaRegistry {
+     components: BTreeMap<String, Json>,
+     input_names: BTreeMap<String, String>,
+     output_names: BTreeMap<String, String>,
++    input_index: HashMap<String, String>,
++    output_index: HashMap<String, String>,
++}
++
++pub(super) fn index_of(names: &BTreeMap<String, String>) -> HashMap<String, String> {
++    let mut index = HashMap::with_capacity(names.len());
++    for (raw, target) in names {
++        index
++            .entry(encode_ref_name(raw))
++            .or_insert_with(|| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(target)));
++    }
++    index
+ }
+ 
+ impl SchemaRegistry {
++    pub(super) fn new(
++        components: BTreeMap<String, Json>,
++        input_names: BTreeMap<String, String>,
++        output_names: BTreeMap<String, String>,
++    ) -> Self {
++        Self {
++            components,
++            input_index: index_of(&input_names),
++            output_index: index_of(&output_names),
++            input_names,
++            output_names,
++        }
++    }
++
++    pub(super) fn take_components(&mut self) -> BTreeMap<String, Json> {
++        std::mem::take(&mut self.components)
++    }
++
+     #[cfg(test)]
+     pub fn components(&self) -> &BTreeMap<String, Json> {
+         &self.components
+     }
+ 
+-    pub fn into_components(self) -> BTreeMap<String, Json> {
+-        self.components
+-    }
+-
+     pub fn rewrite(&self, schema: &mut Json) {
+         schema.rewrite_refs(&|reference| self.resolve(reference));
+     }
+ 
+     fn resolve(&self, reference: &str) -> Option<String> {
+-        let lookup = |prefix: &str, names: &BTreeMap<String, String>| {
++        let lookup = |prefix: &str, index: &HashMap<String, String>| {
+             let encoded = reference
+                 .strip_prefix('#')?
+                 .strip_prefix(prefix)?
+                 .strip_prefix('/')?;
+-            names
+-                .iter()
+-                .find(|(raw, _)| encode_ref_name(raw) == encoded)
+-                .map(|(_, target)| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(target)))
++            index.get(encoded).cloned()
+         };
+-        lookup(INPUT_PATH, &self.input_names).or_else(|| lookup(OUTPUT_PATH, &self.output_names))
++        lookup(INPUT_PATH, &self.input_index).or_else(|| lookup(OUTPUT_PATH, &self.output_index))
+     }
+ }
+ 
+@@ -200,6 +223,21 @@ mod tests {
+         profile: Profile,
+     }
+ 
++    #[derive(Serialize, Deserialize, JsonSchema)]
++    struct ATop {
++        mid: BMid,
++    }
++
++    #[derive(Serialize, Deserialize, JsonSchema)]
++    struct BMid {
++        leaf: CLeaf,
++    }
++
++    #[derive(Serialize, Deserialize, JsonSchema)]
++    struct CLeaf {
++        note: Option<String>,
++    }
++
+     fn resolved(registry: &SchemaRegistry, mut schema: Json) -> Json {
+         registry.rewrite(&mut schema);
+         schema
+@@ -265,6 +303,126 @@ mod tests {
+         );
+     }
+ 
++    fn json(value: Value) -> Json {
++        to_domain_json(value)
++    }
++
++    #[test]
++    fn index_maps_encoded_names_to_encoded_component_refs() {
++        let names = BTreeMap::from([
++            ("a/b".to_string(), "a/bInput".to_string()),
++            ("Vec<u8>".to_string(), "Vec<u8>".to_string()),
++        ]);
++        assert_eq!(
++            index_of(&names),
++            HashMap::from([
++                (
++                    "a~1b".to_string(),
++                    "#/components/schemas/a~1bInput".to_string()
++                ),
++                (
++                    "Vec%3Cu8%3E".to_string(),
++                    "#/components/schemas/Vec%3Cu8%3E".to_string()
++                ),
++            ])
++        );
++    }
++
++    #[test]
++    fn names_with_close_encodings_resolve_to_their_own_targets() {
++        let input = BTreeMap::from([
++            (
++                "a/b".to_string(),
++                json(serde_json::json!({"type": "string"})),
++            ),
++            (
++                "a~1b".to_string(),
++                json(serde_json::json!({"type": "string"})),
++            ),
++            (
++                "a%2Fb".to_string(),
++                json(serde_json::json!({"type": "string"})),
++            ),
++        ]);
++        let output = BTreeMap::from([
++            (
++                "a/b".to_string(),
++                json(serde_json::json!({"type": "integer"})),
++            ),
++            (
++                "a~1b".to_string(),
++                json(serde_json::json!({"type": "integer"})),
++            ),
++            (
++                "a%2Fb".to_string(),
++                json(serde_json::json!({"type": "integer"})),
++            ),
++        ]);
++        let registry = merge(input, output);
++        let target = |path: &str| {
++            let mut schema = json(serde_json::json!({"$ref": path}));
++            registry.rewrite(&mut schema);
++            schema
++                .get("$ref")
++                .and_then(Json::as_str)
++                .map(str::to_string)
++        };
++        assert_eq!(
++            target("#/x-autodoc-input/a~1b").as_deref(),
++            Some("#/components/schemas/a~1bInput")
++        );
++        assert_eq!(
++            target("#/x-autodoc-input/a~01b").as_deref(),
++            Some("#/components/schemas/a~01bInput")
++        );
++        assert_eq!(
++            target("#/x-autodoc-input/a%252Fb").as_deref(),
++            Some("#/components/schemas/a%252FbInput")
++        );
++        assert_eq!(
++            target("#/x-autodoc-output/a~01b").as_deref(),
++            Some("#/components/schemas/a~01b")
++        );
++        assert_eq!(
++            target("#/x-autodoc-input/missing").as_deref(),
++            Some("#/x-autodoc-input/missing")
++        );
++    }
++
++    #[test]
++    fn taking_components_leaves_the_names_resolving() {
++        let mut schemas = Schemas::new();
++        let input = schemas.input::<Pet>();
++        let mut registry = schemas.registry();
++        let taken = registry.take_components();
++        assert_eq!(taken.keys().collect::<Vec<_>>(), vec!["Pet"]);
++        assert!(registry.components().is_empty());
++        assert_eq!(
++            resolved(&registry, input).get("$ref"),
++            Some(&Json::string("#/components/schemas/Pet"))
++        );
++    }
++
++    #[test]
++    fn a_differing_leaf_splits_every_ancestor_however_the_names_sort() {
++        let mut schemas = Schemas::new();
++        schemas.input::<ATop>();
++        schemas.output::<ATop>();
++        let registry = schemas.registry();
++        let names: Vec<_> = registry.components().keys().cloned().collect();
++        assert_eq!(
++            names,
++            vec![
++                "ATop",
++                "ATopInput",
++                "BMid",
++                "BMidInput",
++                "CLeaf",
++                "CLeafInput"
++            ]
++        );
++    }
++
+     #[test]
+     fn inline_returns_object_schema() {
+         let mut schemas = Schemas::new();
+diff --git a/axum-autodoc/src/adapters/outbound/schemas/union.rs b/axum-autodoc/src/adapters/outbound/schemas/union.rs
+index 59ed935..56d5066 100644
+--- a/axum-autodoc/src/adapters/outbound/schemas/union.rs
++++ b/axum-autodoc/src/adapters/outbound/schemas/union.rs
+@@ -1,7 +1,8 @@
+ use super::merge::encode_ref_name;
+ use super::{COMPONENTS_PREFIX, SchemaRegistry, Schemas};
+ use crate::domain::{Endpoint, EndpointMeta, Json, component_name};
+-use std::collections::{BTreeMap, BTreeSet};
++use std::borrow::Cow;
++use std::collections::{BTreeMap, BTreeSet, HashMap};
+ 
+ #[derive(Debug, Default)]
+ pub struct Composition {
+@@ -36,7 +37,8 @@ impl Schemas {
+     ) -> Composition {
+         let mut composition = Composition::default();
+         for (schemas, endpoints, models) in parts {
+-            let registry = schemas.registry();
++            let mut registry = schemas.registry();
++            let components = registry.take_components();
+             let mut endpoints = endpoints.to_vec();
+             for endpoint in &mut endpoints {
+                 endpoint
+@@ -57,12 +59,7 @@ impl Schemas {
+                         .and_then(component_name)
+                 })
+                 .collect();
+-            let mapping = absorb(
+-                &mut composition,
+-                registry.clone().into_components(),
+-                endpoints,
+-                &pinned,
+-            );
++            let mapping = absorb(&mut composition, components, endpoints, &pinned);
+             composition.namespaces.push(Namespace { registry, mapping });
+         }
+         composition
+@@ -117,14 +114,29 @@ fn resolve(
+         .keys()
+         .map(|name| (name.clone(), name.clone()))
+         .collect();
++    let mut claims: HashMap<String, usize> = group.keys().map(|name| (name.clone(), 1)).collect();
+     for _ in 0..=group.len() + 1 {
+         let mut changed = false;
+         for (name, schema) in group {
+-            let mut rewritten = schema.clone();
+-            rewritten.rewrite_refs(&|reference| renamed(&mapping, reference));
+-            let target = pick(name, &rewritten, &mapping, united, minted);
++            let moves = schema
++                .refs()
++                .into_iter()
++                .any(|reference| renamed(&mapping, reference).is_some());
++            let rewritten = if moves {
++                let mut copy = schema.clone();
++                copy.rewrite_refs(&|reference| renamed(&mapping, reference));
++                Cow::Owned(copy)
++            } else {
++                Cow::Borrowed(schema)
++            };
++            let target = pick(name, &rewritten, &mapping, &claims, united, minted);
+             if mapping.get(name) != Some(&target) {
+-                mapping.insert(name.clone(), target);
++                if let Some(previous) = mapping.insert(name.clone(), target.clone())
++                    && let Some(count) = claims.get_mut(&previous)
++                {
++                    *count -= 1;
++                }
++                *claims.entry(target).or_default() += 1;
+                 changed = true;
+             }
+         }
+@@ -139,19 +151,21 @@ fn pick(
+     name: &str,
+     rewritten: &Json,
+     mapping: &BTreeMap<String, String>,
++    claims: &HashMap<String, usize>,
+     united: &BTreeMap<String, Json>,
+     minted: &BTreeMap<String, String>,
+ ) -> String {
+     let current = mapping.get(name).map_or(name, String::as_str);
+-    let as_named = |candidate: &str| -> Json {
+-        let mut schema = rewritten.clone();
+-        if candidate != current {
+-            schema.rewrite_refs(&|reference| {
+-                (component_name(reference)? == current)
+-                    .then(|| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(candidate)))
+-            });
++    let as_named = |candidate: &str| -> Cow<'_, Json> {
++        if candidate == current {
++            return Cow::Borrowed(rewritten);
+         }
+-        schema
++        let mut schema = rewritten.clone();
++        schema.rewrite_refs(&|reference| {
++            (component_name(reference)? == current)
++                .then(|| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(candidate)))
++        });
++        Cow::Owned(schema)
+     };
+     let identical = std::iter::once(name)
+         .chain(
+@@ -163,19 +177,106 @@ fn pick(
+         .find(|existing| {
+             united
+                 .get(*existing)
+-                .is_some_and(|schema| *schema == as_named(existing))
++                .is_some_and(|schema| *schema == *as_named(existing))
+         });
+     if let Some(existing) = identical {
+         return existing.to_string();
+     }
++    let own_claim = |candidate: &str| usize::from(current == candidate);
+     let candidates = std::iter::once(name.to_string()).chain((2..).map(|n| format!("{name}{n}")));
+     for candidate in candidates {
+-        let claimed = mapping
+-            .iter()
+-            .any(|(other, target)| other != name && *target == candidate);
++        let claimed = claims.get(&candidate).copied().unwrap_or(0) > own_claim(&candidate);
+         if !united.contains_key(&candidate) && !claimed {
+             return candidate;
+         }
+     }
+     name.to_string()
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    mod first {
++        use schemars::JsonSchema;
++
++        #[derive(JsonSchema)]
++        #[allow(dead_code)]
++        pub struct Pet {
++            pub name: String,
++        }
++    }
++
++    mod second {
++        use schemars::JsonSchema;
++
++        #[derive(JsonSchema)]
++        #[allow(dead_code)]
++        pub struct Pet {
++            pub id: u32,
++        }
++    }
++
++    mod third {
++        use schemars::JsonSchema;
++
++        #[derive(JsonSchema)]
++        #[allow(dead_code)]
++        pub struct Pet {
++            pub tag: bool,
++        }
++    }
++
++    fn string_schema() -> Json {
++        crate::adapters::outbound::schemas::to_domain_json(serde_json::json!({"type": "string"}))
++    }
++
++    fn property(schema: &Json, name: &str) -> bool {
++        schema.get("properties").and_then(|p| p.get(name)).is_some()
++    }
++
++    fn integer_schema() -> Json {
++        crate::adapters::outbound::schemas::to_domain_json(serde_json::json!({"type": "integer"}))
++    }
++
++    #[test]
++    fn colliding_names_take_the_next_free_suffix_in_visit_order() {
++        let mut one = Schemas::new();
++        one.output::<first::Pet>();
++        let mut two = Schemas::new();
++        two.output::<second::Pet>();
++        let mut three = Schemas::new();
++        three.output::<third::Pet>();
++        let none: &[Endpoint] = &[];
++        let models: &[Json] = &[];
++        let composition = Schemas::compose([
++            (&one, none, models),
++            (&two, none, models),
++            (&three, none, models),
++        ]);
++        let names: Vec<_> = composition.components.keys().cloned().collect();
++        assert_eq!(names, vec!["Pet", "Pet2", "Pet3"]);
++        assert!(property(&composition.components["Pet2"], "id"));
++        assert!(property(&composition.components["Pet3"], "tag"));
++    }
++
++    #[test]
++    fn a_name_claimed_by_another_in_the_group_is_skipped() {
++        let group = BTreeMap::from([
++            ("A".to_string(), string_schema()),
++            ("A2".to_string(), string_schema()),
++        ]);
++        let united = BTreeMap::from([("A".to_string(), integer_schema())]);
++        let mapping = resolve(&group, &united, &BTreeMap::new());
++        assert_eq!(mapping["A"], "A3");
++        assert_eq!(mapping["A2"], "A2");
++    }
++
++    #[test]
++    fn an_identical_united_schema_is_reused() {
++        let group = BTreeMap::from([("A".to_string(), string_schema())]);
++        let united = BTreeMap::from([("A".to_string(), string_schema())]);
++        let mapping = resolve(&group, &united, &BTreeMap::new());
++        assert_eq!(mapping["A"], "A");
++    }
++}
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/client.rs b/axum-autodoc/src/adapters/outbound/typescript/client.rs
+index 5e5236b..80fa46b 100644
+--- a/axum-autodoc/src/adapters/outbound/typescript/client.rs
++++ b/axum-autodoc/src/adapters/outbound/typescript/client.rs
+@@ -1,8 +1,10 @@
+-use super::types::{doc_comment, is_date_format, property_key, render, string_literal, type_name};
++use super::types::{
++    doc_comment, is_date_format, literal_key, property_key, render, string_literal, type_name,
++};
+ use crate::domain::{
+     Document, Json, MediaType, Method, Operation, ParameterLocation, Response, component_name,
+ };
+-use std::collections::{BTreeMap, BTreeSet};
++use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+ use std::fmt::Write;
+ 
+ const WEBSOCKET_EXTENSION: &str = "x-autodoc-websocket";
+@@ -186,7 +188,7 @@ impl<'a> Dates<'a> {
+                 .filter_map(|layer| layer.get("properties").and_then(Json::as_object))
+                 .flatten()
+                 .filter_map(|(name, prop)| {
+-                    constant(prop).map(|value| format!("{}: {value}", property_key(name)))
++                    constant(prop).map(|value| format!("{}: {value}", literal_key(name)))
+                 })
+                 .collect();
+             let keys: Vec<String> = layers
+@@ -264,7 +266,7 @@ impl<'a> Dates<'a> {
+                     .iter()
+                     .filter_map(|(name, prop)| {
+                         self.reviver(prop)
+-                            .map(|revive| format!("{}: {revive}", property_key(name)))
++                            .map(|revive| format!("{}: {revive}", literal_key(name)))
+                     })
+                     .collect();
+                 if fields.is_empty() {
+@@ -308,7 +310,7 @@ impl<'a> Dates<'a> {
+     }
+ 
+     fn component_revivers(&self, body: &str) -> String {
+-        let mut pending: Vec<(String, String)> = self
++        let pending: Vec<(String, String)> = self
+             .dated
+             .iter()
+             .filter_map(|name| {
+@@ -316,22 +318,40 @@ impl<'a> Dates<'a> {
+                 Some((type_name(name), revive))
+             })
+             .collect();
+-        let mut reached = String::from(body);
+-        let mut emitted: Vec<(String, String)> = Vec::new();
+-        while let Some(index) = pending
+-            .iter()
+-            .position(|(name, _)| mentions(&reached, &format!("revive_{name}")))
+-        {
+-            let (name, revive) = pending.remove(index);
+-            reached.push_str(&revive);
+-            emitted.push((name, revive));
++        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
++        for (index, (name, _)) in pending.iter().enumerate() {
++            by_name.entry(name.as_str()).or_default().push(index);
++        }
++        let mut reached: HashSet<String> = HashSet::new();
++        let mut queue: Vec<String> = Vec::new();
++        revive_identifiers(body, &mut reached, &mut queue);
++        let mut emitted: HashSet<&str> = HashSet::new();
++        while let Some(name) = queue.pop() {
++            let Some((key, indexes)) = by_name.get_key_value(name.as_str()) else {
++                continue;
++            };
++            if !emitted.insert(key) {
++                continue;
++            }
++            for index in indexes {
++                revive_identifiers(&pending[*index].1, &mut reached, &mut queue);
++            }
++        }
++        let mut first: HashMap<&str, &str> = HashMap::new();
++        for (name, revive) in &pending {
++            if emitted.contains(name.as_str()) {
++                first.entry(name.as_str()).or_insert(revive.as_str());
++            }
+         }
+         let mut out = String::new();
+         for (name, revive) in self
+             .dated
+             .iter()
+             .map(|name| type_name(name))
+-            .filter_map(|name| emitted.iter().find(|(n, _)| *n == name))
++            .filter_map(|name| {
++                let revive = *first.get(name.as_str())?;
++                Some((name, revive))
++            })
+         {
+             let _ = writeln!(
+                 out,
+@@ -387,13 +407,19 @@ fn media_schema(response: &Response) -> Option<Json> {
+     }
+ }
+ 
+-fn mentions(text: &str, ident: &str) -> bool {
+-    text.match_indices(ident).any(|(at, _)| {
+-        text[at + ident.len()..]
+-            .chars()
+-            .next()
+-            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+-    })
++fn revive_identifiers(text: &str, reached: &mut HashSet<String>, queue: &mut Vec<String>) {
++    const MARK: &str = "revive_";
++    for (at, _) in text.match_indices(MARK) {
++        let rest = &text[at + MARK.len()..];
++        let end = rest
++            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
++            .unwrap_or(rest.len());
++        let name = &rest[..end];
++        if !reached.contains(name) {
++            reached.insert(name.to_string());
++            queue.push(name.to_string());
++        }
++    }
+ }
+ 
+ fn constant(schema: &Json) -> Option<String> {
+@@ -464,7 +490,7 @@ fn shared_fields(variants: &[BTreeMap<String, String>]) -> Option<String> {
+     let shared: Vec<String> = first
+         .iter()
+         .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
+-        .map(|(name, revive)| format!("{}: {revive}", property_key(name)))
++        .map(|(name, revive)| format!("{}: {revive}", literal_key(name)))
+         .collect();
+     if shared.is_empty() {
+         None
+@@ -558,7 +584,7 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_
+         let _ = writeln!(
+             out,
+             "{pad}{}: {},",
+-            property_key(&key),
++            literal_key(&key),
+             render_node(child, indent + 1, depth, dates)
+         );
+     }
+@@ -1096,4 +1122,117 @@ mod tests {
+             "{ts}"
+         );
+     }
++
++    fn timestamp() -> Json {
++        Json::object([
++            ("type", Json::string("string")),
++            ("format", Json::string("date-time")),
++        ])
++    }
++
++    fn reference(name: &str) -> Json {
++        Json::object([("$ref", Json::string(format!("#/components/schemas/{name}")))])
++    }
++
++    fn object(fields: Vec<(&str, Json)>) -> Json {
++        Json::object([
++            ("type", Json::string("object")),
++            ("properties", Json::object(fields)),
++        ])
++    }
++
++    fn post_returning(doc: &mut Document, path: &str, schema: Json) {
++        let mut op = Operation::default();
++        op.add_response(
++            200,
++            Response::with_content("ok", "application/json", schema),
++        );
++        doc.paths
++            .entry(path.into())
++            .or_default()
++            .insert(Method::Get, op);
++    }
++
++    #[test]
++    fn reviver_reached_only_through_another_reviver_is_emitted_in_name_order() {
++        let mut doc = Document::new(Info::default());
++        doc.components
++            .schemas
++            .insert("Stamp".into(), object(vec![("at", timestamp())]));
++        doc.components
++            .schemas
++            .insert("Outer".into(), object(vec![("stamp", reference("Stamp"))]));
++        doc.components
++            .schemas
++            .insert("Unused".into(), object(vec![("at", timestamp())]));
++        post_returning(&mut doc, "/o", reference("Outer"));
++        let ts = TypeScriptRenderer.render(&doc);
++        let outer = ts.find("const revive_Outer: Reviver").expect("outer");
++        let stamp = ts.find("const revive_Stamp: Reviver").expect("stamp");
++        assert!(outer < stamp, "{ts}");
++        assert!(!ts.contains("const revive_Unused"), "{ts}");
++    }
++
++    #[test]
++    fn long_reviver_chains_and_many_routes_render_in_linear_time() {
++        let chain = 300;
++        let routes = 500;
++        let unreached = 500;
++        let mut doc = Document::new(Info::default());
++        for i in (0..chain).rev() {
++            let fields = if i + 1 == chain {
++                vec![("at", timestamp())]
++            } else {
++                vec![("next", reference(&format!("Chain{:04}", i + 1)))]
++            };
++            doc.components
++                .schemas
++                .insert(format!("Chain{i:04}"), object(fields));
++        }
++        for i in 0..unreached {
++            doc.components
++                .schemas
++                .insert(format!("Aside{i:04}"), object(vec![("at", timestamp())]));
++        }
++        for i in 0..routes {
++            doc.components
++                .schemas
++                .insert(format!("Item{i:04}"), object(vec![("at", timestamp())]));
++            post_returning(
++                &mut doc,
++                &format!("/items{i}"),
++                reference(&format!("Item{i:04}")),
++            );
++        }
++        post_returning(&mut doc, "/chain", reference("Chain0000"));
++        let started = std::time::Instant::now();
++        let ts = TypeScriptRenderer.render(&doc);
++        let elapsed = started.elapsed();
++        assert_eq!(
++            ts.matches("const revive_").count(),
++            chain + routes,
++            "{elapsed:?}"
++        );
++        assert!(elapsed.as_secs() < 5, "{elapsed:?}");
++    }
++
++    #[test]
++    fn proto_property_is_a_computed_key_in_revivers_and_route_segments() {
++        let mut doc = Document::new(Info::default());
++        doc.components.schemas.insert(
++            "Holder".into(),
++            object(vec![("__proto__", timestamp()), ("at", timestamp())]),
++        );
++        post_returning(&mut doc, "/__proto__", reference("Holder"));
++        let ts = TypeScriptRenderer.render(&doc);
++        assert!(
++            ts.contains("reviveObject({ [\"__proto__\"]: reviveDate, at: reviveDate })"),
++            "{ts}"
++        );
++        assert!(ts.contains("[\"__proto__\"]: {"), "{ts}");
++        assert!(
++            !ts.contains("{ __proto__:") && !ts.contains(" __proto__: {"),
++            "{ts}"
++        );
++    }
+ }
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/types.rs b/axum-autodoc/src/adapters/outbound/typescript/types.rs
+index ac46368..fb83fde 100644
+--- a/axum-autodoc/src/adapters/outbound/typescript/types.rs
++++ b/axum-autodoc/src/adapters/outbound/typescript/types.rs
+@@ -156,6 +156,14 @@ pub fn property_key(name: &str) -> String {
+     }
+ }
+ 
++pub fn literal_key(name: &str) -> String {
++    if name == "__proto__" {
++        "[\"__proto__\"]".to_string()
++    } else {
++        property_key(name)
++    }
++}
++
+ pub fn string_literal(text: &str) -> String {
+     serde_json::Value::String(text.to_string()).to_string()
+ }
+diff --git a/axum-autodoc/src/application/publish_service.rs b/axum-autodoc/src/application/publish_service.rs
+index a67d465..d1fbc67 100644
+--- a/axum-autodoc/src/application/publish_service.rs
++++ b/axum-autodoc/src/application/publish_service.rs
+@@ -58,16 +58,16 @@ impl PublishService {
+         self.serializer.serialize(document)
+     }
+ 
+-    pub fn docs_page(&self, document: &Document, spec_url: &str, embed: bool) -> Option<String> {
+-        let embedded_spec = if embed {
+-            self.serializer.serialize(document).ok()
+-        } else {
+-            None
+-        };
++    pub fn docs_page(
++        &self,
++        document: &Document,
++        spec_url: &str,
++        embedded_spec: Option<&str>,
++    ) -> Option<String> {
+         let page = DocsPage {
+             title: document.info.title.clone(),
+             spec_url: spec_url.to_string(),
+-            embedded_spec,
++            embedded_spec: embedded_spec.map(str::to_string),
+         };
+         self.docs.as_ref().map(|renderer| renderer.render(&page))
+     }
+@@ -81,13 +81,12 @@ impl PublishService {
+         self.writer.write(target, spec)
+     }
+ 
+-    pub fn export_client(
++    pub fn export_rendered_client(
+         &self,
+-        document: &Document,
++        rendered: Result<&str, ClientDisabled>,
+         target: &str,
+     ) -> Result<(), ExportClientError> {
+-        let source = self.client(document)?;
+-        self.writer.write(target, &source)?;
++        self.writer.write(target, rendered?)?;
+         Ok(())
+     }
+ }
+@@ -175,15 +174,15 @@ mod tests {
+     fn renders_docs_page_only_when_enabled() {
+         let doc = document("API");
+         assert_eq!(
+-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", false),
++            service(Arc::default(), true).docs_page(&doc, "/openapi/json", None),
+             Some("API@/openapi/json".to_string())
+         );
+         assert_eq!(
+-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", true),
++            service(Arc::default(), true).docs_page(&doc, "/openapi/json", Some("API")),
+             Some("API#API".to_string())
+         );
+         assert_eq!(
+-            service(Arc::default(), false).docs_page(&doc, "/x", false),
++            service(Arc::default(), false).docs_page(&doc, "/x", None),
+             None
+         );
+     }
+@@ -205,7 +204,11 @@ mod tests {
+     fn exports_client_through_writer() {
+         let writer = Arc::new(MemoryWriter::default());
+         let s = service(Arc::clone(&writer), true);
+-        assert_eq!(s.export_client(&document("API"), "web/api.ts"), Ok(()));
++        let source = s.client(&document("API"));
++        assert_eq!(
++            s.export_rendered_client(source.as_deref().map_err(Clone::clone), "web/api.ts"),
++            Ok(())
++        );
+         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
+         assert_eq!(
+             files,
+@@ -239,9 +242,8 @@ mod tests {
+ 
+     #[test]
+     fn export_reports_disabled_and_write_errors() {
+-        let doc = document("API");
+         assert_eq!(
+-            service(Arc::default(), false).export_client(&doc, "a.ts"),
++            service(Arc::default(), false).export_rendered_client(Err(ClientDisabled), "a.ts"),
+             Err(ExportClientError::Disabled(ClientDisabled))
+         );
+         let failing = Arc::new(MemoryWriter {
+@@ -249,7 +251,7 @@ mod tests {
+             ..MemoryWriter::default()
+         });
+         assert!(matches!(
+-            service(failing, true).export_client(&doc, "a.ts"),
++            service(failing, true).export_rendered_client(Ok("x"), "a.ts"),
+             Err(ExportClientError::Write(_))
+         ));
+     }
