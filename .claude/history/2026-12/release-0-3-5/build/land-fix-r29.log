@@ -3,3 +3,8 @@ merged fix-r29-error-docs on team/release-0-3-5: 335c2f03841dda2304e01137bd81141
   axum-autodoc/src/application/authenticate_error.rs
   axum-autodoc/src/application/publish_service.rs
   axum-autodoc/src/domain/errors.rs
+suite: green
+piece: fix-r29-error-docs merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-r29-error-docs and team/release-0-3-5--fix-r29-error-docs
+landed
+exit 0

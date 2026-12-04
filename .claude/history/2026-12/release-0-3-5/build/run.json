@@ -323,7 +323,9 @@
           ],
           "tests": "round 1d finding 2: doc tests on fourteen error types",
           "late": true,
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-round-1d": {
           "files": [
@@ -715,6 +717,16 @@
           "tag": "builder · fix-r29-error-docs · try 1",
           "event": "end",
           "at": "2026-12-04T03:33:47.838Z"
+        },
+        {
+          "tag": "reviewer · round-2a · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:36:35.058Z"
+        },
+        {
+          "tag": "reviewer · round-2b · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:36:35.093Z"
         }
       ],
       "rounds": {

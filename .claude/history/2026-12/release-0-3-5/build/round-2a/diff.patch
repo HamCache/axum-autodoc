@@ -1,0 +1,349 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9cbf58b..3428c2c 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -39,6 +39,10 @@ jobs:
+         with:
+           components: rustfmt, clippy
+       - uses: Swatinem/rust-cache@v2
++      - uses: oven-sh/setup-bun@v2
++      - name: Install tsc for the TypeScript property test
++        run: bun install --frozen-lockfile
++        working-directory: e2e
+       - run: cargo fmt --all --check
+       - run: cargo clippy --workspace --all-targets ${{ matrix.features }} -- -D warnings
+       - run: cargo test --workspace ${{ matrix.features }}
+@@ -282,5 +286,4 @@ jobs:
+       - uses: dtolnay/rust-toolchain@1.100
+       - uses: obi1kenobi/cargo-semver-checks-action@v2
+         with:
+-          baseline-version: 0.3.4
+           feature-group: all-features
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index b976b58..7abe1db 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -20,13 +20,17 @@ jobs:
+     permissions:
+       actions: read
+       contents: read
++    outputs:
++      sha: ${{ steps.check.outputs.sha }}
+     steps:
+       - name: CI succeeded for the commit being released
++        id: check
+         env:
+           GH_TOKEN: ${{ github.token }}
+           REF: ${{ inputs.ref }}
+         run: |
+           sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)"
++          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+           passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+           if [ "$passed" -eq 0 ]; then
+             echo "::error::no successful CI run for $sha; wait for CI to pass on $REF before releasing"
+@@ -39,7 +43,7 @@ jobs:
+     steps:
+       - uses: actions/checkout@v5
+         with:
+-          ref: ${{ inputs.ref }}
++          ref: ${{ needs.ci-passed.outputs.sha }}
+       - name: Check the version matches Cargo.toml
+         env:
+           VERSION: ${{ inputs.version }}
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a109dd1..45d9191 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ## [0.3.5] - 2026-12-04
+ 
+-A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on a loaded machine, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated document and TypeScript client is byte-identical to 0.3.4's, and handlers and routers are written the same way.
++A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on a loaded machine, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment), and handlers and routers are written the same way.
+ 
+ ### Security
+ 
+@@ -22,12 +22,13 @@ A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on
+ - The spec, the docs page and the TypeScript client are served with a strong `ETag` computed once at `finish` and `Cache-Control: no-cache`, and a matching `If-None-Match` gets `304` with no body, so a reload does not download the document again.
+ - New pages in the guide: troubleshooting, production, performance, adding the crate to an existing axum app, migrating from utoipa and aide, upgrading from 0.2, the error format, an index of the examples and a glossary. The compile-time switch moves from Advanced to Production, and the production page says the docs routes are public by default in release builds and how to protect or disable them.
+ - The guide's accuracy and completeness fixes: your own 400 and 401 body (`BodyRejection`, `InputRejection`, `RequestRejection::document`, `RejectionKind`, `RequestIssue`), the `DocContext` methods that were missing, the defaults with no `.openapi(..)`, more coverage rows, run commands for the `errors`, `inputs` and `responses` examples, the `AXUM_AUTODOC_ENABLED` parsing, memory when raising `DefaultBodyLimit`, and a comparison page that adds rovo and axum-auto-openapi and says when to pick utoipa or aide instead. The axum-extra types that cannot be documented without enabling more axum-extra features are listed in the coverage table with a workaround.
+-- Rustdoc: one crate-level document, tested, with intra-doc links and a full example replaces the README on docs.rs, and examples are added on `ApiRouter::group`, `guard`, `nest`, `merge`, `finish`, `document`, `map_router`, `SocketConnection::recv` and `send` and the error types.
++- Rustdoc: one crate-level document, tested, with intra-doc links and a full example replaces the README on docs.rs, and examples are added on `ApiRouter::group`, `guard`, `nest`, `merge`, `finish`, `document`, `map_router`, `SocketConnection::recv` and `send`, `SocketError` and every exported error type.
++- Guide text for what the crate already did: a slimmer build with `default-features = false` (no `/client.ts`, no `#[api]`, and what `export_ts` then says), the 64 MiB default message size of a socket with the advice to set `max_message_size`, the memory an `Upload<T>` holds while raising `DefaultBodyLimit`, and the `users` example's four environment variables.
+ - The README opens with `examples/hello.rs`: two plain handlers with no annotations, an `ApiRouter` and `main`, then the URL to open. `#[api]` follows as optional polish, install names the four `cargo add` lines (garde and jwt are "add when you need them"), and the README gains a stability note (from 0.3 on, a breaking change comes with a deprecation cycle first) and a paragraph on how the crate is built and proven. Every example gains a `// Run:` line.
+ 
+ ### Changed
+ 
+-- Startup is no longer quadratic. `finish()` at 1,000 routes took about 45 s (0.3.4); it now takes 0.12 to 0.2 s, measured on a machine of 4 CPUs under load, and `document()` at 1,000 routes about 50 to 65 ms. The TypeScript client's revivers are rendered in a single scan, schema refs resolve through an index and the registry is no longer cloned, the client is rendered only when a client route or `export_ts` asks for it and then once, and `embed_spec` and `test_client` no longer do their work twice. Every document and client has the same bytes as before.
++- Startup is no longer quadratic. `finish()` at 1,000 routes took about 45 s (0.3.4); it now takes 0.12 to 0.21 s, measured on a machine of 4 CPUs under load, and `document()` at 1,000 routes about 50 to 65 ms. The TypeScript client's revivers are rendered in a single scan, schema refs resolve through an index and the registry is no longer cloned, the client is rendered only when a client route or `export_ts` asks for it and then once, and `embed_spec` and `test_client` no longer do their work twice. Every document and client has the same bytes as before.
+ - A property or route segment named `__proto__` in the TypeScript client is a computed key in object literals, so it sets a field instead of the prototype. Every other key keeps its bytes.
+ - Per-request work is lighter: `Headers<T>` of two fields goes from 16 allocations and 1,143 B to 7 and 418 B, `Cookies<T>` pre-sizes its buffers, `Upload<T>` checks the multipart prefix without copying the content type, and `Auth<C>` decodes the borrowed token in place, from 9 allocations to 7, as many as calling `jsonwebtoken` directly. The crate-private service, token and port types that path used are gone; no public item changed.
+ - Compile time: the route-registration functions that were generic over the handler are a thin generic head over a non-generic tail, which cuts the LLVM lines of a 50-route crate by about a tenth, and `axum-autodoc-macros` builds on syn 3, so syn 2 leaves the default dependency tree.
+@@ -35,7 +36,7 @@ A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on
+ - The dependency floors are the versions the crate builds on: `axum` 0.8.4 (earlier 0.8.x lack `Router::reset_fallback`), axum-extra with its `routing` feature (0.12.0 to 0.12.2 fail without it), and `tower`, `tower-layer`, `tower-service`, `serde`, `serde_json`, `thiserror`, `bytes`, `chrono` and `proc-macro2` raised to the first versions that resolve and compile. A lockfile on an older version gets a resolvable upgrade instead of a build error inside the crate.
+ - The crates.io description starts with "OpenAPI for axum".
+ - The MSRV stays 1.89.
+-- Repository only: CI gains a minimal-versions job (`-Z direct-minimal-versions` on Rust 1.89), cargo-deny, cargo-semver-checks against 0.3.4, read-only permissions and dependabot, and a release needs a passing CI run on its sha. `perf.yml` fails when `finish()` at 1,000 routes reaches 2 s, and `sri.yml` fetches the pinned default Scalar and Swagger files weekly and on changes to the docs page and fails unless their hashes match the integrity constants. CI also starts `hello` and fetches its docs page and document.
++- Repository only: CI gains a minimal-versions job (`-Z direct-minimal-versions` on Rust 1.89), cargo-deny, cargo-semver-checks against the latest release, read-only permissions and dependabot, and a release needs a passing CI run on its sha. `perf.yml` fails when `finish()` at 1,000 routes reaches 2 s, and `sri.yml` fetches the pinned default Scalar and Swagger files weekly and on changes to the docs page and fails unless their hashes match the integrity constants. CI also starts `hello` and fetches its docs page and document.
+ - Repository only: `bench/` is a standalone crate, outside the published packages, that generates 10, 100 and 1,000 routes, flat and nested, and prints the median `finish()` and `document()` times. New tests hold the per-request allocation counts (`Headers<T>` of two fields 7, `Cookies<T>` 6, `Auth<Claims>` 7, the spec route 13) with dhat in testing mode, add thirteen proptest properties for tokens, headers, cookies and client names (the last compiled with `tsc --strict`, skipped when `tsc` is not installed), and keep the README block equal to `examples/hello.rs`.
+ - Repository only: `document_compat` serves each example on a port the test picks and fails on a bind or serve error, where it used fixed ports 3001 to 3008 and dropped the bind error, so a busy port could make it read another server's document. Each served example builds its router in `fn app()` and `main` binds the same port as before, so `cargo run --example` is unchanged.
+ - Repository only: the document compatibility fixtures are one JSON file per test file (38 files, each an object keyed by `{test_name}.{document|served}.{n}`) instead of one file per pinned document (616 files). Each entry is still compared byte for byte, key order included, and `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT` work as before. Both crates now exclude `/tests/`, anchored to the package root, so a nested `tests/` folder elsewhere stays in the package.
+@@ -43,7 +44,7 @@ A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on
+ 
+ ### Fixed
+ 
+-- The guide's inaccurate statements: Swagger's `.cdn(..)` takes a base URL, the auth page said the rejection body never varies though a missing and an invalid token differ, the home page said routes need `.openapi(..)` though they are served by default, the architecture page said "single crate" and left out `routing`, three Redocly versions disagreed, `typescript-client.md` left out `export_in_release`, `error-responses.md` had no frontmatter, `openapi_version` is documented as supporting 3.0.x to 3.2.x only, and the README's "any 0.8.x" now reads 0.8.4 or later.
++- The guide's inaccurate statements: Swagger's `.cdn(..)` takes a base URL, the auth page said the rejection body never varies though a missing and an invalid token differ, the home page said routes need `.openapi(..)` though they are served by default, the architecture page said "single crate" and left out `routing`, three Redocly versions disagreed, `typescript-client.md` left out `export_in_release`, `error-responses.md` had no frontmatter, the `finish` row left out the serialize and route-conflict errors, `openapi_version` is documented as supporting 3.0.x to 3.2.x only, and the README's "any 0.8.x" now reads 0.8.4 or later.
+ 
+ ## [0.3.4] - 2026-12-02
+ 
+@@ -271,7 +272,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
+ - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
+ - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
+ 
+-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...HEAD
++[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...HEAD
++[0.3.5]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...v0.3.5
+ [0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4
+ [0.3.3]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...v0.3.3
+ [0.3.2]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...v0.3.2
+diff --git a/README.md b/README.md
+index 4c1d804..be4c8cc 100644
+--- a/README.md
++++ b/README.md
+@@ -78,7 +78,7 @@ async fn create_user(Auth(_claims): Auth<Claims>, Body(body): Body<NewUser>) ->
+     Created(User { id: 1, name: body.name, nickname: Some(body.email) })
+ }
+ 
+-let app = ApiRouter::new()
++ApiRouter::new()
+     .openapi(openapi())
+     .group("/users", |users| {
+         users
+@@ -87,7 +87,7 @@ let app = ApiRouter::new()
+             .post("/", create_user)
+             .get("/{id}", find_user)
+     })
+-    .try_finish(state)?;
++    .try_finish(state)?
+ ```
+ 
+ | Route           | Serves                                 |
+@@ -107,7 +107,7 @@ cargo add serde --features derive
+ 
+ `schemars` derives the schemas in your own crate. Add `garde` when you want validation
+ rules, and the `garde` and `jwt` features of `axum-autodoc` when you use `Body<T>`,
+-`Query<T>`, `Params<T>` or `Auth<C>`:
++`Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Auth<C>`:
+ 
+ ```sh
+ cargo add axum-autodoc --features garde,jwt
+@@ -122,7 +122,7 @@ features your rules use (`email`, `url`, `pattern`, …).
+ | -------- | :-----: | --------------------------------------------------- |
+ | `macros` |   ✅    | `#[api]` for summaries, descriptions, tags and more |
+ | `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
+-| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
++| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` with validation |
+ | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
+ | `multipart` |      | `Upload<T>` and `File` for multipart forms (adds `garde`) |
+ | `sse`    |         | `EventStream<T>` for server-sent events             |
+@@ -169,8 +169,8 @@ supported version.
+ 
+ ## How it is built and proven
+ 
+-Every change passes `cargo fmt`, `cargo clippy -D warnings`, the tests in each feature
+-combination on its own and in the build with the documentation switched off, a
++Every change passes `cargo fmt`, `cargo clippy -D warnings`, the tests with all
++features, the default features, no features and each feature on its own, and in the build with the documentation switched off, a
+ warning-free `cargo doc`, a minimal-versions build, the MSRV (1.89), `cargo-deny` and
+ `cargo-semver-checks` against the last release. Wire tests check the real HTTP behavior
+ against the generated document, and fixtures pin every example's document and client
+diff --git a/axum-autodoc/examples/readme.rs b/axum-autodoc/examples/readme.rs
+index e9e5598..0ed6efb 100644
+--- a/axum-autodoc/examples/readme.rs
++++ b/axum-autodoc/examples/readme.rs
+@@ -1,4 +1,4 @@
+-// Run: `cargo run -p axum-autodoc --example readme --features garde,jwt`, then open http://127.0.0.1:3001/openapi
++// Run: `API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt`, then open http://127.0.0.1:3001/openapi
+ use axum::Json;
+ use axum::extract::{FromRef, FromRequestParts, Path};
+ use axum::http::StatusCode;
+diff --git a/axum-autodoc/examples/users/main.rs b/axum-autodoc/examples/users/main.rs
+index afb895f..0872a57 100644
+--- a/axum-autodoc/examples/users/main.rs
++++ b/axum-autodoc/examples/users/main.rs
+@@ -1,4 +1,4 @@
+-// Run: `cargo run -p axum-autodoc --example users --all-features`, then open http://localhost:3000/openapi (the environment variables PORT, JWT_SECRET and EXPORT_TS set the port, the secret and where the TypeScript client is written)
++// Run: `cargo run -p axum-autodoc --example users --all-features`, then open http://localhost:3000/openapi (the environment variables PORT, JWT_SECRET, OPENAPI_VERSION and EXPORT_TS set the port, the secret, the OpenAPI version and where the TypeScript client is written)
+ mod adapters;
+ mod application;
+ mod domain;
+diff --git a/axum-autodoc/tests/readme_hello.rs b/axum-autodoc/tests/readme_hello.rs
+index 1854964..10e76dd 100644
+--- a/axum-autodoc/tests/readme_hello.rs
++++ b/axum-autodoc/tests/readme_hello.rs
+@@ -21,6 +21,32 @@ fn without_run_line(source: &str) -> String {
+         + "\n"
+ }
+ 
++fn crate_page_hello_block(lib: &str) -> String {
++    let section = lib
++        .find("//! # A complete program")
++        .expect("lib.rs has no complete program section");
++    let fence = "//! ```no_run\n";
++    let start = section
++        + lib[section..]
++            .find(fence)
++            .expect("complete program has no no_run block")
++        + fence.len();
++    let end = start
++        + lib[start..]
++            .find("//! ```")
++            .expect("no_run block is not closed");
++    lib[start..end]
++        .lines()
++        .map(|line| {
++            line.strip_prefix("//! ")
++                .or_else(|| line.strip_prefix("//!"))
++                .expect("crate page line is not a doc comment")
++        })
++        .collect::<Vec<_>>()
++        .join("\n")
++        + "\n"
++}
++
+ #[test]
+ fn readme_first_block_is_the_hello_example() {
+     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+@@ -29,3 +55,12 @@ fn readme_first_block_is_the_hello_example() {
+ 
+     assert_eq!(first_rust_block(&readme), without_run_line(&example));
+ }
++
++#[test]
++fn crate_page_hello_block_is_the_hello_example() {
++    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
++    let lib = fs::read_to_string(root.join("src/lib.rs")).expect("src/lib.rs");
++    let example = fs::read_to_string(root.join("examples/hello.rs")).expect("examples/hello.rs");
++
++    assert_eq!(crate_page_hello_block(&lib), without_run_line(&example));
++}
+diff --git a/bench/src/main.rs b/bench/src/main.rs
+index 218326a..8cf1228 100644
+--- a/bench/src/main.rs
++++ b/bench/src/main.rs
+@@ -24,12 +24,16 @@ struct Row {
+ }
+ 
+ fn parse() -> Result<Options, String> {
++    parse_from(std::env::args().skip(1))
++}
++
++fn parse_from(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
+     let mut options = Options {
+         sizes: DEFAULT_SIZES.to_vec(),
+         runs: DEFAULT_RUNS,
+         max_finish_ms: None,
+     };
+-    let mut args = std::env::args().skip(1);
++    let mut args = arguments.into_iter();
+     while let Some(flag) = args.next() {
+         let value = args.next().ok_or(format!("{flag} needs a value"))?;
+         match flag.as_str() {
+@@ -56,6 +60,11 @@ fn parse() -> Result<Options, String> {
+             "--runs must be at least 1 and each size 1 to {GATED_SIZE}"
+         ));
+     }
++    if options.max_finish_ms.is_some() && !options.sizes.contains(&GATED_SIZE) {
++        return Err(format!(
++            "--max-finish-ms checks finish() at {GATED_SIZE} routes, so --sizes must include {GATED_SIZE}"
++        ));
++    }
+     Ok(options)
+ }
+ 
+@@ -131,3 +140,32 @@ fn main() -> ExitCode {
+         ExitCode::FAILURE
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn parsed(arguments: &[&str]) -> Result<Options, String> {
++        parse_from(arguments.iter().map(|argument| argument.to_string()))
++    }
++
++    #[test]
++    fn a_limit_without_the_gated_size_is_rejected() {
++        let error = parsed(&["--sizes", "10,100", "--max-finish-ms", "2000"]).err();
++        assert_eq!(
++            error.as_deref(),
++            Some("--max-finish-ms checks finish() at 1000 routes, so --sizes must include 1000")
++        );
++    }
++
++    #[test]
++    fn a_limit_with_the_gated_size_is_accepted() {
++        let options = parsed(&["--sizes", "10,1000", "--max-finish-ms", "2000"]).unwrap();
++        assert_eq!(options.max_finish_ms, Some(2000.0));
++    }
++
++    #[test]
++    fn sizes_without_a_limit_are_accepted() {
++        assert!(parsed(&["--sizes", "10,100"]).is_ok());
++    }
++}
+diff --git a/docs/.vitepress/config.mts b/docs/.vitepress/config.mts
+index 75c9ea4..c047766 100644
+--- a/docs/.vitepress/config.mts
++++ b/docs/.vitepress/config.mts
+@@ -248,7 +248,7 @@ export default defineConfig({
+       "",
+       `> ${description}`,
+       "",
+-      "axum-autodoc is a Rust crate for axum 0.8. Handlers stay plain async functions: the OpenAPI document, request validation errors, security requirements and a typed TypeScript client are inferred from their signatures. It serves a Scalar or Swagger UI reference page, an OpenAPI 3.2 document (3.1 and 3.0 on request) and the client from the router itself. It is dual licensed MIT or Apache-2.0.",
++      "axum-autodoc is a Rust crate for axum 0.8.4 or later. Handlers stay plain async functions: the OpenAPI document, request validation errors, security requirements and a typed TypeScript client are inferred from their signatures. It serves a Scalar or Swagger UI reference page, an OpenAPI 3.2 document (3.1 and 3.0 on request) and the client from the router itself. It is dual licensed MIT or Apache-2.0.",
+       "",
+     ];
+ 
+diff --git a/docs/guide/examples.md b/docs/guide/examples.md
+index ebecf9c..9d065b2 100644
+--- a/docs/guide/examples.md
++++ b/docs/guide/examples.md
+@@ -35,7 +35,7 @@ cargo run -p axum-autodoc --example hello
+ ## Which one to open
+ 
+ - **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
+-- **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads three environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
++- **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads four environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it), `OPENAPI_VERSION` (the OpenAPI version of the document, default 3.2.0) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
+ - **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
+ - **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
+ 
+diff --git a/docs/guide/existing-app.md b/docs/guide/existing-app.md
+index f0412b6..4d275ee 100644
+--- a/docs/guide/existing-app.md
++++ b/docs/guide/existing-app.md
+@@ -74,7 +74,7 @@ Only the routes added through `ApiRouter`'s own methods (`get`, `post`, `route`,
+ .map_router(|router| router.route("/ping", axum::routing::get(plain)))
+ ```
+ 
+-Routes added there are served and not documented, and a collision with a docs path is axum's panic, not a `FinishError::RouteConflict`, because the crate cannot read a path added there.
++Routes added there are served and not documented, and a collision with a docs path is not a `FinishError::RouteConflict`, because the crate cannot read a path added there. A `GET` on a docs path (`/openapi`, `/openapi/json`, `/client.ts`) is axum's own panic at startup. A route with another method on the same path is merged onto it with no warning, so the docs page keeps working and your route answers beside it.
+ 
+ A module that returns its own routes becomes a function that returns `ApiRouter<AppState>`, and the app puts the pieces together with `nest` and `merge`, so each module can define its own types, even two called `User` ([Composing routers](/guide/composition#nest-and-merge)):
+ 
+diff --git a/docs/guide/troubleshooting.md b/docs/guide/troubleshooting.md
+index 7c7aa3e..57ae9c0 100644
+--- a/docs/guide/troubleshooting.md
++++ b/docs/guide/troubleshooting.md
+@@ -262,7 +262,7 @@ let conflicted = matches!(conflict, Some(FinishError::RouteConflict { .. }));
+ 
+ **Cause.** A route of yours is on `/openapi`, `/openapi/json`, `/client.ts` or on the paths you set, with any method, or a service or a `nest_service` prefix covers one of them. A documented route, a hidden route and a route that only serves count alike.
+ 
+-**Fix.** Move your route, or move the docs routes with `OpenApi::path`, `spec_path` and `client_path` ([Documentation page](/guide/documentation-page#routes)). A route added through `map_router` cannot be read, so a collision there is axum's own panic at startup instead. [Documentation page](/guide/documentation-page#conflicts) has the full rules.
++**Fix.** Move your route, or move the docs routes with `OpenApi::path`, `spec_path` and `client_path` ([Documentation page](/guide/documentation-page#routes)). A route added through `map_router` cannot be read, so it never gives this error: a `GET` on a docs path is axum's own panic at startup, and a route with another method is merged onto that path without a warning. [Documentation page](/guide/documentation-page#conflicts) has the full rules.
+ 
+ ## The docs page is missing
+ 

@@ -1,0 +1,568 @@
+diff --git a/axum-autodoc/src/adapters/outbound/jwt.rs b/axum-autodoc/src/adapters/outbound/jwt.rs
+index d688666..e7567d6 100644
+--- a/axum-autodoc/src/adapters/outbound/jwt.rs
++++ b/axum-autodoc/src/adapters/outbound/jwt.rs
+@@ -8,11 +8,55 @@ use std::sync::Arc;
+ use thiserror::Error;
+ 
+ /// A key or secret `JwtKeys` could not use: it is malformed, or its algorithm does not fit the kind of key.
++///
++/// The `JwtKeys` constructors return it, usually at startup with a key read from configuration. Report it and stop; `source` has the library's reason:
++///
++/// ```
++/// use axum_autodoc::JwtKeys;
++/// use axum_autodoc::jsonwebtoken::Algorithm;
++/// use std::error::Error;
++///
++/// let error = JwtKeys::rsa_pem(b"not a pem", b"not a pem", Algorithm::RS256).unwrap_err();
++/// assert!(error.to_string().starts_with("invalid JWT key: "));
++/// assert!(error.source().is_some());
++///
++/// let mismatch = JwtKeys::hmac(b"a secret of at least 32 bytes long", Algorithm::RS256).unwrap_err();
++/// assert!(mismatch.to_string().starts_with("invalid JWT key: "));
++/// ```
+ #[derive(Debug, Error)]
+ #[error("invalid JWT key: {0}")]
+ pub struct InvalidJwtSecret(#[source] jsonwebtoken::errors::Error);
+ 
+ /// Why `JwtKeys::sign` could not issue a token.
++///
++/// `VerifyOnly` is a service that holds only the public key trying to issue tokens; `Encode` is claims that cannot be written as a JSON object, such as a map with a key that is not text:
++///
++/// ```
++/// use axum_autodoc::JwtKeys;
++/// use axum_autodoc::error::SignTokenError;
++/// use std::collections::HashMap;
++///
++/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
++/// let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long")?;
++/// let claims: HashMap<[u8; 2], u8> = HashMap::from([([1, 2], 3)]);
++///
++/// match keys.sign(&claims) {
++///     Err(SignTokenError::Encode(reason)) => assert!(reason.to_string().contains("key must be a string")),
++///     Err(SignTokenError::VerifyOnly) => panic!("these keys hold a private key"),
++///     Err(other) => panic!("unexpected: {other}"),
++///     Ok(_) => panic!("a map with a non-text key is not a JWT payload"),
++/// }
++///
++/// let verify_only = JwtKeys::rsa_verifier_pem(
++///     include_bytes!("../../../tests/keys/rsa-test-public.pem"),
++///     axum_autodoc::jsonwebtoken::Algorithm::RS256,
++/// )?;
++/// let error = verify_only.sign(&serde_json::json!({ "sub": "ann" })).unwrap_err();
++/// assert!(matches!(error, SignTokenError::VerifyOnly));
++/// assert_eq!(error.to_string(), "cannot sign token: this key set is verify-only and has no private key");
++/// # Ok(())
++/// # }
++/// ```
+ #[derive(Debug, Error)]
+ #[non_exhaustive]
+ pub enum SignTokenError {
+@@ -37,6 +81,44 @@ struct Keys {
+ ///
+ /// A token is checked for its signature and algorithm, its `exp` (required) and its `nbf`, each with a leeway of 60 seconds: a token whose `nbf` is more than 60 seconds in the future is rejected, and so is one that expired more than 60 seconds ago. Change the leeway or add an audience or issuer with `with_validation`.
+ ///
++/// The `aud` claim is checked too: jsonwebtoken 12 validates the audience by default, so a token that carries `aud` is rejected as `invalid token` while no audience is set. Name the audience you expect with `with_validation`, or switch the check off with `validation.validate_aud = false`:
++///
++/// ```
++/// use axum::extract::FromRequestParts;
++/// use axum::http::Request;
++/// use axum_autodoc::{Auth, JwtKeys};
++/// use axum_autodoc::error::AuthenticateError;
++/// use serde::Deserialize;
++///
++/// #[derive(Deserialize)]
++/// struct Claims {
++///     sub: String,
++/// }
++///
++/// # #[tokio::main(flavor = "current_thread")]
++/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
++/// let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long")?;
++/// let token = keys.sign(&serde_json::json!({ "sub": "ann", "aud": "billing", "exp": 4_102_444_800_u64 }))?;
++/// let (mut parts, ()) = Request::get("/me")
++///     .header("authorization", format!("Bearer {token}"))
++///     .body(())?
++///     .into_parts();
++///
++/// let refused = Auth::<Claims>::from_request_parts(&mut parts, &keys).await.err();
++/// assert!(matches!(refused, Some(AuthenticateError::Invalid(_))));
++///
++/// let billing = keys.clone().with_validation(|validation| validation.set_audience(&["billing"]));
++/// let Ok(Auth(claims)) = Auth::<Claims>::from_request_parts(&mut parts, &billing).await else {
++///     panic!("the audience is named, so the token passes");
++/// };
++/// assert_eq!(claims.sub, "ann");
++///
++/// let unchecked = keys.with_validation(|validation| validation.validate_aud = false);
++/// assert!(Auth::<Claims>::from_request_parts(&mut parts, &unchecked).await.is_ok());
++/// # Ok(())
++/// # }
++/// ```
++///
+ /// An HMAC secret should be at least as long as the hash output, 32 bytes for HS256 (RFC 7518 section 3.2); a shorter one is accepted but weakens the signature.
+ ///
+ /// A service that issues tokens holds the key pair, and a service that only checks them holds the public key:
+diff --git a/axum-autodoc/src/application/authenticate_error.rs b/axum-autodoc/src/application/authenticate_error.rs
+index eb95d79..78c2e19 100644
+--- a/axum-autodoc/src/application/authenticate_error.rs
++++ b/axum-autodoc/src/application/authenticate_error.rs
+@@ -2,6 +2,51 @@ use crate::domain::{InvalidToken, MissingCredentials};
+ use thiserror::Error;
+ 
+ /// Why `Auth` refused a request. Both kinds are answered with a request rejection of kind `unauthorized`, status 401 and a `WWW-Authenticate: Bearer` header.
++///
++/// `Auth` returns it as its rejection, so `Auth::from_request_parts` shows both kinds; a handler normally never sees it, because axum answers the request first:
++///
++/// ```
++/// # #[tokio::main(flavor = "current_thread")]
++/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
++/// # #[cfg(feature = "jwt")]
++/// # {
++/// use axum::extract::FromRequestParts;
++/// use axum::http::Request;
++/// use axum_autodoc::error::AuthenticateError;
++/// use axum_autodoc::{Auth, JwtKeys};
++/// use serde::Deserialize;
++///
++/// #[derive(Deserialize)]
++/// struct Claims {
++///     sub: String,
++/// }
++///
++/// let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long")?;
++///
++/// let (mut anonymous, ()) = Request::get("/me").body(())?.into_parts();
++/// let missing = Auth::<Claims>::from_request_parts(&mut anonymous, &keys).await.err();
++/// assert!(matches!(missing, Some(AuthenticateError::Missing(_))));
++///
++/// let (mut forged, ()) = Request::get("/me")
++///     .header("authorization", "Bearer not-a-token")
++///     .body(())?
++///     .into_parts();
++/// let invalid = Auth::<Claims>::from_request_parts(&mut forged, &keys).await.err();
++/// assert!(matches!(invalid, Some(AuthenticateError::Invalid(_))));
++///
++/// let token = keys.sign(&serde_json::json!({ "sub": "ann", "exp": 4_102_444_800_u64 }))?;
++/// let (mut signed, ()) = Request::get("/me")
++///     .header("authorization", format!("Bearer {token}"))
++///     .body(())?
++///     .into_parts();
++/// let Ok(Auth(claims)) = Auth::<Claims>::from_request_parts(&mut signed, &keys).await else {
++///     panic!("a signed token passes");
++/// };
++/// assert_eq!(claims.sub, "ann");
++/// # }
++/// # Ok(())
++/// # }
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[non_exhaustive]
+ pub enum AuthenticateError {
+diff --git a/axum-autodoc/src/application/publish_service.rs b/axum-autodoc/src/application/publish_service.rs
+index d1fbc67..6caf5de 100644
+--- a/axum-autodoc/src/application/publish_service.rs
++++ b/axum-autodoc/src/application/publish_service.rs
+@@ -6,11 +6,42 @@ use std::sync::Arc;
+ use thiserror::Error;
+ 
+ /// No client renderer is configured, so there is no client to export.
++///
++/// It comes back inside `ExportClientError::Disabled` from `try_finish` when `export_ts` is set in a build without the `ts` feature, which has no client renderer:
++///
++/// ```
++/// use axum_autodoc::error::{ClientDisabled, ExportClientError};
++///
++/// let error = ExportClientError::from(ClientDisabled);
++/// assert!(matches!(&error, ExportClientError::Disabled(_)));
++/// assert_eq!(error.to_string(), "no client renderer is configured");
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("no client renderer is configured")]
+ pub struct ClientDisabled;
+ 
+ /// Why exporting the client failed.
++///
++/// `try_finish` returns it inside `FinishError::Export`. `Write` means the file could not be written (fix the path or its permissions); `Disabled` means `export_ts` was set without the `ts` feature (turn it on, or drop the export):
++///
++/// ```
++/// use axum_autodoc::error::{ExportClientError, FinishError};
++/// use axum_autodoc::{ApiRouter, OpenApi};
++///
++/// let blocker = std::env::temp_dir().join(format!("axum-autodoc-export-error-{}", std::process::id()));
++/// std::fs::write(&blocker, "a file, not a directory").unwrap();
++/// let target = blocker.join("openapi.json").display().to_string();
++///
++/// let config = OpenApi::new().export_spec(&target).export_in_release(true);
++/// let result = ApiRouter::<()>::new().openapi(config).try_finish(());
++/// std::fs::remove_file(&blocker).unwrap();
++///
++/// match result {
++///     Err(FinishError::Export(ExportClientError::Write(error))) => assert_eq!(error.target, target),
++///     Err(FinishError::Export(ExportClientError::Disabled(_))) => panic!("only export_ts needs the ts feature"),
++///     other => panic!("expected an export failure, got {other:?}"),
++/// }
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[non_exhaustive]
+ pub enum ExportClientError {
+diff --git a/axum-autodoc/src/domain/errors.rs b/axum-autodoc/src/domain/errors.rs
+index 865b6ff..bec27c2 100644
+--- a/axum-autodoc/src/domain/errors.rs
++++ b/axum-autodoc/src/domain/errors.rs
+@@ -1,6 +1,45 @@
+ use thiserror::Error;
+ 
+ /// One validation rule that a request value failed.
++///
++/// You meet it inside a [`ValidationError`]: the `Body`, `Query`, `Params`, `Headers` and `Cookies` extractors reject a value that fails a garde rule with one `Issue` per failed rule, which `error.issues` lists. Read `path` to find the field and `message` to say what is wrong with it.
++///
++/// ```
++/// # #[tokio::main(flavor = "current_thread")]
++/// # async fn main() {
++/// # #[cfg(feature = "garde")]
++/// # {
++/// use axum::body::Body as HttpBody;
++/// use axum::extract::FromRequest;
++/// use axum::http::Request;
++/// use axum_autodoc::Body;
++/// use axum_autodoc::error::BodyRejection;
++/// use garde::Validate;
++/// use serde::Deserialize;
++///
++/// #[derive(Deserialize, Validate)]
++/// struct Signup {
++///     #[garde(length(min = 1))]
++///     name: String,
++///     #[garde(range(min = 18))]
++///     age: u8,
++/// }
++///
++/// let request = Request::post("/signup")
++///     .header("content-type", "application/json")
++///     .body(HttpBody::from(r#"{"name":"","age":12}"#))
++///     .unwrap();
++///
++/// let Err(BodyRejection::Validation(error)) = Body::<Signup>::from_request(request, &()).await else {
++///     panic!("the signup should fail validation");
++/// };
++/// let mut paths: Vec<&str> = error.issues.iter().map(|issue| issue.path.as_str()).collect();
++/// paths.sort_unstable();
++/// assert_eq!(paths, ["age", "name"]);
++/// assert!(error.issues.iter().all(|issue| !issue.message.is_empty()));
++/// # }
++/// # }
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ #[non_exhaustive]
+ pub struct Issue {
+@@ -13,6 +52,41 @@ pub struct Issue {
+ /// Every rule a request value failed, collected from garde's validation.
+ ///
+ /// A validated extractor answers it as a request rejection of kind `validation` with status 400.
++///
++/// Inside a handler's own extractor code you meet it as the `Validation` variant of the rejection `Body` (`BodyRejection`) or `Query`, `Params`, `Headers` and `Cookies` (`InputRejection`) return. Its text counts the failed rules, and `issues` names each one:
++///
++/// ```
++/// # #[tokio::main(flavor = "current_thread")]
++/// # async fn main() {
++/// # #[cfg(feature = "garde")]
++/// # {
++/// use axum::body::Body as HttpBody;
++/// use axum::extract::FromRequest;
++/// use axum::http::Request;
++/// use axum_autodoc::Body;
++/// use axum_autodoc::error::BodyRejection;
++/// use garde::Validate;
++/// use serde::Deserialize;
++///
++/// #[derive(Deserialize, Validate)]
++/// struct Signup {
++///     #[garde(email)]
++///     email: String,
++/// }
++///
++/// let request = Request::post("/signup")
++///     .header("content-type", "application/json")
++///     .body(HttpBody::from(r#"{"email":"not an email"}"#))
++///     .unwrap();
++///
++/// let Err(BodyRejection::Validation(error)) = Body::<Signup>::from_request(request, &()).await else {
++///     panic!("the address should fail validation");
++/// };
++/// assert_eq!(error.to_string(), "validation failed with 1 issue(s)");
++/// assert_eq!(error.issues[0].path, "email");
++/// # }
++/// # }
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("validation failed with {} issue(s)", issues.len())]
+ #[non_exhaustive]
+@@ -24,6 +98,20 @@ pub struct ValidationError {
+ /// A request part that could not be parsed: the body, query string, path, header or cookie. The text says what failed.
+ ///
+ /// A validated extractor answers it as a request rejection of kind `malformed` with status 400.
++///
++/// `Body` returns it inside `BodyRejection::Malformed` for a body that is not valid JSON of the expected shape, and `Query`, `Params`, `Headers` and `Cookies` inside `InputRejection::Malformed`. Read the text to log what failed; the client already got the 400:
++///
++/// ```
++/// use axum::http::StatusCode;
++/// use axum::response::IntoResponse;
++/// use axum_autodoc::error::MalformedRequest;
++///
++/// let error = MalformedRequest("expected a number".to_string());
++/// assert_eq!(error.to_string(), "malformed request: expected a number");
++///
++/// let response = error.into_response();
++/// assert_eq!(response.status(), StatusCode::BAD_REQUEST);
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("malformed request: {0}")]
+ pub struct MalformedRequest(pub String);
+@@ -31,6 +119,20 @@ pub struct MalformedRequest(pub String);
+ /// A request body over the size limit. The text says why.
+ ///
+ /// A validated extractor answers it as a request rejection of kind `payload_too_large` with status 413.
++///
++/// `Body` returns it inside `BodyRejection::PayloadTooLarge` when the body is over the limit. Raise the limit with axum's `DefaultBodyLimit` if the size is legitimate:
++///
++/// ```
++/// use axum::http::StatusCode;
++/// use axum::response::IntoResponse;
++/// use axum_autodoc::error::PayloadTooLarge;
++///
++/// let error = PayloadTooLarge("length limit exceeded".to_string());
++/// assert_eq!(error.to_string(), "payload too large: length limit exceeded");
++///
++/// let response = error.into_response();
++/// assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("payload too large: {0}")]
+ pub struct PayloadTooLarge(pub String);
+@@ -38,6 +140,20 @@ pub struct PayloadTooLarge(pub String);
+ /// A request whose content type the extractor does not accept. The text names the expected one.
+ ///
+ /// A validated extractor answers it as a request rejection of kind `unsupported_media_type` with status 415.
++///
++/// `Body` returns it inside `BodyRejection::UnsupportedMediaType` when the request has no JSON `Content-Type`. The text names the type to send:
++///
++/// ```
++/// use axum::http::StatusCode;
++/// use axum::response::IntoResponse;
++/// use axum_autodoc::error::UnsupportedMediaType;
++///
++/// let error = UnsupportedMediaType("application/json".to_string());
++/// assert_eq!(error.to_string(), "unsupported media type, expected application/json");
++///
++/// let response = error.into_response();
++/// assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("unsupported media type, expected {0}")]
+ pub struct UnsupportedMediaType(pub String);
+@@ -45,6 +161,16 @@ pub struct UnsupportedMediaType(pub String);
+ /// A request with no usable bearer token: no `Authorization` header, or one that is not a non-empty bearer credential.
+ ///
+ /// `Auth` answers it as a request rejection of kind `unauthorized` with status 401.
++///
++/// `Auth` returns it inside `AuthenticateError::Missing`. A handler that wants the token optional takes `Option<Auth<C>>` and never sees it:
++///
++/// ```
++/// use axum_autodoc::error::{AuthenticateError, MissingCredentials};
++///
++/// let error = AuthenticateError::from(MissingCredentials);
++/// assert!(matches!(&error, AuthenticateError::Missing(_)));
++/// assert_eq!(error.to_string(), "missing credentials");
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("missing credentials")]
+ pub struct MissingCredentials;
+@@ -52,17 +178,58 @@ pub struct MissingCredentials;
+ /// A bearer token that failed verification. The text carries the verifier's reason, which `Auth` keeps out of the response.
+ ///
+ /// `Auth` answers it as a request rejection of kind `unauthorized` with status 401.
++///
++/// `Auth` returns it inside `AuthenticateError::Invalid`: a bad signature, an expired token or an audience mismatch. Log the text; the response only says `invalid token`:
++///
++/// ```
++/// use axum_autodoc::error::{AuthenticateError, InvalidToken};
++///
++/// let error = AuthenticateError::from(InvalidToken("ExpiredSignature".to_string()));
++/// assert!(matches!(&error, AuthenticateError::Invalid(reason) if reason.0 == "ExpiredSignature"));
++/// assert_eq!(error.to_string(), "invalid token: ExpiredSignature");
++/// ```
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("invalid token: {0}")]
+ pub struct InvalidToken(pub String);
+ 
+ /// The `OpenAPI` document could not be turned into text. The inner text is the serializer's message.
++///
++/// `try_finish` returns it inside `FinishError::Serialize`, before any route is served:
++///
++/// ```
++/// use axum_autodoc::error::{FinishError, SerializeError};
++///
++/// let error = FinishError::from(SerializeError("key must be a string".to_string()));
++/// assert!(matches!(&error, FinishError::Serialize(inner) if inner.0 == "key must be a string"));
++/// assert_eq!(error.to_string(), "cannot serialize document: key must be a string");
++/// ```
+ #[cfg(not(autodoc_disabled))]
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("cannot serialize document: {0}")]
+ pub struct SerializeError(pub String);
+ 
+-/// An artifact (the exported client) could not be written to its target.
++/// An artifact (the exported client or document) could not be written to its target.
++///
++/// `try_finish` returns it as `FinishError::Export(ExportClientError::Write(..))` when `export_ts` or `export_spec` cannot write its file. `target` is the path you gave and `reason` the operating system's message:
++///
++/// ```
++/// use axum_autodoc::error::{ExportClientError, FinishError};
++/// use axum_autodoc::{ApiRouter, OpenApi};
++///
++/// let blocker = std::env::temp_dir().join(format!("axum-autodoc-write-error-{}", std::process::id()));
++/// std::fs::write(&blocker, "a file, not a directory").unwrap();
++/// let target = blocker.join("openapi.json").display().to_string();
++///
++/// let config = OpenApi::new().export_spec(&target).export_in_release(true);
++/// let result = ApiRouter::<()>::new().openapi(config).try_finish(());
++/// std::fs::remove_file(&blocker).unwrap();
++///
++/// let Err(FinishError::Export(ExportClientError::Write(error))) = result else {
++///     panic!("the export cannot be written under a file");
++/// };
++/// assert_eq!(error.target, target);
++/// assert!(!error.reason.is_empty());
++/// ```
+ #[cfg(not(autodoc_disabled))]
+ #[derive(Debug, Clone, PartialEq, Eq, Error)]
+ #[error("cannot write {target}: {reason}")]
+diff --git a/docs/guide/auth.md b/docs/guide/auth.md
+index dddd801..e001176 100644
+--- a/docs/guide/auth.md
++++ b/docs/guide/auth.md
+@@ -66,7 +66,7 @@ A token is accepted only when its signature and algorithm match the key, `exp` i
+ 
+ A token whose `nbf` is in the future is refused. Before 0.3.5 it was accepted, and a malformed `nbf` claim is refused now too; both answer the usual `401` with `invalid token`. A token signed with another algorithm than the key's and one with no `exp` are refused as well, and so is one whose `aud` or `iss` does not match what you set.
+ 
+-The default `Validation` does not know who the token is for, so set the audience and issuer you expect:
++The default `Validation` does not know who the token is for, and it checks `aud` anyway: with no audience set, a token that carries an `aud` claim (the usual token of an identity provider) is refused with `401` and `invalid token`. Set the audience and issuer you expect with `with_validation` and `validation.set_audience(..)`; if you do not want `aud` checked at all, set `validation.validate_aud = false` there instead:
+ 
+ ```rust
+ let state = AppState {
+diff --git a/docs/guide/compatibility.md b/docs/guide/compatibility.md
+index 7c740e2..ae18b68 100644
+--- a/docs/guide/compatibility.md
++++ b/docs/guide/compatibility.md
+@@ -18,6 +18,14 @@ The crate declares the lowest version of each dependency it is built and tested
+ | `tower` | 0.5.2 | with the `test-client` feature |
+ | `tower-layer`, `tower-service` | 0.3.3 | |
+ | `serde` | 1.0.228 | |
++| `serde_json` | 1.0.127 | |
++| `bytes` | 1.9.0 | |
++| `thiserror` | 2.0.7 | |
++| `jsonwebtoken` | 12 | with the `jwt` feature |
++| `garde` | 0.23 | with the `garde` feature |
++| `syn` | 3.0.10 | in `axum-autodoc-macros` |
++| `proc-macro2` | 1.0.91 | in `axum-autodoc-macros` |
++| `quote` | 1.0.35 | in `axum-autodoc-macros` |
+ 
+ | Needs            | Supported                                                                 |
+ | ---------------- | ------------------------------------------------------------------------- |
+@@ -57,7 +65,7 @@ The [coverage tables](/guide/inference#axum-and-axum-extra-coverage) list each t
+ 
+ The document is OpenAPI 3.2.0. `.openapi_version("3.1.1")` (the 0.1 default), `.openapi_version("3.1.0")` or `.openapi_version("3.0.3")` writes that version instead, and each version is a valid document of its own: CI lints the users example served as 3.2.0, 3.1.0 and 3.0.3 with Redocly.
+ 
+-Only `3.0.x`, `3.1.x` and `3.2.x` are supported. The method takes any string and does not reject one: it is written to `openapi` as given, and the crate reads its first two numbers to pick the shapes below, so a string that is not `3.<minor>…` is written as given with the 3.1 shapes.
++Only `3.0.x`, `3.1.x` and `3.2.x` are supported. The method takes any string and does not reject one: it is written to `openapi` as given, and the crate reads its first two numbers to pick the shapes below, so a string that is not `3.<minor>…` is written as given, with shapes that make a valid document of no version (the license loses `identifier`, and mutualTLS security schemes are dropped, as they are for any version that is not 3.x). Use only a `3.0.x`, `3.1.x` or `3.2.x` string.
+ 
+ | Output                                         | 3.2              | 3.1                  | 3.0                        |
+ | ---------------------------------------------- | ---------------- | -------------------- | -------------------------- |
+diff --git a/docs/guide/documentation-page.md b/docs/guide/documentation-page.md
+index b50343b..1416be2 100644
+--- a/docs/guide/documentation-page.md
++++ b/docs/guide/documentation-page.md
+@@ -180,7 +180,7 @@ Only the hooks of the outermost router run; a router passed to `nest` or `merge`
+ 
+ ### Conflicts
+ 
+-The docs, spec and client routes are checked against every documented path, the nested, hidden and excluded ones included, whatever the method. A route of yours on one of them (even `POST /openapi/json`) is `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves your routes without the colliding docs route. The same holds for a route that only serves: `route_service`, `get_service` and the other method services, a method router with nothing documented (`any(..).fallback_service(..)`), and `nest_service`, whose whole prefix counts: `nest_service("/openapi", ..)` claims `/openapi/json` too, while `/openapi-assets` claims nothing. Flat, nested and merged routers alike, the error names the first docs path in conflict. A path added through `map_router` cannot be read, so a collision there is still axum's panic.
++The docs, spec and client routes are checked against every documented path, the nested, hidden and excluded ones included, whatever the method. A route of yours on one of them (even `POST /openapi/json`) is `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves your routes without the colliding docs route. The same holds for a route that only serves: `route_service`, `get_service` and the other method services, a method router with nothing documented (`any(..).fallback_service(..)`), and `nest_service`, whose whole prefix counts: `nest_service("/openapi", ..)` claims `/openapi/json` too, while `/openapi-assets` claims nothing. Flat, nested and merged routers alike, the error names the first docs path in conflict. A path added through `map_router` cannot be read, so it is not checked: a `GET` route on a docs path there is axum's panic at startup, while a route with another method is merged onto the docs path without a warning.
+ 
+ ```rust
+ let conflict = ApiRouter::new()
+diff --git a/docs/guide/getting-started.md b/docs/guide/getting-started.md
+index d2cefd6..1c52792 100644
+--- a/docs/guide/getting-started.md
++++ b/docs/guide/getting-started.md
+@@ -66,7 +66,7 @@ Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or
+ 
+ ### A slimmer build
+ 
+-`default-features = false` leaves out `macros` and `ts`. Without `ts` there is no `/client.ts` route (it answers `404`), `typescript_client` does not exist, and `export_ts(..)` fails when the router is finished: `try_finish` returns `FinishError::Export` ("no client renderer is configured") and `finish` prints it. The docs page and the document are served as before. Without `macros`, `#[api]`, `#[api_impl]` and `#[derive(DocError)]` do not exist; the same details are given with [`Detail`](/guide/route-details#detail) and a hand-written [`DocError`](/guide/custom-extractors).
++`default-features = false` leaves out `macros` and `ts`. Without `ts` there is no `/client.ts` route (it answers `404`), `typescript_client` does not exist, and `export_ts(..)` fails when the router is finished in a debug build or with `.export_in_release(true)`: `try_finish` returns `FinishError::Export` ("no client renderer is configured") and `finish` prints it. A release build without `export_in_release` skips the export silently. The docs page and the document are served as before. Without `macros`, `#[api]`, `#[api_impl]` and `#[derive(DocError)]` do not exist; the same details are given with [`Detail`](/guide/route-details#detail) and a hand-written [`DocError`](/guide/custom-extractors).
+ 
+ ```toml
+ axum-autodoc = { version = "0.3", default-features = false }
+@@ -179,6 +179,16 @@ async fn create_user(Auth(_claims): Auth<Claims>, Body(body): Body<NewUser>) ->
+ 
+ ```rust
+ fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    let state = AppState {
++        jwt: JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
++            validation.set_audience(&["user-api"]);
++            validation.set_issuer(&["https://auth.example.com"]);
++        }),
++        api_key: ExpectedApiKey(
++            std::env::var("API_KEY").map_err(|_| "set API_KEY to the key clients must send")?,
++        ),
++    };
++
+     Ok(ApiRouter::new()
+         .openapi(openapi())
+         .group("/users", |users| {
+diff --git a/docs/guide/route-details.md b/docs/guide/route-details.md
+index 1fb89d8..0d0f18c 100644
+--- a/docs/guide/route-details.md
++++ b/docs/guide/route-details.md
+@@ -190,4 +190,4 @@ Inside `group`, a route at `"/"` maps to the group prefix itself, so `/users` ab
+ .map_router(|router| router.route("/ping", axum::routing::get(plain)))
+ ```
+ 
+-Routes added there are served but not documented, and a path added there that collides with a docs route is axum's panic, not a `RouteConflict`, because the crate cannot read it. [Add it to an existing app](/guide/existing-app) shows how to document an axum `Router` you already have, route by route.
++Routes added there are served but not documented, and the crate cannot read them, so a collision with a docs route is not a `RouteConflict`: a `GET` on a docs path there is axum's panic at startup, and a route with another method is merged onto the docs path without a warning. [Add it to an existing app](/guide/existing-app) shows how to document an axum `Router` you already have, route by route.
+diff --git a/docs/guide/typescript-client.md b/docs/guide/typescript-client.md
+index 23a49d4..fc749b6 100644
+--- a/docs/guide/typescript-client.md
++++ b/docs/guide/typescript-client.md
+@@ -35,7 +35,7 @@ fn openapi() -> OpenApi {
+ `export_ts` writes the file in debug builds only, every time the router is finished. `.export_in_release(true)` lets it run in release builds too, which is how CI exports the client from an optimized build ([Production](/guide/production)); it applies to `export_spec` as well. `finish` prints an export error and keeps serving; `try_finish` returns it as `FinishError::Export`.
+ 
+ ::: warning Without the `ts` feature
+-A build with `default-features = false` has no client: `/client.ts` answers `404`, `typescript_client` does not exist and `export_ts(..)` fails when the router is finished with "no client renderer is configured" (`try_finish` returns it, `finish` prints it). Turn `ts` back on to get any of them.
++A build with `default-features = false` has no client: `/client.ts` answers `404`, `typescript_client` does not exist and `export_ts(..)` fails when the router is finished in a debug build or with `.export_in_release(true)`, with "no client renderer is configured" (`try_finish` returns it, `finish` prints it); a release build without `export_in_release` skips the export silently. Turn `ts` back on to get any of them.
+ :::
+ 
+ ## Use it
+diff --git a/docs/index.md b/docs/index.md
+index cc669e2..c48e33f 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -190,6 +190,16 @@ Each call returns a union built from the statuses that route can really return.
+ 
+ ```rust
+ fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    let state = AppState {
++        jwt: JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
++            validation.set_audience(&["user-api"]);
++            validation.set_issuer(&["https://auth.example.com"]);
++        }),
++        api_key: ExpectedApiKey(
++            std::env::var("API_KEY").map_err(|_| "set API_KEY to the key clients must send")?,
++        ),
++    };
++
+     Ok(ApiRouter::new()
+         .openapi(openapi())
+         .group("/users", |users| {
