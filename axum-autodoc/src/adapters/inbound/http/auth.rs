@@ -1,8 +1,8 @@
 use super::rejection::{RejectionKind, RequestRejection};
 use super::{DocContext, DocInput};
 use crate::adapters::outbound::JwtKeys;
-use crate::application::{AuthService, AuthenticateError};
-use crate::domain::{BearerToken, SecurityScheme};
+use crate::application::AuthenticateError;
+use crate::domain::{MissingCredentials, SecurityScheme};
 use axum::extract::{FromRef, FromRequestParts, OptionalFromRequestParts};
 use axum::http::StatusCode;
 use axum::http::header::{AUTHORIZATION, WWW_AUTHENTICATE};
@@ -10,14 +10,13 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
 use std::future::{Future, ready};
-use std::sync::Arc;
 
 pub const BEARER_AUTH: &str = "bearerAuth";
 
 /// The bearer extractor: verifies a JWT with the `JwtKeys` in state and decodes its claims into
 /// `C`.
 ///
-/// A missing or invalid token gets 401 without saying why; `Option<Auth<C>>` makes the token
+/// A missing or invalid token gets 401 without saying why, and so does one whose `nbf` is more than 60 seconds ahead or whose `exp` passed more than 60 seconds ago; `Option<Auth<C>>` makes the token
 /// optional. Documented as the `bearerAuth` security scheme and a request rejection for 401.
 ///
 /// ```
@@ -76,13 +75,16 @@ where
     C: DeserializeOwned + Send + 'static,
 {
     let keys = JwtKeys::from_ref(state);
-    let service = AuthService::new(Arc::new(keys.verifier::<C>()));
     let token = parts
         .headers
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
-        .and_then(|header| BearerToken::from_authorization(header).ok());
-    service.authenticate(token).map(Auth)
+        .and_then(|header| header.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token.trim())
+        .filter(|token| !token.is_empty())
+        .ok_or(MissingCredentials)?;
+    Ok(Auth(keys.decode_claims::<C>(token)?))
 }
 
 impl<S, C> FromRequestParts<S> for Auth<C>
@@ -113,12 +115,10 @@ where
         parts: &mut Parts,
         state: &S,
     ) -> impl Future<Output = Result<Option<Self>, Self::Rejection>> + Send {
-        let bearer = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|header| header.split_once(' '))
-            .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"));
+        let bearer = parts.headers.get(AUTHORIZATION).is_some_and(|value| {
+            let bytes = value.as_bytes();
+            bytes.len() > 6 && bytes[..6].eq_ignore_ascii_case(b"bearer") && bytes[6] == b' '
+        });
         let result = if bearer {
             authenticate(parts, state).map(Some)
         } else {

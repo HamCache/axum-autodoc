@@ -12,7 +12,8 @@ use axum::Router;
 use axum::body::Bytes;
 use axum::extract::Request;
 use axum::handler::Handler;
-use axum::http::header::CONTENT_TYPE;
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{self, MethodRouter, Route};
 use schemars::JsonSchema;
@@ -517,6 +518,24 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Applies `detail` to every route added after it, until the enclosing group ends. It documents
     /// metadata and security requirements and enforces nothing at run time.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::{ApiRouter, Detail, Method, OpenApi, SecurityScheme};
+    ///
+    /// async fn list_orders() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .openapi(OpenApi::new().security_scheme("bearer", SecurityScheme::bearer_jwt()))
+    ///     .guard(Detail::new().security("bearer"))
+    ///     .get("/orders", list_orders)
+    ///     .document();
+    ///
+    /// let list = &document.paths["/orders"][&Method::Get];
+    /// assert!(list.security.is_some());
+    /// ```
     #[must_use]
     pub fn guard(mut self, detail: Detail) -> Self {
         self.scope.entries.push(ScopeEntry::Guard(detail));
@@ -530,6 +549,35 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Mounts the routes `build` adds under `prefix`; a `"/"` route inside it is the prefix
     /// itself, and a `tag` or `guard` inside it lasts until the group ends.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum::extract::Path;
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn list_users() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// async fn find_user(Path(id): Path<u32>) -> Json<String> {
+    ///     Json(format!("user {id}"))
+    /// }
+    ///
+    /// async fn health() -> &'static str {
+    ///     "ok"
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .group("/users", |users| {
+    ///         users.tag("Users").get("/", list_users).get("/{id}", find_user)
+    ///     })
+    ///     .get("/health", health)
+    ///     .document();
+    ///
+    /// assert!(document.paths.contains_key("/users"));
+    /// assert!(document.paths.contains_key("/users/{id}"));
+    /// assert!(document.paths.contains_key("/health"));
+    /// ```
     #[must_use]
     pub fn group(mut self, prefix: &str, build: impl FnOnce(Self) -> Self) -> Self {
         let outer = self.scope.clone();
@@ -772,6 +820,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Hands the inner `axum::Router` to `map` and keeps what it returns. Routes added there are
     /// served but not documented.
+    ///
+    /// ```
+    /// use axum::routing::get;
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn list_users() -> &'static str {
+    ///     "[]"
+    /// }
+    ///
+    /// let api = ApiRouter::<()>::new()
+    ///     .get("/users", list_users)
+    ///     .map_router(|router| router.route("/ping", get(|| async { "pong" })));
+    ///
+    /// assert_eq!(api.document().paths.len(), 1);
+    /// let app: axum::Router = api.finish(());
+    /// ```
     #[must_use]
     pub fn map_router(mut self, map: impl FnOnce(Router<S>) -> Router<S>) -> Self {
         self.router = map(self.router);
@@ -792,6 +856,20 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///
     /// Panics where axum's `Router::nest` does: nesting at `/` ("Nesting at the root is no
     /// longer supported") or a nested route that overlaps one already added.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn list_users() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// let users = ApiRouter::new().tag("Users").get("/", list_users);
+    /// let api = ApiRouter::<()>::new().nest("/users", users);
+    ///
+    /// assert!(api.document().paths.contains_key("/users"));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn nest(mut self, path: &str, router: ApiRouter<S>) -> Self {
@@ -816,6 +894,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///
     /// Panics where axum's `Router::merge` does, for example on a route that overlaps one
     /// already added.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// async fn list_users() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// async fn list_teams() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// let teams = ApiRouter::new().get("/teams", list_teams);
+    /// let api = ApiRouter::<()>::new().get("/users", list_users).merge(teams);
+    ///
+    /// let document = api.document();
+    /// assert!(document.paths.contains_key("/users"));
+    /// assert!(document.paths.contains_key("/teams"));
+    /// ```
     #[must_use]
     #[track_caller]
     pub fn merge(mut self, router: ApiRouter<S>) -> Self {
@@ -985,7 +1083,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Assembles the document from the documented routes, without serving anything.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::{ApiRouter, Method};
+    ///
+    /// async fn list_users() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new().get("/users", list_users).document();
+    ///
+    /// assert!(document.paths["/users"].contains_key(&Method::Get));
+    /// ```
     pub fn document(&self) -> Document {
+        #[cfg(all(test, feature = "ts"))]
+        counters::DOCUMENTS.with(|count| count.set(count.get() + 1));
         let own = (
             &self.schemas,
             &self.endpoints[self.own_start()..],
@@ -1028,8 +1141,24 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// A document that cannot be serialized, a failed export or a route conflict is printed to
     /// stderr and the router is served anyway, without docs routes when the document could not be
     /// serialized; use [`try_finish`](Self::try_finish) to get it as an error.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum_autodoc::ApiRouter;
+    ///
+    /// #[derive(Clone)]
+    /// struct AppState;
+    ///
+    /// async fn list_users() -> Json<Vec<String>> {
+    ///     Json(Vec::new())
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::<AppState>::new()
+    ///     .get("/users", list_users)
+    ///     .finish(AppState);
+    /// ```
     pub fn finish(self, state: S) -> Router {
-        let (router, outcome) = self.build(state);
+        let (router, outcome) = self.build(state, None);
         if let Err(error) = outcome {
             eprintln!("axum-autodoc: {error}");
         }
@@ -1050,7 +1179,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// # Ok::<(), axum_autodoc::error::FinishError>(())
     /// ```
     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
-        let (router, outcome) = self.build(state);
+        let (router, outcome) = self.build(state, None);
         outcome.map(|()| router)
     }
 
@@ -1058,8 +1187,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// checks each answer's status against the document.
     #[cfg(feature = "test-client")]
     pub fn test_client(self, state: S) -> super::test_client::TestClient {
-        let routes = self
-            .document()
+        let document = self.document();
+        let routes = document
             .operations()
             .map(|(path, method, operation)| {
                 super::test_client::TestRoute::new(
@@ -1069,14 +1198,18 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
                 )
             })
             .collect();
-        super::test_client::TestClient::new(self.finish(state), routes)
+        let (app, outcome) = self.build(state, Some(document));
+        if let Err(error) = outcome {
+            eprintln!("axum-autodoc: {error}");
+        }
+        super::test_client::TestClient::new(app, routes)
     }
 
-    fn build(self, state: S) -> (Router, Result<(), FinishError>) {
+    fn build(self, state: S, document: Option<Document>) -> (Router, Result<(), FinishError>) {
         if !self.openapi.enabled {
             return (self.router.with_state(state), Ok(()));
         }
-        let document = self.document();
+        let document = document.unwrap_or_else(|| self.document());
         let mut serializer: Arc<dyn SpecSerializer> = Arc::new(JsonSpecSerializer);
         if !self.openapi.transforms.is_empty() {
             serializer = Arc::new(TransformedSpec {
@@ -1096,20 +1229,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             Err(error) => return (self.router.with_state(state), Err(error.into())),
         };
 
+        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
+        let exporting_client = exports && self.openapi.export_ts.is_some();
+        let client = (self.openapi.client_path.is_some() || exporting_client)
+            .then(|| publish.client(&document));
+
         let mut docs = vec![(
             spec_path.clone(),
             static_text(spec.clone(), "application/json"),
         )];
-        if let Some(page) = publish.docs_page(&document, &spec_path, self.openapi.embed_spec) {
+        let embedded_spec = self.openapi.embed_spec.then_some(spec.as_str());
+        if let Some(page) = publish.docs_page(&document, &spec_path, embedded_spec) {
             docs.push((
                 self.openapi.path.clone(),
                 static_text(page, "text/html; charset=utf-8"),
             ));
         }
-        if let (Some(path), Ok(client)) = (&self.openapi.client_path, publish.client(&document)) {
+        if let (Some(path), Some(Ok(client))) = (&self.openapi.client_path, &client) {
             docs.push((
                 path.clone(),
-                static_text(client, "text/plain; charset=utf-8"),
+                static_text(client.clone(), "text/plain; charset=utf-8"),
             ));
         }
 
@@ -1134,16 +1273,21 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         }
         let router = self.router.merge(docs_router);
 
-        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
-        let client_export = match &self.openapi.export_ts {
-            Some(target) if exports => publish
-                .export_client(&document, target)
+        let client_export = match (&self.openapi.export_ts, &client) {
+            (Some(target), Some(rendered)) if exports => rendered
+                .as_deref()
+                .map_err(|disabled| ExportClientError::from(disabled.clone()))
+                .and_then(|source| {
+                    publish
+                        .export(source, target)
+                        .map_err(ExportClientError::from)
+                })
                 .map_err(FinishError::from),
-            Some(_) | None => Ok(()),
+            _ => Ok(()),
         };
         let spec_export = match &self.openapi.export_spec {
             Some(target) if exports => publish
-                .export_spec(&spec, target)
+                .export(&spec, target)
                 .map_err(|error| FinishError::from(ExportClientError::from(error))),
             Some(_) | None => Ok(()),
         };
@@ -1166,21 +1310,198 @@ fn static_text<S: Clone + Send + Sync + 'static>(
     body: String,
     content_type: &'static str,
 ) -> MethodRouter<S> {
+    let etag = etag_of(body.as_bytes());
     let body = Bytes::from(body);
-    routing::get(move || {
+    routing::get(move |headers: HeaderMap| {
         let body = body.clone();
-        async move { ([(CONTENT_TYPE, content_type)], body).into_response() }
+        let etag = etag.clone();
+        async move {
+            let validators = [
+                (ETAG, etag.clone()),
+                (CACHE_CONTROL, HeaderValue::from_static("no-cache")),
+            ];
+            if matches_etag(&headers, &etag) {
+                (StatusCode::NOT_MODIFIED, validators).into_response()
+            } else {
+                (
+                    [(CONTENT_TYPE, HeaderValue::from_static(content_type))],
+                    validators,
+                    body,
+                )
+                    .into_response()
+            }
+        }
     })
 }
 
-#[cfg(feature = "ts")]
+fn etag_of(bytes: &[u8]) -> HeaderValue {
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    let value = format!("\"{hash:016x}-{:x}\"", bytes.len());
+    HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("\"0\""))
+}
+
+fn matches_etag(headers: &HeaderMap, etag: &HeaderValue) -> bool {
+    headers
+        .get_all(IF_NONE_MATCH)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .any(|candidate| {
+            candidate == "*"
+                || candidate.strip_prefix("W/").unwrap_or(candidate).as_bytes() == etag.as_bytes()
+        })
+}
+
+#[cfg(all(feature = "ts", not(test)))]
 #[allow(clippy::unnecessary_wraps)]
 fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
     Some(Arc::new(crate::adapters::outbound::TypeScriptRenderer))
+}
+
+#[cfg(all(feature = "ts", test))]
+#[allow(clippy::unnecessary_wraps)]
+fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+    Some(Arc::new(counters::CountedClient))
 }
 
 #[cfg(not(feature = "ts"))]
 #[allow(clippy::unnecessary_wraps)]
 fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
     None
+}
+
+#[cfg(all(test, feature = "ts"))]
+mod counters {
+    use crate::domain::{ClientRenderer, Document};
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static DOCUMENTS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static CLIENT_RENDERS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub(super) struct CountedClient;
+
+    impl ClientRenderer for CountedClient {
+        fn render(&self, document: &Document) -> String {
+            CLIENT_RENDERS.with(|count| count.set(count.get() + 1));
+            crate::adapters::outbound::TypeScriptRenderer.render(document)
+        }
+    }
+
+    pub(super) fn reset() {
+        DOCUMENTS.with(|count| count.set(0));
+        CLIENT_RENDERS.with(|count| count.set(0));
+    }
+
+    #[cfg(feature = "test-client")]
+    pub(super) fn documents() -> usize {
+        DOCUMENTS.with(Cell::get)
+    }
+
+    pub(super) fn client_renders() -> usize {
+        CLIENT_RENDERS.with(Cell::get)
+    }
+}
+
+#[cfg(all(test, feature = "ts"))]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn scratch(name: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("axum-autodoc-publish-once-{name}"));
+        std::fs::create_dir_all(&dir).unwrap_or_default();
+        dir.join("client.ts").display().to_string()
+    }
+
+    #[test]
+    fn no_client_route_and_no_export_renders_no_client() {
+        counters::reset();
+        let _ = ApiRouter::<()>::new()
+            .openapi(OpenApi::new().client_path(None))
+            .finish(());
+        assert_eq!(counters::client_renders(), 0);
+    }
+
+    #[test]
+    fn client_route_renders_the_client_once() {
+        counters::reset();
+        let _ = ApiRouter::<()>::new().finish(());
+        assert_eq!(counters::client_renders(), 1);
+    }
+
+    #[test]
+    fn client_route_and_export_render_the_client_once_and_write_the_served_bytes() {
+        counters::reset();
+        let target = scratch("both");
+        let _ = std::fs::remove_file(&target);
+        let _ = ApiRouter::<()>::new()
+            .openapi(OpenApi::new().export_ts(&target).export_in_release(true))
+            .finish(());
+        assert_eq!(counters::client_renders(), 1);
+        let written = std::fs::read_to_string(&target).unwrap_or_default();
+        let served = ApiRouter::<()>::new().document();
+        let rendered = crate::adapters::outbound::TypeScriptRenderer.render(&served);
+        assert_eq!(written, rendered);
+    }
+
+    #[test]
+    fn export_alone_renders_the_client_once() {
+        counters::reset();
+        let target = scratch("export-only");
+        let _ = ApiRouter::<()>::new()
+            .openapi(
+                OpenApi::new()
+                    .client_path(None)
+                    .export_ts(&target)
+                    .export_in_release(true),
+            )
+            .finish(());
+        assert_eq!(counters::client_renders(), 1);
+    }
+
+    #[test]
+    fn embed_spec_serializes_the_document_once() {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&runs);
+        let _ = ApiRouter::<()>::new()
+            .openapi(OpenApi::new().embed_spec(true).transform(move |_| {
+                seen.fetch_add(1, Ordering::SeqCst);
+            }))
+            .finish(());
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+    }
+
+    #[cfg(feature = "test-client")]
+    #[test]
+    fn test_client_builds_the_document_once() {
+        counters::reset();
+        let _ = ApiRouter::<()>::new().test_client(());
+        assert_eq!(counters::documents(), 1);
+    }
+}
+
+#[cfg(all(test, not(feature = "ts")))]
+mod tests_without_client {
+    use super::*;
+
+    #[test]
+    fn export_without_a_client_renderer_reports_disabled() {
+        let target = std::env::temp_dir()
+            .join(format!("axum-autodoc-disabled-{}.ts", std::process::id()))
+            .display()
+            .to_string();
+        let result = ApiRouter::<()>::new()
+            .openapi(OpenApi::new().export_ts(&target).export_in_release(true))
+            .try_finish(());
+        assert!(matches!(
+            result,
+            Err(FinishError::Export(ExportClientError::Disabled(_)))
+        ));
+        assert!(!std::path::Path::new(&target).exists());
+    }
 }

@@ -1,0 +1,31 @@
+name: Perf
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bench
+      - name: the bench's own unit tests
+        run: cargo test --release --manifest-path bench/Cargo.toml
+      - name: finish() at 1,000 routes stays under 2 s in a release build
+        run: cargo run --release --manifest-path bench/Cargo.toml -- --max-finish-ms 2000

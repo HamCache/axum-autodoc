@@ -30,6 +30,8 @@ const RESERVED: &[&str] = &[
     "reviveTuple",
     "reviveAll",
     "reviveVariants",
+    "reviveOwnObject",
+    "reviveOwnVariants",
     "Variant",
     "resolveBaseUrl",
     "createClient",
@@ -154,6 +156,32 @@ pub fn property_key(name: &str) -> String {
     } else {
         string_literal(name)
     }
+}
+
+pub fn literal_key(name: &str) -> String {
+    if name == "__proto__" {
+        "[\"__proto__\"]".to_string()
+    } else {
+        property_key(name)
+    }
+}
+
+const INHERITED_NAMES: &[&str] = &[
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+    "__defineGetter__",
+    "__defineSetter__",
+    "__lookupGetter__",
+    "__lookupSetter__",
+];
+
+pub fn is_inherited_name(name: &str) -> bool {
+    INHERITED_NAMES.contains(&name)
 }
 
 pub fn string_literal(text: &str) -> String {

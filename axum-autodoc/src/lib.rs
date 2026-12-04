@@ -1,14 +1,91 @@
-#![cfg_attr(docsrs, doc = include_str!("../README.md"))]
-#![cfg_attr(
-    not(docsrs),
-    doc = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI docs page and a typed \
-           TypeScript client from plain axum handlers, with no per-handler annotations.\n\n\
-           Build the API on [`ApiRouter`], configure the document with [`OpenApi`] and call \
-           `finish(state)` to get the `axum::Router` that serves your routes and the docs \
-           routes. Each handler's inputs, output and typed error describe themselves through \
-           [`DocInput`], [`DocOutput`] and [`DocError`]. The guide is at \
-           <https://axum-autodoc.hamcache.work/>."
-)]
+//! Generate an `OpenAPI` 3.2 document, a Scalar or Swagger UI docs page and a typed TypeScript
+//! client from plain axum handlers, with no per-handler annotations.
+//!
+//! Build the API on [`ApiRouter`], configure the document with [`OpenApi`] and call
+//! [`finish`](ApiRouter::finish) with the state to get the `axum::Router` that serves your
+//! routes and the docs routes. Each handler's inputs, output and typed error describe
+//! themselves through [`DocInput`], [`DocOutput`] and [`DocError`].
+//!
+//! # A complete program
+//!
+//! Plain handlers, no annotations. This is `examples/hello.rs`:
+//!
+//! ```no_run
+//! use axum::{Json, extract::Path};
+//! use axum_autodoc::ApiRouter;
+//! use schemars::JsonSchema;
+//! use serde::Serialize;
+//!
+//! #[derive(Serialize, JsonSchema)]
+//! struct User {
+//!     id: u32,
+//!     name: &'static str,
+//! }
+//!
+//! async fn list_users() -> Json<Vec<User>> {
+//!     Json(vec![User { id: 1, name: "Ann" }])
+//! }
+//!
+//! async fn get_user(Path(id): Path<u32>) -> Json<User> {
+//!     Json(User { id, name: "Ann" })
+//! }
+//!
+//! #[tokio::main]
+//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let app = ApiRouter::new()
+//!         .get("/users", list_users)
+//!         .get("/users/{id}", get_user)
+//!         .finish(());
+//!     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+//!     axum::serve(listener, app).await?;
+//!     Ok(())
+//! }
+//! ```
+//!
+//! Run it and open <http://localhost:3000/openapi>: the page lists both routes, with their
+//! parameters and response shapes read from the handler signatures. The same router serves the
+//! document at `/openapi/json`, and the TypeScript client at `/client.ts` with the `ts` feature.
+//!
+//! # The document without a server
+//!
+//! [`document`](ApiRouter::document) (absent in the disabled build) assembles the document from the routes, so a test or a build
+//! step can read it without serving anything:
+//!
+//! ```
+//! use axum::Json;
+//! use axum_autodoc::{ApiRouter, OpenApi};
+//!
+//! async fn list_users() -> Json<Vec<String>> {
+//!     Json(Vec::new())
+//! }
+//!
+//! let api = ApiRouter::<()>::new()
+//!     .openapi(OpenApi::new().title("Users").version("1.0.0"))
+//!     .get("/users", list_users);
+//!
+//! # #[cfg(not(autodoc_disabled))]
+//! # {
+//! let document = api.document();
+//! assert!(document.paths.contains_key("/users"));
+//! # }
+//!
+//! let app: axum::Router = api.finish(());
+//! ```
+//!
+//! # Where to go next
+//!
+//! - [`ApiRouter`] holds the routes: [`group`](ApiRouter::group), [`guard`](ApiRouter::guard),
+//!   [`nest`](ApiRouter::nest) and [`merge`](ApiRouter::merge) organize them.
+//! - [`OpenApi`] configures the document, the docs routes and the exports; [`Detail`] adds a
+//!   summary, tags, security and examples to a route.
+//! - [`error`] lists the error types, [`openapi`] the document types and [`routing`] the method
+//!   routers.
+//! - The guide is at <https://axum-autodoc.hamcache.work/>.
+//!
+//! # Features
+//!
+//! `macros` and `ts` are on by default. `garde`, `jwt`, `multipart`, `sse`, `ws`, `test-client`
+//! and `extra` add the types behind them; each is marked with its feature on docs.rs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(docsrs, doc(auto_cfg(hide(autodoc_disabled))))]
 #![warn(missing_docs)]

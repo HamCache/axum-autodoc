@@ -6,11 +6,42 @@ use std::sync::Arc;
 use thiserror::Error;
 
 /// No client renderer is configured, so there is no client to export.
+///
+/// It comes back inside `ExportClientError::Disabled` from `try_finish` when `export_ts` is set in a build without the `ts` feature, which has no client renderer. Only a debug build, or one with `.export_in_release(true)`, runs the export; a release build skips it and returns no error:
+///
+/// ```
+/// use axum_autodoc::error::{ClientDisabled, ExportClientError};
+///
+/// let error = ExportClientError::from(ClientDisabled);
+/// assert!(matches!(&error, ExportClientError::Disabled(_)));
+/// assert_eq!(error.to_string(), "no client renderer is configured");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("no client renderer is configured")]
 pub struct ClientDisabled;
 
 /// Why exporting the client failed.
+///
+/// `try_finish` returns it inside `FinishError::Export`. `Write` means the file could not be written (fix the path or its permissions); `Disabled` means `export_ts` was set without the `ts` feature, in a debug build or with `.export_in_release(true)` (a release build skips the export; turn the feature on, or drop the export):
+///
+/// ```
+/// use axum_autodoc::error::{ExportClientError, FinishError};
+/// use axum_autodoc::{ApiRouter, OpenApi};
+///
+/// let blocker = std::env::temp_dir().join(format!("axum-autodoc-export-error-{}", std::process::id()));
+/// std::fs::write(&blocker, "a file, not a directory").unwrap();
+/// let target = blocker.join("openapi.json").display().to_string();
+///
+/// let config = OpenApi::new().export_spec(&target).export_in_release(true);
+/// let result = ApiRouter::<()>::new().openapi(config).try_finish(());
+/// std::fs::remove_file(&blocker).unwrap();
+///
+/// match result {
+///     Err(FinishError::Export(ExportClientError::Write(error))) => assert_eq!(error.target, target),
+///     Err(FinishError::Export(ExportClientError::Disabled(_))) => panic!("only export_ts needs the ts feature"),
+///     other => panic!("expected an export failure, got {other:?}"),
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum ExportClientError {
@@ -58,16 +89,16 @@ impl PublishService {
         self.serializer.serialize(document)
     }
 
-    pub fn docs_page(&self, document: &Document, spec_url: &str, embed: bool) -> Option<String> {
-        let embedded_spec = if embed {
-            self.serializer.serialize(document).ok()
-        } else {
-            None
-        };
+    pub fn docs_page(
+        &self,
+        document: &Document,
+        spec_url: &str,
+        embedded_spec: Option<&str>,
+    ) -> Option<String> {
         let page = DocsPage {
             title: document.info.title.clone(),
             spec_url: spec_url.to_string(),
-            embedded_spec,
+            embedded_spec: embedded_spec.map(str::to_string),
         };
         self.docs.as_ref().map(|renderer| renderer.render(&page))
     }
@@ -77,18 +108,8 @@ impl PublishService {
         Ok(renderer.render(document))
     }
 
-    pub fn export_spec(&self, spec: &str, target: &str) -> Result<(), ArtifactWriteError> {
-        self.writer.write(target, spec)
-    }
-
-    pub fn export_client(
-        &self,
-        document: &Document,
-        target: &str,
-    ) -> Result<(), ExportClientError> {
-        let source = self.client(document)?;
-        self.writer.write(target, &source)?;
-        Ok(())
+    pub fn export(&self, text: &str, target: &str) -> Result<(), ArtifactWriteError> {
+        self.writer.write(target, text)
     }
 }
 
@@ -175,15 +196,15 @@ mod tests {
     fn renders_docs_page_only_when_enabled() {
         let doc = document("API");
         assert_eq!(
-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", false),
+            service(Arc::default(), true).docs_page(&doc, "/openapi/json", None),
             Some("API@/openapi/json".to_string())
         );
         assert_eq!(
-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", true),
+            service(Arc::default(), true).docs_page(&doc, "/openapi/json", Some("API")),
             Some("API#API".to_string())
         );
         assert_eq!(
-            service(Arc::default(), false).docs_page(&doc, "/x", false),
+            service(Arc::default(), false).docs_page(&doc, "/x", None),
             None
         );
     }
@@ -205,7 +226,11 @@ mod tests {
     fn exports_client_through_writer() {
         let writer = Arc::new(MemoryWriter::default());
         let s = service(Arc::clone(&writer), true);
-        assert_eq!(s.export_client(&document("API"), "web/api.ts"), Ok(()));
+        let source = s.client(&document("API"));
+        assert_eq!(
+            s.export(source.as_deref().unwrap_or_default(), "web/api.ts"),
+            Ok(())
+        );
         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
         assert_eq!(
             files,
@@ -217,7 +242,7 @@ mod tests {
     fn exports_spec_through_writer() {
         let writer = Arc::new(MemoryWriter::default());
         let s = service(Arc::clone(&writer), false);
-        assert_eq!(s.export_spec("{}", "api/openapi.json"), Ok(()));
+        assert_eq!(s.export("{}", "api/openapi.json"), Ok(()));
         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
         assert_eq!(
             files,
@@ -232,25 +257,20 @@ mod tests {
             ..MemoryWriter::default()
         });
         assert!(matches!(
-            service(failing, false).export_spec("{}", "a.json"),
+            service(failing, false).export("{}", "a.json"),
             Err(ArtifactWriteError { .. })
         ));
     }
 
     #[test]
-    fn export_reports_disabled_and_write_errors() {
-        let doc = document("API");
-        assert_eq!(
-            service(Arc::default(), false).export_client(&doc, "a.ts"),
-            Err(ExportClientError::Disabled(ClientDisabled))
-        );
+    fn export_reports_write_errors() {
         let failing = Arc::new(MemoryWriter {
             fail: true,
             ..MemoryWriter::default()
         });
         assert!(matches!(
-            service(failing, true).export_client(&doc, "a.ts"),
-            Err(ExportClientError::Write(_))
+            service(failing, true).export("x", "a.ts"),
+            Err(ArtifactWriteError { .. })
         ));
     }
 }

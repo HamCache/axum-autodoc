@@ -30,6 +30,29 @@ impl DocOutput for SocketUpgrade {
 }
 
 /// Why a [`SocketConnection`] could not receive or send a message.
+///
+/// ```
+/// use axum_autodoc::error::SocketError;
+/// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+///
+/// async fn echo(socket: Socket<u32, u32>) -> SocketUpgrade {
+///     socket.on_upgrade(|mut connection| async move {
+///         while let Some(received) = connection.recv().await {
+///             match received {
+///                 Ok(number) => {
+///                     if connection.send(&number).await.is_err() {
+///                         break;
+///                     }
+///                 }
+///                 Err(SocketError::Decode(_)) => continue,
+///                 Err(_) => break,
+///             }
+///         }
+///     })
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/echo", echo).finish(());
+/// ```
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SocketError {
@@ -196,6 +219,27 @@ impl<In, Out> SocketConnection<In, Out> {
 impl<In: DeserializeOwned, Out> SocketConnection<In, Out> {
     /// Waits for the next message: a text or binary frame decoded as `In`. Ping and pong frames are
     /// skipped; `None` once the connection is closed.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    /// use serde::Deserialize;
+    /// use schemars::JsonSchema;
+    ///
+    /// #[derive(Deserialize, JsonSchema)]
+    /// struct Command {
+    ///     name: String,
+    /// }
+    ///
+    /// async fn commands(socket: Socket<Command, String>) -> SocketUpgrade {
+    ///     socket.on_upgrade(|mut connection| async move {
+    ///         while let Some(Ok(command)) = connection.recv().await {
+    ///             let _ = connection.send(&command.name).await;
+    ///         }
+    ///     })
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/commands", commands).finish(());
+    /// ```
     pub async fn recv(&mut self) -> Option<Result<In, SocketError>> {
         loop {
             let message = match self.socket.recv().await? {
@@ -215,6 +259,29 @@ impl<In: DeserializeOwned, Out> SocketConnection<In, Out> {
 
 impl<In, Out: Serialize> SocketConnection<In, Out> {
     /// Sends `message` as one JSON text frame.
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Socket, SocketUpgrade};
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct Tick {
+    ///     count: u32,
+    /// }
+    ///
+    /// async fn ticks(socket: Socket<String, Tick>) -> SocketUpgrade {
+    ///     socket.on_upgrade(|mut connection| async move {
+    ///         for count in 0..3 {
+    ///             if connection.send(&Tick { count }).await.is_err() {
+    ///                 break;
+    ///             }
+    ///         }
+    ///     })
+    /// }
+    ///
+    /// let app: axum::Router = ApiRouter::new().get("/ticks", ticks).finish(());
+    /// ```
     pub async fn send(&mut self, message: &Out) -> Result<(), SocketError> {
         let text = serde_json::to_string(message).map_err(SocketError::Encode)?;
         Ok(self.socket.send(Message::text(text)).await?)

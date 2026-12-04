@@ -1,0 +1,29 @@
+error[E0277]: `Tenant` cannot be documented as a request input
+  --> tests/ui/fail/input_without_doc_input.rs:19:13
+   |
+19 |     input::<Tenant>();
+   |             ^^^^^^ this argument has no request documentation
+   |
+help: the trait `DocInput` is not implemented for `Tenant`
+  --> tests/ui/fail/input_without_doc_input.rs:6:1
+   |
+ 6 | struct Tenant;
+   | ^^^^^^^^^^^^^
+   = note: a handler argument is documented when it implements `DocInput`; axum extractors such as `Path`, `Query`, `Json` and `State` already do
+   = note: for your own extractor, implement `DocInput` for it, or wrap it in one of the documented extractors
+   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
+   = help: the following other types implement trait `DocInput`:
+             Auth<C>
+             ConnectInfo<T>
+             Cookies<T>
+             Extension<T>
+             Form<T>
+             HeaderMap
+             Headers<T>
+             MatchedPath
+           and $N others
+note: required by a bound in `input`
+  --> tests/ui/fail/input_without_doc_input.rs:16:13
+   |
+16 | fn input<T: DocInput>() {}
+   |             ^^^^^^^^ required by this bound in `input`

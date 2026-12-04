@@ -56,7 +56,15 @@ pub async fn upload_avatar(
 
 ### Response parts
 
-A tuple puts parts before the body, one to sixteen of them: `HeaderMap`, header arrays, `AppendHeaders`, `Option<P>`, `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, and with the `extra` feature `TypedHeader` and the cookie jars. A part whose header name is known (`TypedHeader`, a cookie jar) is documented as a response header, and `Option<P>` makes it optional. [`examples/responses.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/responses.rs) serves the response forms on this page, [`event_stream.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/event_stream.rs) serves `EventStream` and axum's own `Sse`, [`errors.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/errors.rs) every error type of the table below, and [`inputs.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/inputs.rs) the axum and axum-extra extractors of the Extractors table:
+A tuple puts parts before the body, one to sixteen of them: `HeaderMap`, header arrays, `AppendHeaders`, `Option<P>`, `()`, `Extensions`, `Extension<T>` and a nested tuple of parts, and with the `extra` feature `TypedHeader` and the cookie jars. A part whose header name is known (`TypedHeader`, a cookie jar) is documented as a response header, and `Option<P>` makes it optional. [`examples/responses.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/responses.rs) serves the response forms on this page, [`event_stream.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/event_stream.rs) serves `EventStream` and axum's own `Sse`, [`errors.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/errors.rs) every error type of the table below, and [`inputs.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/inputs.rs) the axum and axum-extra extractors of the Extractors table. Run the three from the repository root and open the address in the comment:
+
+```sh
+cargo run -p axum-autodoc --example responses --features extra            # http://127.0.0.1:3006/openapi
+cargo run -p axum-autodoc --example errors                                # http://127.0.0.1:3007/openapi
+cargo run -p axum-autodoc --example inputs --features extra,multipart     # http://127.0.0.1:3008/openapi
+```
+
+The handlers:
 
 ```rust
 async fn optional_header() -> (Option<TypedHeader<CacheControl>>, Json<User>) {
@@ -235,7 +243,7 @@ Every row compiles as a handler argument or return type and documents what it sa
 | `Result<T, T::Rejection>`              | `T`'s body and parameters without its `4xx` rejections, since the handler sees the rejection and decides what to answer |
 | `axum_extra::TypedHeader<H>`           | a required `header` parameter named `H::name()` with a string schema (an integer with `minimum: 0` for `Content-Length`, `Age`, `Access-Control-Max-Age` and `Max-Forwards`), plus `400`; `Option<TypedHeader<H>>` makes it optional |
 | `CookieJar`, `SignedCookieJar<K>`, `PrivateCookieJar<K>` | nothing, the cookie names are not known |
-| `axum_extra::extract::Host`            | `400` as plain text                                          |
+| `axum_extra::extract::Host`            | `400` as plain text; deprecated in axum-extra 0.12, which says it will be removed, and still documented here |
 | `axum_extra::extract::{Query<T>, OptionalQuery<T>, Form<T>}` | like axum's, and arrays are read; `OptionalQuery` makes the parameters optional |
 | `axum_extra::extract::WithRejection<E, R>` | `E`'s input, with `E`'s own rejection responses replaced by one `default` response with no body, since `R` is yours |
 | `JsonLines<S>` as an input             | a required `application/jsonl` body with `S`'s schema as the item schema: `itemSchema` under 3.2 (no `schema`), a string `schema` plus `x-autodoc-item-schema` under 3.1 and 3.0 |
@@ -367,6 +375,17 @@ async fn moved() -> Redirect {
 }
 ```
 
+#### More response forms
+
+These forms compile and document as the list says; the table above holds the types the parity and wire tests cover one by one.
+
+- `&'static [u8; N]` is a binary `200` like `[u8; N]`.
+- `()` is an empty `200`, described as "OK".
+- `Infallible` documents no response, since a handler returning it never answers; as the `E` of a `Result` it adds nothing.
+- `(StatusCode, T)` for any `T: DocOutput` puts `T`'s responses under `default`, since the status is only known at run time; as the `E` of a `Result`, `T` goes under `default` plus an empty `default`.
+- `TypedHeader<H>` alone (feature `extra`) is an empty `200` with the header named `H::name()` (in lower case) as a required response header.
+- `CookieJar`, `SignedCookieJar<K>` and `PrivateCookieJar<K>` alone (feature `extra`) are an empty `200` with `Set-Cookie` as a response header.
+
 ### Errors
 
 The `E` of a `Result<T, E>` documents the statuses it can produce next to the success response of `T`. Besides the `E` types in the table above, derived and hand-written `DocError` types ([Error responses](/guide/error-responses)), these are covered. Rejections answer a `text/plain` string body.
@@ -414,6 +433,23 @@ async fn reject(
     Ok(Json(user(2, &new.name)))
 }
 ```
+
+### axum-extra types the crate does not document
+
+These axum-extra 0.12 types have no `DocInput` or `DocOutput` of their own, so a handler that takes or returns one does not compile and the error points at [Troubleshooting](/guide/troubleshooting). Each needs an axum-extra feature that `extra` does not turn on, since every extra feature adds compile time for everyone who uses `extra`. Add the feature to your own `axum-extra` dependency to use the type, and document it with the workaround, which keeps the route compiling:
+
+| Type | axum-extra feature | Workaround |
+| ---- | ------------------ | ---------- |
+| `Cached<T>` | `cached` | Take `T` itself, which runs its extractor on each use. To keep the caching, wrap `Cached<T>` in a type of your own that implements `FromRequestParts` by calling it and `DocInput` by calling `T::describe(cx)`. |
+| `JsonDeserializer<T>` | `json-deserializer` | Take `axum::Json<T>` when `T` owns its data. Otherwise wrap it in a type of your own whose `DocInput` calls `<axum::Json<U> as DocInput>::describe(cx)`, where `U: JsonSchema` is an owned type with the same fields. |
+| `InternalServerError<E>` | `error-response` | Wrap it in a type of your own that implements `IntoResponse` by delegating and `DocError` with `responses()` returning `vec![(500, "..")]`, then return `Result<T, YourType>`. Returning `(StatusCode::INTERNAL_SERVER_ERROR, body)` compiles, but the document lists that response as `default`, not `500`. |
+| `Scheme` | `scheme` | Deprecated in axum-extra 0.12. Take `Parts` (which documents nothing) and read `parts.uri.scheme_str()`, or the `Forwarded` and `X-Forwarded-Proto` headers it resolves from. |
+| axum-extra's `Multipart` | `multipart` | Take axum's own `Multipart`, documented as a `multipart/form-data` object body (feature `multipart`), or `Upload<T>` for typed fields. |
+| `MultipartForm` (a response) | `multipart` | Return `Documented<MultipartForm, D>` (`axum_extra::response::multiple::MultipartForm`), where `D` is a type of your own that implements `DocOutput` with `cx.raw_response(200, "multipart/form-data", schema)`. The form is sent as `multipart/form-data` with a boundary. |
+| `FileStream<S>` | `file-stream` | Return `axum::body::Body`, `([(CONTENT_TYPE, ..)], Body)` or `Attachment<Body>`, all binary responses; set the `Content-Type` yourself, since `Body` sets none. |
+| `Protobuf<T>` | `protobuf` | Return `([(CONTENT_TYPE, "application/x-protobuf")], Bytes)`, which the document describes as `application/octet-stream`; for the exact media type, a type of your own with `DocOutput` calling `cx.raw_response(200, "application/x-protobuf", schema)`. |
+
+`DocInput`, `DocOutput` and `DocError` are the crate's traits, so you can implement them for a type of your own, as [Custom extractors](/guide/custom-extractors) shows; the orphan rule only stops you from implementing them for the axum-extra types themselves. A wrapper in your own crate is the way round it. `raw_response` and `raw_body` take an `openapi::Json` schema, which the build with the documentation switched off does not have ([Compile-time switch](/guide/compile-time-switch)).
 
 ### What the document does not see
 

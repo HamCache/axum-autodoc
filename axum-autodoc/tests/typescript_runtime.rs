@@ -1841,3 +1841,538 @@ if (parsed !== "json:name taken") throw new Error(parsed);
         );
     }
 }
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn proto_date_field_is_revived_as_an_own_property() {
+    let mut doc = Document::new(Info::default());
+    doc.components.schemas.insert(
+        "Holder".into(),
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([("__proto__", timestamp()), ("at", timestamp())]),
+            ),
+            ("required", required(&["__proto__", "at"])),
+        ]),
+    );
+    let mut get = Operation::default();
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", reference("Holder")),
+    );
+    doc.paths
+        .entry("/holder".into())
+        .or_default()
+        .insert(Method::Get, get);
+    let d = dir("proto-revive");
+    let script = r#"import { createClient } from "./api.ts";
+const body = '{"__proto__":"2026-11-30T03:00:00Z","at":"2026-12-01T00:00:00Z"}';
+const fetcher = async () => new Response(body, { headers: { "content-type": "application/json" } });
+const api = createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch });
+const result = await api.holder.get();
+if (result.error !== null) throw new Error("expected data");
+const value: object = result.data;
+const own = Object.getOwnPropertyDescriptor(value, "__proto__");
+if (!(own?.value instanceof Date)) throw new Error("__proto__ field is not an own Date");
+if (Object.getPrototypeOf(value) !== Object.prototype) throw new Error("the prototype was replaced");
+if (!(result.data.at instanceof Date)) throw new Error("at is not revived");
+const plain = await createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch, parseDate: false }).holder.get();
+if (plain.error !== null) throw new Error("expected data");
+if (Object.getOwnPropertyDescriptor(plain.data as object, "__proto__")?.value !== "2026-11-30T03:00:00Z") throw new Error("parseDate false changed the field");
+"#;
+    let (ok, out) = bun(&d, &typescript_client(&doc), script);
+    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+    let typed = Command::new(tsc).args(STRICT).current_dir(&d).output();
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "bun: {out}");
+    if let Ok(typed) = typed {
+        assert!(
+            typed.status.success(),
+            "tsc: {}",
+            String::from_utf8_lossy(&typed.stdout)
+        );
+    }
+}
+
+fn inherited_name_document(name: &str, schemas: [(&str, Value); 1]) -> Document {
+    let mut doc = Document::new(Info::default());
+    for (schema_name, schema) in schemas {
+        doc.components.schemas.insert(schema_name.into(), schema);
+    }
+    let mut get = Operation::default();
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", reference(name)),
+    );
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    doc
+}
+
+fn run_inherited(name: &str, doc: &Document, body: &str, check: &str) {
+    let d = dir(name);
+    let script = format!(
+        r#"import {{ createClient }} from "./api.ts";
+const body = '{body}';
+const fetcher = async () => new Response(body, {{ headers: {{ "content-type": "application/json" }} }});
+const api = createClient("http://x", {{ fetcher: fetcher as unknown as typeof globalThis.fetch }});
+const result = await api.item.get();
+if (result.error !== null) throw new Error("expected data");
+{check}
+"#
+    );
+    let (ok, out) = bun(&d, &typescript_client(doc), &script);
+    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
+    let typed = Command::new(tsc).args(STRICT).current_dir(&d).output();
+    std::fs::remove_dir_all(d).unwrap();
+    assert!(ok, "bun: {out}");
+    if let Ok(typed) = typed {
+        assert!(
+            typed.status.success(),
+            "tsc: {}",
+            String::from_utf8_lossy(&typed.stdout)
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn absent_optional_field_named_like_an_object_method_is_not_filled_in() {
+    let doc = inherited_name_document(
+        "Item",
+        [(
+            "Item",
+            Value::object([
+                ("type", Value::string("object")),
+                (
+                    "properties",
+                    Value::object([("toString", timestamp()), ("at", timestamp())]),
+                ),
+                ("required", required(&["at"])),
+            ]),
+        )],
+    );
+    run_inherited(
+        "inherited-field",
+        &doc,
+        r#"{"at":"2026-12-01T00:00:00Z"}"#,
+        r#"if (Object.hasOwn(result.data as object, "toString")) throw new Error("toString became an own property");
+if (!(result.data.at instanceof Date)) throw new Error("at is not revived");"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn present_field_named_like_an_object_method_is_still_revived() {
+    let doc = inherited_name_document(
+        "Item",
+        [(
+            "Item",
+            Value::object([
+                ("type", Value::string("object")),
+                (
+                    "properties",
+                    Value::object([("toString", timestamp()), ("at", timestamp())]),
+                ),
+                ("required", required(&["at"])),
+            ]),
+        )],
+    );
+    run_inherited(
+        "inherited-field-present",
+        &doc,
+        r#"{"toString":"2026-11-30T03:00:00Z","at":"2026-12-01T00:00:00Z"}"#,
+        r#"if (!(Object.getOwnPropertyDescriptor(result.data as object, "toString")?.value instanceof Date)) throw new Error("toString is not revived");"#,
+    );
+}
+
+#[test]
+#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
+fn variant_told_apart_by_a_key_named_like_an_object_method_is_chosen_by_own_keys() {
+    let variant = |key: &str, at: Value| {
+        Value::object([
+            ("type", Value::string("object")),
+            (
+                "properties",
+                Value::object([
+                    (key, Value::object([("type", Value::string("string"))])),
+                    ("at", at),
+                ]),
+            ),
+            ("required", required(&[key, "at"])),
+        ])
+    };
+    let doc = inherited_name_document(
+        "Item",
+        [(
+            "Item",
+            Value::object([(
+                "oneOf",
+                Value::Array(vec![
+                    variant(
+                        "constructor",
+                        Value::object([("type", Value::string("string"))]),
+                    ),
+                    variant("other", timestamp()),
+                ]),
+            )]),
+        )],
+    );
+    run_inherited(
+        "inherited-variant",
+        &doc,
+        r#"{"other":"x","at":"2026-12-01T00:00:00Z"}"#,
+        r#"const data = result.data as { at: unknown };
+if (!(data.at instanceof Date)) throw new Error("the other variant's reviver did not run");"#,
+    );
+}
+
+fn item_document(schema: Value) -> Document {
+    let mut doc = Document::new(Info::default());
+    doc.components.schemas.insert("Item".into(), schema);
+    let mut get = Operation::default();
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", reference("Item")),
+    );
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    doc
+}
+
+fn string_schema() -> Value {
+    Value::object([("type", Value::string("string"))])
+}
+
+fn keyed_variant(key: &str, at: Value) -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([(key, string_schema()), ("at", at)]),
+        ),
+        ("required", required(&[key, "at"])),
+    ])
+}
+
+fn proto_variants_document() -> Document {
+    item_document(Value::object([(
+        "oneOf",
+        Value::Array(vec![
+            keyed_variant("__proto__", string_schema()),
+            keyed_variant("other", timestamp()),
+        ]),
+    )]))
+}
+
+fn run_item(name: &str, doc: &Document, body: &str, check: &str) -> (bool, String) {
+    let d = dir(name);
+    let script = format!(
+        r#"import {{ createClient }} from "./api.ts";
+const body = '{body}';
+const fetcher = async () => new Response(body, {{ headers: {{ "content-type": "application/json" }} }});
+const api = createClient("http://x", {{ fetcher: fetcher as unknown as typeof globalThis.fetch }});
+const result = await api.item.get();
+if (result.error !== null) throw new Error("expected data");
+{check}
+"#
+    );
+    let outcome = bun(&d, &typescript_client(doc), &script);
+    std::fs::remove_dir_all(d).unwrap();
+    outcome
+}
+
+#[test]
+fn proto_variant_key_chooses_the_own_property_variants_helper() {
+    let client = typescript_client(&proto_variants_document());
+    assert!(client.contains("reviveOwnVariants(["), "{client}");
+    assert!(
+        client.contains("export const reviveOwnVariants"),
+        "{client}"
+    );
+}
+
+#[test]
+#[ignore = "needs bun; CI's e2e job runs it with --ignored"]
+fn proto_variant_key_absent_does_not_match() {
+    let (ok, out) = run_item(
+        "proto-variant",
+        &proto_variants_document(),
+        r#"{"other":"x","at":"2026-12-01T00:00:00Z"}"#,
+        r#"const data = result.data as { at: unknown };
+if (!(data.at instanceof Date)) throw new Error("the other variant's reviver did not run");"#,
+    );
+    assert!(ok, "bun: {out}");
+}
+
+#[test]
+#[ignore = "needs bun; CI's e2e job runs it with --ignored"]
+fn proto_required_field_absent_leaves_no_own_property_and_prototype() {
+    let doc = item_document(Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([("__proto__", timestamp()), ("at", timestamp())]),
+        ),
+        ("required", required(&["__proto__", "at"])),
+    ]));
+    let (ok, out) = run_item(
+        "proto-absent",
+        &doc,
+        r#"{"at":"2026-12-01T00:00:00Z"}"#,
+        r#"const v = result.data as object;
+if (Object.hasOwn(v, "__proto__")) throw new Error("own __proto__ created");
+if (Object.getPrototypeOf(v) !== Object.prototype) throw new Error("prototype changed");
+if (!((result.data as { at: unknown }).at instanceof Date)) throw new Error("at not revived");"#,
+    );
+    assert!(ok, "bun: {out}");
+}
+
+#[test]
+fn operation_text_mentioning_revive_own_keeps_runtime_bytes() {
+    let mut doc = Document::new(Info::default());
+    let mut get = Operation::default();
+    get.summary = Some("Lists reviveOwnership records".into());
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", string_schema()),
+    );
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    let client = typescript_client(&doc);
+    assert!(client.contains("reviveOwnership"), "summary not emitted");
+    assert!(
+        !client.contains("export const reviveOwnObject"),
+        "runtime_own.ts appended to a client that calls no own-property helper"
+    );
+}
+
+#[test]
+fn only_revived_fields_choose_the_own_property_helper() {
+    let doc = item_document(Value::object([
+        ("type", Value::string("object")),
+        (
+            "properties",
+            Value::object([("toString", string_schema()), ("at", timestamp())]),
+        ),
+        ("required", required(&["toString", "at"])),
+    ]));
+    let client = typescript_client(&doc);
+    assert!(
+        client.contains("reviveObject({ at: reviveDate })"),
+        "{client}"
+    );
+    assert!(!client.contains("export const reviveOwnObject"), "{client}");
+}
+
+fn inherited_stamp() -> Value {
+    Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object([("toString", timestamp())])),
+    ])
+}
+
+fn assert_no_own_runtime(client: &str) {
+    assert!(!client.contains("reviveOwnObject({"), "{client}");
+    assert!(
+        !client.contains("export const reviveOwnObject"),
+        "runtime_own.ts appended to a client that calls no own-property helper"
+    );
+}
+
+#[test]
+fn request_only_inherited_date_field_appends_no_own_runtime() {
+    let mut doc = Document::new(Info::default());
+    doc.components
+        .schemas
+        .insert("Stamp".into(), inherited_stamp());
+    let mut post = Operation::default();
+    post.set_request_body("application/json", reference("Stamp"), true);
+    post.add_response(
+        200,
+        Response::with_content("OK", "application/json", string_schema()),
+    );
+    doc.paths
+        .entry("/stamp".into())
+        .or_default()
+        .insert(Method::Post, post);
+    assert_no_own_runtime(&typescript_client(&doc));
+}
+
+#[test]
+fn unreached_component_appends_no_own_runtime() {
+    let mut doc = Document::new(Info::default());
+    doc.components
+        .schemas
+        .insert("Stamp".into(), inherited_stamp());
+    let mut get = Operation::default();
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", string_schema()),
+    );
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    assert_no_own_runtime(&typescript_client(&doc));
+}
+
+fn inline_response_document(schema: Value) -> Document {
+    let mut doc = Document::new(Info::default());
+    let mut get = Operation::default();
+    get.add_response(
+        200,
+        Response::with_content("OK", "application/json", schema),
+    );
+    doc.paths
+        .entry("/item".into())
+        .or_default()
+        .insert(Method::Get, get);
+    doc
+}
+
+fn socket_receive_document(receive: Value) -> Document {
+    let mut doc = Document::new(Info::default());
+    let mut socket = Operation::default();
+    socket.add_response(101, Response::empty("Switching Protocols"));
+    socket.set_extension(
+        "x-autodoc-websocket",
+        Value::object([("send", string_schema()), ("receive", receive)]),
+    );
+    doc.paths
+        .entry("/chat".into())
+        .or_default()
+        .insert(Method::Get, socket);
+    doc
+}
+
+fn array_of(items: Value) -> Value {
+    Value::object([("type", Value::string("array")), ("items", items)])
+}
+
+fn shadowed_inherited_variants() -> Value {
+    Value::object([(
+        "oneOf",
+        Value::Array(vec![
+            array_of(inherited_stamp()),
+            array_of(string_schema()),
+            timestamp(),
+        ]),
+    )])
+}
+
+#[test]
+fn shadowed_variant_with_inherited_date_field_appends_no_own_runtime() {
+    let client = typescript_client(&inline_response_document(shadowed_inherited_variants()));
+    assert_no_own_runtime(&client);
+}
+
+#[test]
+fn shadowed_variant_in_a_socket_message_appends_no_own_runtime() {
+    let client = typescript_client(&socket_receive_document(shadowed_inherited_variants()));
+    assert!(client.contains("config.parseDate === false"), "{client}");
+    assert_no_own_runtime(&client);
+}
+
+#[test]
+fn shadowed_variant_in_a_component_appends_no_own_runtime() {
+    let client = typescript_client(&item_document(shadowed_inherited_variants()));
+    assert!(client.contains("const revive_Item"), "{client}");
+    assert_no_own_runtime(&client);
+}
+
+#[test]
+fn dropped_other_variants_with_inherited_date_field_append_no_own_runtime() {
+    let object_variant = Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object([("at", timestamp())])),
+        ("required", required(&["at"])),
+    ]);
+    let schema = Value::object([(
+        "oneOf",
+        Value::Array(vec![
+            object_variant,
+            array_of(inherited_stamp()),
+            array_of(string_schema()),
+        ]),
+    )]);
+    assert_no_own_runtime(&typescript_client(&inline_response_document(schema)));
+}
+
+#[test]
+fn properties_beside_a_non_object_type_append_no_own_runtime() {
+    let schema = Value::object([
+        ("type", Value::string("string")),
+        ("properties", Value::object([("toString", timestamp())])),
+    ]);
+    assert_no_own_runtime(&typescript_client(&inline_response_document(schema)));
+}
+
+fn assert_own_calls_have_their_runtime(name: &str, client: &str, expected: bool) {
+    let calls = client.contains("reviveOwnObject({") || client.contains("reviveOwnVariants([");
+    assert_eq!(calls, expected, "{name} calls an own helper: {client}");
+    for helper in ["reviveOwnObject", "reviveOwnVariants"] {
+        assert_eq!(
+            client.contains(&format!("export const {helper}")),
+            expected,
+            "{name} {helper} runtime: {client}"
+        );
+    }
+}
+
+#[test]
+fn every_written_own_call_has_its_runtime() {
+    let stamp_reference = Value::object([
+        ("type", Value::string("object")),
+        ("properties", Value::object([("inner", reference("Stamp"))])),
+        ("required", required(&["inner"])),
+    ]);
+    let mut nested = item_document(stamp_reference);
+    nested
+        .components
+        .schemas
+        .insert("Stamp".into(), inherited_stamp());
+    let record = Value::object([
+        ("type", Value::string("object")),
+        ("additionalProperties", inherited_stamp()),
+    ]);
+    let tuple = Value::object([
+        ("type", Value::string("array")),
+        (
+            "prefixItems",
+            Value::Array(vec![inherited_stamp(), string_schema()]),
+        ),
+    ]);
+    let all_of = Value::object([("allOf", Value::Array(vec![inherited_stamp()]))]);
+    let cases = [
+        ("component", item_document(inherited_stamp()), true),
+        ("nested component", nested, true),
+        ("inline", inline_response_document(inherited_stamp()), true),
+        ("record", inline_response_document(record), true),
+        ("tuple", inline_response_document(tuple), true),
+        ("allOf", inline_response_document(all_of), true),
+        ("socket", socket_receive_document(inherited_stamp()), true),
+        ("proto variants", proto_variants_document(), true),
+        (
+            "shadowed",
+            inline_response_document(shadowed_inherited_variants()),
+            false,
+        ),
+        (
+            "plain dates",
+            inline_response_document(array_of(timestamp())),
+            false,
+        ),
+    ];
+    for (name, doc, expected) in cases {
+        assert_own_calls_have_their_runtime(name, &typescript_client(&doc), expected);
+    }
+}

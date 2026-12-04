@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example event_stream --features sse`, then open http://127.0.0.1:3002/openapi
 use axum::extract::State;
 use axum::response::Sse;
 use axum::response::sse::{Event, KeepAlive};
@@ -70,17 +71,21 @@ async fn publish_forever(events: Sender<UserEvent>) {
     }
 }
 
-#[tokio::main]
-#[allow(clippy::print_stdout)]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
     let (events, _) = broadcast::channel(64);
     tokio::spawn(publish_forever(events.clone()));
 
-    let app = ApiRouter::new()
+    Ok(ApiRouter::new()
         .openapi(OpenApi::new().title("Event stream API").version("1.0.0"))
         .get("/events", user_events)
         .get("/raw-events", raw_user_events)
-        .try_finish(AppState { events })?;
+        .try_finish(AppState { events })?)
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3002").await?;
     println!("docs page: http://127.0.0.1:3002/openapi");

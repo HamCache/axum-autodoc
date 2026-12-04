@@ -305,8 +305,12 @@ impl<'a> DocContext<'a> {
     /// tuple, the values of a map, or `T` itself for every parameter.
     pub fn path_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
+        self.path_params_of(&inline, Schemas::input::<T>);
+    }
+
+    fn path_params_of(&mut self, inline: &Json, whole: fn(&mut Schemas) -> Json) {
         let names = self.path.params().to_vec();
-        let fields = self.input_fields(&inline);
+        let fields = self.input_fields(inline);
         if !fields.is_empty() || inline.get("properties").is_some() {
             for name in &names {
                 let schema = fields
@@ -332,7 +336,7 @@ impl<'a> DocContext<'a> {
             }
             return;
         }
-        let schema = self.input_schema::<T>();
+        let schema = whole(self.schemas);
         for name in &names {
             self.operation
                 .add_parameter(Parameter::path(name, schema.clone()));
@@ -342,7 +346,11 @@ impl<'a> DocContext<'a> {
     /// Documents one query parameter per field of `T`, required when the field is.
     pub fn query_params_from<T: JsonSchema + ?Sized>(&mut self) {
         let inline = self.inline_input_schema::<T>();
-        for (name, field) in self.input_fields(&inline) {
+        self.query_params_of(&inline);
+    }
+
+    fn query_params_of(&mut self, inline: &Json) {
+        for (name, field) in self.input_fields(inline) {
             self.operation
                 .add_parameter(Parameter::query(&name, field.schema, field.required));
         }
@@ -508,4 +516,132 @@ pub(crate) fn describe_status(status: u16, description: &str) -> String {
 
 fn string_schema() -> Json {
     Json::object([("type", Json::string("string"))])
+}
+
+#[cfg(all(test, not(autodoc_disabled)))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Pair {
+        a: u32,
+        b: Option<String>,
+    }
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    enum Kind {
+        One,
+        Two,
+    }
+
+    fn params_of(
+        path: &str,
+        schemas: &mut Schemas,
+        describe: impl FnOnce(&mut DocContext<'_>),
+    ) -> serde_json::Value {
+        let path = RoutePath::parse(path);
+        let mut cx = DocContext::new(Method::Get, &path, schemas);
+        describe(&mut cx);
+        let (operation, _) = cx.finish();
+        serde_json::to_value(&operation.parameters).unwrap()
+    }
+
+    #[test]
+    fn path_params_from_a_struct_takes_each_field_schema() {
+        let mut schemas = Schemas::new();
+        let params = params_of("/{a}/{c}", &mut schemas, |cx| {
+            cx.path_params_from::<Pair>();
+        });
+
+        assert_eq!(
+            params,
+            json!([
+                {"name": "a", "in": "path", "required": true, "schema": {"type": "integer", "format": "uint32", "minimum": 0}},
+                {"name": "c", "in": "path", "required": true, "schema": {"type": "string"}},
+            ])
+        );
+        assert!(schemas.is_empty());
+    }
+
+    #[test]
+    fn path_params_from_a_tuple_takes_the_items_in_order() {
+        let mut schemas = Schemas::new();
+        let params = params_of("/{x}/{y}", &mut schemas, |cx| {
+            cx.path_params_from::<(u32, String)>();
+        });
+
+        assert_eq!(
+            params,
+            json!([
+                {"name": "x", "in": "path", "required": true, "schema": {"type": "integer", "format": "uint32", "minimum": 0}},
+                {"name": "y", "in": "path", "required": true, "schema": {"type": "string"}},
+            ])
+        );
+        assert!(schemas.is_empty());
+    }
+
+    #[test]
+    fn path_params_from_a_map_gives_every_parameter_the_value_schema() {
+        let mut schemas = Schemas::new();
+        let params = params_of("/{x}/{y}", &mut schemas, |cx| {
+            cx.path_params_from::<BTreeMap<String, bool>>();
+        });
+
+        assert_eq!(
+            params,
+            json!([
+                {"name": "x", "in": "path", "required": true, "schema": {"type": "boolean"}},
+                {"name": "y", "in": "path", "required": true, "schema": {"type": "boolean"}},
+            ])
+        );
+        assert!(schemas.is_empty());
+    }
+
+    #[test]
+    fn path_params_from_a_scalar_names_it_once_and_registers_it_only_then() {
+        let mut schemas = Schemas::new();
+        let params = params_of("/{x}/{y}", &mut schemas, |cx| {
+            cx.path_params_from::<Kind>();
+        });
+
+        assert_eq!(
+            params,
+            json!([
+                {"name": "x", "in": "path", "required": true, "schema": {"$ref": "#/x-autodoc-input/Kind"}},
+                {"name": "y", "in": "path", "required": true, "schema": {"$ref": "#/x-autodoc-input/Kind"}},
+            ])
+        );
+        assert!(!schemas.is_empty());
+    }
+
+    #[test]
+    fn path_params_from_a_struct_registers_no_component() {
+        let mut schemas = Schemas::new();
+        params_of("/{a}", &mut schemas, |cx| {
+            cx.path_params_from::<Pair>();
+        });
+
+        assert!(schemas.is_empty());
+    }
+
+    #[test]
+    fn query_params_from_a_struct_marks_the_required_fields() {
+        let mut schemas = Schemas::new();
+        let params = params_of("/", &mut schemas, |cx| {
+            cx.query_params_from::<Pair>();
+        });
+
+        assert_eq!(params[0]["name"], "a");
+        assert_eq!(params[0]["in"], "query");
+        assert_eq!(params[0]["required"], true);
+        assert_eq!(params[1]["name"], "b");
+        assert_eq!(params[1]["required"], false);
+        assert_eq!(params.as_array().unwrap().len(), 2);
+        assert!(schemas.is_empty());
+    }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "axum-autodoc"
-description = "Generate an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client from plain axum handlers, with no per-handler annotations"
+description = "OpenAPI for axum: generate an OpenAPI 3.2 document, a Scalar or Swagger UI page and a typed TypeScript client from plain axum handlers, with no per-handler annotations"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -29,34 +29,35 @@ ts = []
 ws = ["axum/ws"]
 
 [dependencies]
-axum = "0.8"
-bytes = "1"
+axum = "0.8.4"
+bytes = "1.9.0"
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
-axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing"], optional = true }
-axum-autodoc-macros = { version = "=0.3.4", path = "../axum-autodoc-macros", optional = true }
+axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing", "routing"], optional = true }
+axum-autodoc-macros = { version = "=0.3.5", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"], optional = true }
 schemars = "1"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1.0.228", features = ["derive"] }
 serde_html_form = { version = "0.4", optional = true }
-serde_json = "1"
-thiserror = "2"
-tower = { version = "0.5", features = ["util"], optional = true }
-tower-layer = "0.3"
-tower-service = "0.3"
+serde_json = "1.0.127"
+thiserror = "2.0.7"
+tower = { version = "0.5.2", features = ["util"], optional = true }
+tower-layer = "0.3.3"
+tower-service = "0.3.3"
 
 [dev-dependencies]
 async-trait = "0.1"
-chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+chrono = { version = "0.4.39", default-features = false, features = ["clock", "serde"] }
+dhat = "0.3.3"
 garde = { version = "0.23", features = ["derive", "email"] }
 http-body-util = "0.1"
 proptest = "1.12"
 schemars = { version = "1", features = ["chrono04", "uuid1"] }
-serde_json = { version = "1", features = ["raw_value"] }
-tokio = { version = "1", features = ["full"] }
-tower = { version = "0.5", features = ["util"] }
+serde_json = { version = "1.0.127", features = ["raw_value"] }
+tokio = { version = "1.44", features = ["full"] }
+tower = { version = "0.5.2", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 trybuild = "1"
 

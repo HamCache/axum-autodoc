@@ -122,7 +122,7 @@ Register `Accounts::list` like any handler: `.get("/accounts", Accounts::list)`.
 `.detail(..)` applies to the route registered just before it, or to every route of a `group` that was just closed, the same way as Elysia's `detail`:
 
 ```rust
-let app = ApiRouter::new()
+ApiRouter::new()
     .get("/tenant", tenant)
     .detail(&Detail::new().summary("Echo the tenant").tag("Tenants"))
 ```
@@ -190,4 +190,4 @@ Inside `group`, a route at `"/"` maps to the group prefix itself, so `/users` ab
 .map_router(|router| router.route("/ping", axum::routing::get(plain)))
 ```
 
-Routes added there are served but not documented, and a path added there that collides with a docs route is axum's panic, not a `RouteConflict`, because the crate cannot read it.
+Routes added there are served but not documented, and the crate cannot read them, so a collision with a docs route is not a `RouteConflict`: a `GET` on a docs path there is axum's panic at startup, and a route with another method is merged onto the docs path without a warning. [Add it to an existing app](/guide/existing-app) shows how to document an axum `Router` you already have, route by route.

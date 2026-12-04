@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example api_surface --all-features`; it checks the document and exits, serving nothing
 use axum::Json;
 use axum::body::Body as HttpBody;
 use axum::extract::{Path, Request};

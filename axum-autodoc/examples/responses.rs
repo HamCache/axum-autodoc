@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example responses --features extra`, then open http://127.0.0.1:3006/openapi
 use axum::Form;
 use axum::Json;
 use axum::body::Bytes;
@@ -343,10 +344,8 @@ async fn maintenance() -> Maintenance {
     }
 }
 
-#[tokio::main]
-#[allow(clippy::print_stdout)]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let app = ApiRouter::new()
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+    Ok(ApiRouter::new()
         .openapi(OpenApi::new().title("Responses").version("1.0.0"))
         .get("/parts/optional-header", optional_header)
         .get("/parts/extension", with_extension)
@@ -389,7 +388,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get("/by-hand/accepted", accepted)
         .get("/by-hand/served-by", served_by)
         .get("/by-hand/maintenance", maintenance)
-        .try_finish(())?;
+        .try_finish(())?)
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3006").await?;
     println!("docs page: http://127.0.0.1:3006/openapi");

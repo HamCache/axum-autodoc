@@ -45,35 +45,48 @@ mod application;
 #[path = "../examples/users/domain/mod.rs"]
 mod domain;
 
+use std::future::Future;
 use std::io::{Read, Write};
-use std::net::TcpStream;
-use std::time::{Duration, Instant};
+use std::net::{SocketAddr, TcpStream};
 
-fn serve_and_fetch(port: u16, serve: fn()) -> String {
-    std::thread::spawn(serve);
-    let deadline = Instant::now() + Duration::from_secs(120);
-    loop {
-        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
-            let request =
-                "GET /openapi/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-            stream.write_all(request.as_bytes()).unwrap();
-            let mut raw = String::new();
-            stream.read_to_string(&mut raw).unwrap();
-            let (head, body) = raw.split_once("\r\n\r\n").unwrap();
-            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
-            assert!(!head.to_ascii_lowercase().contains("chunked"), "{head}");
-            return body.to_string();
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the example did not listen on port {port}"
-        );
-        std::thread::sleep(Duration::from_millis(50));
+type Built = Result<axum::Router, Box<dyn std::error::Error>>;
+
+fn serve_and_fetch(app: impl Future<Output = Built> + Send + 'static) -> String {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let listener = runtime
+        .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+        .unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = runtime.spawn(async move {
+        let app = app.await.unwrap();
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+    let mut stream = TcpStream::connect(address).unwrap();
+    let request = "GET /openapi/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut raw = String::new();
+    let read = stream.read_to_string(&mut raw);
+    if server.is_finished() {
+        runtime.block_on(server).unwrap();
     }
+    read.unwrap();
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(!head.to_ascii_lowercase().contains("chunked"), "{head}");
+    body.to_string()
 }
 
 macro_rules! served_example {
-    ($name:ident, $file:literal, $port:literal) => {
+    ($name:ident, $file:literal, $app:expr) => {
         mod $name {
             #![allow(
                 dead_code,
@@ -85,38 +98,62 @@ macro_rules! served_example {
             )]
             include!(concat!("../examples/", $file));
 
-            pub fn serve() {
-                let _ = main();
+            pub async fn build() -> super::Built {
+                $app
             }
         }
 
         #[test]
         fn $name() {
-            common::pin_text(&serve_and_fetch($port, $name::serve));
+            common::pin_text(&serve_and_fetch($name::build()));
         }
     };
 }
 
 #[cfg(all(feature = "macros", feature = "sse"))]
-served_example!(event_stream_example, "event_stream.rs", 3002);
+served_example!(event_stream_example, "event_stream.rs", app());
 
 #[cfg(all(feature = "macros", feature = "ws"))]
-served_example!(websocket_example, "websocket.rs", 3003);
+served_example!(websocket_example, "websocket.rs", app());
 
 #[cfg(all(feature = "macros", feature = "multipart"))]
-served_example!(upload_example, "upload.rs", 3004);
+served_example!(upload_example, "upload.rs", app());
 
 #[cfg(all(feature = "macros", feature = "extra"))]
-served_example!(typed_paths_example, "typed_paths.rs", 3005);
+served_example!(typed_paths_example, "typed_paths.rs", app());
 
 #[cfg(all(feature = "macros", feature = "extra"))]
-served_example!(responses_example, "responses.rs", 3006);
+served_example!(responses_example, "responses.rs", app());
 
 #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
-served_example!(errors_example, "errors.rs", 3007);
+served_example!(errors_example, "errors.rs", app());
 
 #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
-served_example!(inputs_example, "inputs.rs", 3008);
+served_example!(inputs_example, "inputs.rs", app());
+
+#[cfg(all(feature = "macros", feature = "sse"))]
+#[test]
+fn a_busy_old_port_is_not_the_servers_port() {
+    if let Ok(decoy) = std::net::TcpListener::bind("127.0.0.1:3002") {
+        std::thread::spawn(move || {
+            for stream in decoy.incoming() {
+                let mut stream = stream.unwrap();
+                let mut seen = [0u8; 1024];
+                let _ = stream.read(&mut seen);
+                let body = "{\"decoy\":true}";
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+    }
+
+    let served = serve_and_fetch(event_stream_example::build());
+
+    assert!(served.contains("Event stream API"), "{served}");
+}
 
 #[cfg(all(feature = "macros", feature = "garde", feature = "jwt", feature = "ts"))]
 mod readme {
@@ -130,8 +167,8 @@ mod readme {
     )]
     include!("../examples/readme.rs");
 
-    pub fn serve() {
-        let _ = main();
+    pub async fn build() -> super::Built {
+        app()
     }
 }
 
@@ -139,7 +176,7 @@ mod readme {
 #[test]
 fn readme_example() {
     if std::env::var_os("API_KEY").is_some() {
-        common::pin_text(&serve_and_fetch(3001, readme::serve));
+        common::pin_text(&serve_and_fetch(readme::build()));
         return;
     }
     let scratch = std::env::temp_dir().join(format!("axum-autodoc-compat-{}", std::process::id()));

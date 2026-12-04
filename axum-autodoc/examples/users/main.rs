@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example users --all-features`, then open http://localhost:3000/openapi (the environment variables PORT, JWT_SECRET, OPENAPI_VERSION and EXPORT_TS set the port, the secret, the OpenAPI version and where the TypeScript client is written)
 mod adapters;
 mod application;
 mod domain;

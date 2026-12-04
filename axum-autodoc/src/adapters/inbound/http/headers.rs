@@ -15,7 +15,7 @@ use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde::de::{self, DeserializeOwned, Deserializer, Visitor};
 use serde_json::Value;
 use std::any::TypeId;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::fmt::{self, Write};
 use std::future::{Future, ready};
 use std::sync::{Arc, LazyLock, RwLock};
@@ -297,8 +297,8 @@ fn encode(raw: &str, out: &mut String) {
     }
 }
 
-fn form_of<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)>) -> String {
-    let mut form = String::new();
+fn form_of<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)> + Clone) -> String {
+    let mut form = String::with_capacity(pairs.clone().map(|(n, v)| n.len() + v.len() + 2).sum());
     for (name, value) in pairs {
         if !form.is_empty() {
             form.push('&');
@@ -327,18 +327,28 @@ where
 {
     let declared = field_names::<T>();
     let exhaustive = !declared.is_empty();
-    let names: Arc<[String]> = if exhaustive {
-        declared.iter().map(|name| (*name).to_string()).collect()
-    } else {
-        discovered_names::<T>()
+    let discovered: Option<Arc<[String]>> = (!exhaustive).then(discovered_names::<T>);
+    let canonical_of = |name: &str| -> Option<&str> {
+        match &discovered {
+            None => declared
+                .iter()
+                .rev()
+                .copied()
+                .find(|field| field.eq_ignore_ascii_case(name)),
+            Some(names) => names
+                .iter()
+                .rev()
+                .find(|field| field.eq_ignore_ascii_case(name))
+                .map(String::as_str),
+        }
     };
-    let canonical: BTreeMap<String, &str> = names
-        .iter()
-        .map(|name| (name.to_ascii_lowercase(), name.as_str()))
-        .collect();
-    let mut pairs = Vec::new();
+    let mut pairs = Vec::with_capacity(if exhaustive {
+        declared.len()
+    } else {
+        parts.headers.len()
+    });
     for (name, value) in &parts.headers {
-        let canonical_name = canonical.get(name.as_str()).copied();
+        let canonical_name = canonical_of(name.as_str());
         if canonical_name.is_none() && exhaustive {
             continue;
         }
@@ -370,7 +380,7 @@ where
     T::Context: Default,
 {
     let names = field_names::<T>();
-    let mut pairs: Vec<(&str, &str)> = Vec::new();
+    let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(names.len());
     for header in parts.headers.get_all(COOKIE) {
         let Ok(header) = std::str::from_utf8(header.as_bytes()) else {
             continue;

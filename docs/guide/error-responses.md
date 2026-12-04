@@ -1,6 +1,15 @@
+---
+title: "Error responses: document and send errors from axum handlers"
+description: "Document the statuses an axum handler can return in OpenAPI with DocError, #[derive(DocError)] and #[api(response(..))], and map extractor rejections to your own error body."
+---
+
 # Error responses
 
-Inference documents the statuses a handler's types can produce. The wording and the body of an error are yours: one status per variant of your own error enum, or an `#[api(response(..))]` on the route. The runnable version of the snippets is `examples/readme.rs` and, for the `Result` forms below, `examples/errors.rs`, and `tests/error_overrides.rs` checks that the served document carries each status below.
+Inference documents the statuses a handler's types can produce. The wording and the body of an error are yours: one status per variant of your own error enum, or an `#[api(response(..))]` on the route. The runnable version of the snippets is `examples/readme.rs` and, for the `Result` forms below, `examples/errors.rs`, and `tests/error_overrides.rs` checks that the served document carries each status below. Run the second one from the repository root and open `http://127.0.0.1:3007/openapi`:
+
+```sh
+cargo run -p axum-autodoc --example errors
+```
 
 ## An error enum with `#[derive(DocError)]`
 
@@ -150,6 +159,34 @@ async fn map_rejection(
     Ok(Json(user(2, &new.name)))
 }
 ```
+
+## The 400 and 401 body
+
+The validated extractors and `Auth<C>` answer a failed request with one JSON body, `RequestRejection`, which the document publishes as a schema. It has an `error` that names the kind of failure and an `issues` list:
+
+```json
+{ "error": "validation", "issues": [{ "path": "email", "message": "not a valid email: value is missing `@`" }] }
+```
+
+| Type               | Is                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `RequestRejection` | the body: `error: RejectionKind` and `issues: Vec<RequestIssue>`                         |
+| `RejectionKind`    | `error`, written in snake case: `validation`, `malformed`, `unsupported_media_type`, `payload_too_large` or `unauthorized`; it may grow, so match it with a wildcard arm |
+| `RequestIssue`     | one failure: `path`, such as `address.city`, empty when the whole request failed, and `message` |
+
+All three are at the crate root. The status follows the kind: `400` for `validation` and `malformed`, `415` for `unsupported_media_type`, `413` for `payload_too_large` and `401` for `unauthorized`.
+
+The error types behind the body are in `axum_autodoc::error`, so a handler can take an extractor as a `Result` and answer the failure itself:
+
+| Type              | An extractor that fails with it              | Variants                                                        |
+| ----------------- | -------------------------------------------- | --------------------------------------------------------------- |
+| `BodyRejection`   | `Body<T>` and `Upload<T>` (feature `garde`, `multipart`) | `Malformed`, `UnsupportedMediaType`, `PayloadTooLarge`, `Validation` |
+| `InputRejection`  | `Query<T>`, `Params<T>`, `Headers<T>` and `Cookies<T>` (feature `garde`) | `Malformed`, `Validation`                         |
+| `AuthenticateError` | `Auth<C>` (feature `jwt`)                  | `Missing`, `Invalid`                                            |
+
+Each one, and the four failures inside them (`MalformedRequest`, `ValidationError`, `PayloadTooLarge`, `UnsupportedMediaType`), implements `IntoResponse` with this same body. As with the `Auth<C>` rejection above, a `Result` input keeps the extractor's body and parameters and drops its `4xx` responses, so document what you answer instead.
+
+To use the body for an extractor of your own, return one of those failures from its `FromRequestParts` and document it with `RequestRejection::document(cx, status)` in its `describe` ([Custom extractors](/guide/custom-extractors)). It writes the `application/json` response for that status with the `RequestRejection` schema.
 
 ## Register the routes
 

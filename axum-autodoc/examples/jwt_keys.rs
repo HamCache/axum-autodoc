@@ -1,3 +1,4 @@
+// Run: `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client`; it issues and verifies a token, serving nothing
 use axum::Json;
 use axum::extract::FromRef;
 use axum::http::StatusCode;

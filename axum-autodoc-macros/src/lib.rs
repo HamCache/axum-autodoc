@@ -503,7 +503,6 @@ fn doc_struct_generics(generics: &Generics) -> (Generics, TokenStream2) {
             GenericParam::Type(ty) => {
                 ty.bounds = parse_quote!(?Sized);
                 ty.colon_token = Some(<Token![:]>::default());
-                ty.eq_token = None;
                 ty.default = None;
                 let ident = &ty.ident;
                 markers.push(quote!(fn() -> *const #ident));
@@ -686,7 +685,7 @@ fn stable_hash(text: &str) -> u64 {
 fn expand_impl(mut block: ItemImpl) -> syn::Result<TokenStream2> {
     let generic = !block.generics.params.is_empty();
     let self_ty = (*block.self_ty).clone();
-    let trait_path = block.trait_.as_ref().map(|(_, path, _)| path.clone());
+    let trait_path = block.trait_.as_ref().map(|(path, _)| path.clone());
     if generic && trait_path.is_some() {
         return Err(syn::Error::new(
             block.generics.span(),

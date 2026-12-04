@@ -9,6 +9,13 @@ use axum_extra::routing::{SecondElementIs, TypedPath};
 use std::borrow::Cow;
 
 /// A handler a documented typed route accepts; in the disabled build every handler is one.
+#[diagnostic::on_unimplemented(
+    message = "this typed handler cannot be documented",
+    label = "the typed path, every argument and the return type must be documented",
+    note = "the first argument must be a `TypedPath` type, and one other argument or the return type is not documented; the compiler cannot say which",
+    note = "document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocTypedHandler<P, Args> {}
 
 impl<F, P, Args> DocTypedHandler<P, Args> for F {}

@@ -69,6 +69,10 @@ A caption over 100 characters fails the `garde` rule and answers `400`. The [`us
 
 A body that is not `multipart/form-data` answers `415`. A failed validation, a missing field, a file where text was expected and an unreadable form all answer `400` with the same body as the other validated extractors. A form over axum's body limit answers `413`, so raise `DefaultBodyLimit` for large files.
 
+## How big, and how much memory
+
+axum's `DefaultBodyLimit` is 2 MiB, and a larger form answers `413`. `Upload<T>` reads every part into memory, each file as `Bytes`, before your handler runs, so a request can hold at least as many bytes as its form has. Raising the limit with `DefaultBodyLimit::max(..)` raises that for every concurrent upload: with a 100 MiB limit, ten uploads in flight can hold at least 1 GiB. Set the limit on the route that takes the form, not the whole app, and size it for how many uploads you expect at once. A file you do not need whole in memory (a large video, say) is better served by axum's own `Multipart` with `Field::chunk`, which streams.
+
 ::: info Plain `Multipart`
 axum's own `Multipart` still works. It is documented as `multipart/form-data` with an object schema and no fields, since nothing says what the handler reads.
 :::

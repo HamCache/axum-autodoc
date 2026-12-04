@@ -15,14 +15,54 @@ axum counterpart of Elysia's OpenAPI plugin and Eden Treaty. Handlers stay plain
 functions. The docs, the validation errors, the security requirements and the client
 are all inferred from their signatures.
 
-> Status: `0.3`. The API may still change before `1.0`. Upgrading from 0.2? The
-> [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) lists every breaking change with its fix.
+> Stability: from `0.3` on, a breaking change comes with a deprecation cycle first, and
+> releases are less frequent. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
+> lists every change, and the breaking ones of 0.3 with their fix for anyone upgrading from 0.2.
 
 **[Documentation](https://axum-autodoc.hamcache.work/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
 
-The snippet below is taken from the examples in
-[`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
-which CI compiles.
+A complete program. Plain handlers, no annotations:
+
+```rust
+use axum::{Json, extract::Path};
+use axum_autodoc::ApiRouter;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+#[derive(Serialize, JsonSchema)]
+struct User {
+    id: u32,
+    name: &'static str,
+}
+
+async fn list_users() -> Json<Vec<User>> {
+    Json(vec![User { id: 1, name: "Ann" }])
+}
+
+async fn get_user(Path(id): Path<u32>) -> Json<User> {
+    Json(User { id, name: "Ann" })
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = ApiRouter::new()
+        .get("/users", list_users)
+        .get("/users/{id}", get_user)
+        .finish(());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+```
+
+Run it and open <http://localhost:3000/openapi>. The page lists both routes, with their
+parameters and response shapes read from the handler signatures. The program is
+[`examples/hello.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/hello.rs),
+which CI runs.
+
+`#[api]` is optional polish for summaries, descriptions and tags. This snippet comes from
+the [examples](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
+which CI compiles:
 
 ```rust
 #[api(summary = "Find a user")]
@@ -38,7 +78,7 @@ async fn create_user(Auth(_claims): Auth<Claims>, Body(body): Body<NewUser>) -> 
     Created(User { id: 1, name: body.name, nickname: Some(body.email) })
 }
 
-let app = ApiRouter::new()
+ApiRouter::new()
     .openapi(openapi())
     .group("/users", |users| {
         users
@@ -47,7 +87,7 @@ let app = ApiRouter::new()
             .post("/", create_user)
             .get("/{id}", find_user)
     })
-    .try_finish(state)?;
+    .try_finish(state)?
 ```
 
 | Route           | Serves                                 |
@@ -58,23 +98,31 @@ let app = ApiRouter::new()
 
 ## Install
 
-```toml
-[dependencies]
-axum-autodoc = { version = "0.3", features = ["garde", "jwt"] }
-schemars = "1"
-garde = { version = "0.23", features = ["derive", "email"] }
+```sh
+cargo add axum-autodoc schemars
+cargo add axum
+cargo add tokio --features full
+cargo add serde --features derive
 ```
 
-`schemars` derives the schemas and `garde` the validation rules in your own crate; enable
-the `garde` features your rules use (`email`, `url`, `pattern`, …). Types from other crates
-need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff02`, `uuid1`,
-`url2`, `rust_decimal1` or `bytes1`.
+`schemars` derives the schemas in your own crate. Add `garde` when you want validation
+rules, and the `garde` and `jwt` features of `axum-autodoc` when you use `Body<T>`,
+`Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Auth<C>`:
+
+```sh
+cargo add axum-autodoc --features garde,jwt
+cargo add garde --features derive,email
+```
+
+Types from other crates need the matching `schemars` feature in your own `Cargo.toml`:
+`chrono04`, `jiff02`, `uuid1`, `url2`, `rust_decimal1` or `bytes1`. Enable the `garde`
+features your rules use (`email`, `url`, `pattern`, …).
 
 | Feature  | Default | Adds                                                |
 | -------- | :-----: | --------------------------------------------------- |
 | `macros` |   ✅    | `#[api]` for summaries, descriptions, tags and more |
 | `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
-| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
+| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` with validation |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
 | `multipart` |      | `Upload<T>` and `File` for multipart forms (adds `garde`) |
 | `sse`    |         | `EventStream<T>` for server-sent events             |
@@ -86,7 +134,7 @@ need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff
 
 | Needs                | Supported                                                         |
 | -------------------- | ----------------------------------------------------------------- |
-| axum                 | 0.8 (`axum = "0.8"`, so any 0.8.x)                                |
+| axum                 | 0.8.4 or later 0.8 (`Router::reset_fallback` first appears in 0.8.4) |
 | axum-extra           | 0.12, behind the `extra` feature                                  |
 | Rust                 | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
 | OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead, each a valid document (3.0 gets its own Schema Object) |
@@ -118,6 +166,16 @@ Runnable examples are in
 and [`examples/users`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples/users)
 is a complete service. The docs site's [compatibility page](https://axum-autodoc.hamcache.work/guide/compatibility) lists every
 supported version.
+
+## How it is built and proven
+
+Every change passes `cargo fmt`, `cargo clippy -D warnings`, the tests with all
+features, the default features, no features and each feature on its own, and in the build with the documentation switched off, a
+warning-free `cargo doc`, a minimal-versions build, the MSRV (1.89), `cargo-deny` and
+`cargo-semver-checks` against the last release. Wire tests check the real HTTP behavior
+against the generated document, and fixtures pin every example's document and client
+byte for byte. A startup benchmark (`perf.yml`) fails when `finish()` at 1,000 routes reaches
+2 s, and a check (`sri.yml`) keeps the pinned CDN integrity hashes honest.
 
 ## Minimum supported Rust version
 

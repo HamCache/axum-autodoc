@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
@@ -36,6 +39,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+      - name: Install tsc for the TypeScript property test
+        run: bun install --frozen-lockfile
+        working-directory: e2e
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets ${{ matrix.features }} -- -D warnings
       - run: cargo test --workspace ${{ matrix.features }}
@@ -96,6 +103,15 @@ jobs:
         env:
           JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
+      - name: hello serves the docs page and the document
+        run: |
+          cargo build -p axum-autodoc --example hello
+          target/debug/examples/hello &
+          server=$!
+          for i in $(seq 1 50); do curl -sf http://localhost:3000/openapi > /dev/null && break; sleep 0.2; done
+          curl -sf http://localhost:3000/openapi > /dev/null
+          curl -sf http://localhost:3000/openapi/json | grep -q '"/users/{id}"'
+          kill "$server"
       - name: Examples build under their required features alone
         run: |
           cargo check -p axum-autodoc --example event_stream --no-default-features --features macros,sse
@@ -243,3 +259,31 @@ jobs:
             exit 1
           fi
       - run: cargo publish --workspace --dry-run
+
+  minimal-versions:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.89"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@1.89
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve every direct dependency to its declared minimum
+        run: cargo +nightly update -Z direct-minimal-versions
+      - run: cargo check --workspace --all-features --all-targets
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  semver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: obi1kenobi/cargo-semver-checks-action@v2
+        with:
+          feature-group: all-features

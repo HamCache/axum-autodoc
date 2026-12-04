@@ -81,6 +81,8 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
         .filter(|name| neutral_input.get(*name) != neutral_output.get(*name))
         .cloned()
         .collect();
+    let mut differing_encoded: BTreeSet<String> =
+        differing.iter().map(|name| encode_ref_name(name)).collect();
     loop {
         let before = differing.len();
         for name in &shared {
@@ -88,8 +90,9 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
                 .into_iter()
                 .flatten()
                 .flat_map(referenced)
-                .any(|target| differing.iter().any(|d| encode_ref_name(d) == target));
+                .any(|target| differing_encoded.contains(&target));
             if touches {
+                differing_encoded.insert(encode_ref_name(name));
                 differing.insert(name.clone());
             }
         }
@@ -113,11 +116,7 @@ pub fn merge(input: BTreeMap<String, Json>, output: BTreeMap<String, Json>) -> S
         input_names.insert(name.clone(), target);
     }
 
-    let mut registry = SchemaRegistry {
-        components: BTreeMap::new(),
-        input_names,
-        output_names,
-    };
+    let mut registry = SchemaRegistry::new(BTreeMap::new(), input_names, output_names);
     for (name, schema) in output {
         let mut schema = schema;
         registry.rewrite(&mut schema);
@@ -142,6 +141,15 @@ mod tests {
         assert_eq!(encode_ref_name("Page_for_User"), "Page_for_User");
         assert_eq!(encode_ref_name("a/b~c"), "a~1b~0c");
         assert_eq!(encode_ref_name("Vec<u8>"), "Vec%3Cu8%3E");
+    }
+
+    #[test]
+    fn encoding_keeps_tricky_names_apart() {
+        let names = [
+            "a/b", "a~1b", "a~01b", "a%2Fb", "a%252Fb", "a b", "a%20b", "a~", "a%7E",
+        ];
+        let encoded: BTreeSet<String> = names.iter().map(|n| encode_ref_name(n)).collect();
+        assert_eq!(encoded.len(), names.len());
     }
 
     #[test]

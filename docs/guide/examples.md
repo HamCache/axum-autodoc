@@ -1,0 +1,56 @@
+---
+title: "axum-autodoc examples: run commands, ports and what each one shows"
+description: "An index of the twelve runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
+---
+
+# Examples
+
+Every example is a program in [`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples) that the guide's snippets are checked against, so what the pages show is code that builds. Run them from the repository root; the docs page of a served example is at `/openapi` on its port.
+
+```sh
+git clone https://github.com/HamCache/axum-autodoc
+cd axum-autodoc
+cargo run -p axum-autodoc --example hello
+```
+
+## The index
+
+| Example        | Run                                                                              | Port  | Shows                                                                |
+| -------------- | -------------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- |
+| `hello`        | `cargo run -p axum-autodoc --example hello`                                      | 3000  | two plain handlers and no annotation: the smallest program |
+| `readme`       | `API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt`    | 3001  | validated bodies, `Auth`, an API key extractor, groups and guards, `#[api]`, custom docs page, `map_docs`, exports |
+| `event_stream` | `cargo run -p axum-autodoc --example event_stream --features sse`                | 3002  | `EventStream<T>` and axum's own `Sse`, documented from one stream of events |
+| `websocket`    | `cargo run -p axum-autodoc --example websocket --features ws`                    | 3003  | a typed chat socket with `Socket<In, Out>`                           |
+| `upload`       | `cargo run -p axum-autodoc --example upload --features multipart`                | 3004  | a multipart upload with `Upload<T>` and `File`, validated            |
+| `typed_paths`  | `cargo run -p axum-autodoc --example typed_paths --features extra`               | 3005  | axum-extra `TypedPath` routes with their fields as path parameters   |
+| `responses`    | `cargo run -p axum-autodoc --example responses --features extra`                 | 3006  | every response form: tuples of parts, bodies, headers, your own `DocOutput` |
+| `errors`       | `cargo run -p axum-autodoc --example errors`                                     | 3007  | every error type in a `Result`, axum's rejections and your own `DocError` |
+| `inputs`       | `cargo run -p axum-autodoc --example inputs --features extra,multipart`          | 3008  | axum's and axum-extra's extractors, raw bodies, `Either` and your own rejection |
+| `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
+| `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |
+| `api_surface`  | `cargo run -p axum-autodoc --example api_surface --all-features`                 | none  | every public builder, macro and extractor, checked in the enabled and the disabled build, then it exits |
+
+`readme`, `event_stream`, `websocket`, `upload`, `typed_paths`, `responses`, `errors` and `inputs` build their router in a function, `fn app() -> Result<Router, Box<dyn Error>>`, ending in `try_finish(..)?`, and `main` binds the port above to it. Every served example but one binds `127.0.0.1`, so only your own machine reaches it; `users` binds `0.0.0.0`, which is every network interface of the machine.
+
+## Which one to open
+
+- **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
+- **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads four environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it), `OPENAPI_VERSION` (the OpenAPI version of the document, default 3.2.0) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
+- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
+- **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
+
+## What a run looks like
+
+For a served example, the program starts, binds its port and prints the address. Open the docs page, then the document at `/openapi/json` and the client at `/client.ts`:
+
+```sh
+cargo run -p axum-autodoc --example hello
+curl http://127.0.0.1:3000/openapi/json
+curl http://127.0.0.1:3000/client.ts
+```
+
+`readme` needs `API_KEY`, the key its API key extractor expects in the `x-api-key` header, and stops with a message when it is not set. `users` writes its client to `web/api.ts` when it starts, in a debug build, since the exports run in debug builds only ([Production](/guide/production#export-in-ci)).
+
+## Tests that use them
+
+`cargo test -p axum-autodoc --all-features` also builds every example and checks each served example's document against the fixtures in `axum-autodoc/tests/fixtures`, key order included, so an example's document cannot change without a test saying so. [Testing](/guide/testing) shows the in-memory test client your own tests can use.

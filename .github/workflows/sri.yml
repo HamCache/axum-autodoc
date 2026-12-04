@@ -1,0 +1,34 @@
+name: SRI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - axum-autodoc/src/adapters/outbound/docs_page.rs
+      - bench/check-sri.sh
+      - .github/workflows/sri.yml
+  pull_request:
+    paths:
+      - axum-autodoc/src/adapters/outbound/docs_page.rs
+      - bench/check-sri.sh
+      - .github/workflows/sri.yml
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sri-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pinned CDN files match the integrity hashes in docs_page.rs
+        run: bench/check-sri.sh
+      - name: Pinned CDN files answer cross-origin requests (integrity needs CORS)
+        run: bench/check-sri.sh --cors

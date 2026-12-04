@@ -466,9 +466,11 @@ fn is_multipart(req: &Request) -> bool {
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| {
+            const PREFIX: &[u8] = b"multipart/form-data";
             v.trim_start()
-                .to_ascii_lowercase()
-                .starts_with("multipart/form-data")
+                .as_bytes()
+                .get(..PREFIX.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
         })
 }
 

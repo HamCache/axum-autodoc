@@ -66,6 +66,10 @@ Failures respond with a `RequestRejection` body, also published in the document:
 | `payload_too_large`      | `413`  |
 | `unauthorized`           | `401`  |
 
+`RequestRejection`, `RejectionKind` and `RequestIssue`, the error types behind each row and how to document the same body for an extractor of your own are in [Error responses](/guide/error-responses#the-400-and-401-body).
+
+A body larger than axum's `DefaultBodyLimit`, 2 MiB unless you change it, answers `413` with `error: "payload_too_large"` before your handler runs. `Body<T>` reads the whole body into memory to parse it, so raising the limit raises the memory one request can take; see [Uploads](/guide/uploads#how-big-and-how-much-memory) for the same trade with files.
+
 ## Arrays in the query string
 
 The validated `Query<T>` reads repeated keys as arrays, so `?tag=a&tag=b` fills a `Vec<String>`. That is also how the TypeScript client sends arrays.

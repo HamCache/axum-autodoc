@@ -48,6 +48,8 @@ async fn converse(mut connection: SocketConnection<ChatIn, ChatOut>) {
 
 `Socket` also has `protocols` and `max_message_size`, which pass through to axum.
 
+The largest message a socket accepts is 64 MiB by default, the limit of the WebSocket library axum uses. A client that sends one 64 MiB message makes the server buffer all of it before `recv` returns, and many such clients add up, so set `max_message_size` to what your protocol needs, for example `socket.max_message_size(64 * 1024)`.
+
 ## Run the example
 
 [`examples/websocket.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/websocket.rs) is the complete program: the two message types, the handler above and a router that serves the OpenAPI document. It listens on port 3003:

@@ -1,13 +1,3 @@
-#[cfg(feature = "jwt")]
-use super::auth::BearerToken;
-#[cfg(feature = "jwt")]
-use super::errors::InvalidToken;
-
-#[cfg(feature = "jwt")]
-pub trait TokenVerifier<C>: Send + Sync {
-    fn verify(&self, token: &BearerToken) -> Result<C, InvalidToken>;
-}
-
 /// What a docs page renderer needs to draw the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

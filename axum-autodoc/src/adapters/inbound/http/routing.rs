@@ -263,6 +263,21 @@ mod documented {
         }
     }
 
+    fn add_endpoints(
+        endpoints: &mut Vec<PendingEndpoint>,
+        filter: MethodFilter,
+        handler: &'static str,
+        describe: fn(&mut DocContext<'_>),
+    ) {
+        endpoints.retain(|endpoint| !(endpoint.from_any && filter.contains(endpoint.method)));
+        endpoints.extend(filter.methods().map(|method| PendingEndpoint {
+            method,
+            handler,
+            describe,
+            from_any: false,
+        }));
+    }
+
     impl<S: Clone + Send + Sync + 'static> Default for ApiMethodRouter<S> {
         fn default() -> Self {
             Self::new()
@@ -334,13 +349,7 @@ mod documented {
             T: 'static,
         {
             self.router = self.router.on(filter.into(), handler);
-            self.endpoints
-                .retain(|endpoint| !(endpoint.from_any && filter.contains(endpoint.method)));
-            self.endpoints.extend(
-                filter
-                    .methods()
-                    .map(|method| PendingEndpoint::new::<H, D>(method, false)),
-            );
+            add_endpoints(&mut self.endpoints, filter, type_name::<H>(), H::describe);
             self
         }
 
@@ -591,5 +600,43 @@ mod documented {
             router: routing::any_service(service),
             endpoints: Vec::new(),
         }
+    }
+}
+
+#[cfg(all(test, not(autodoc_disabled)))]
+mod tests {
+    use super::*;
+    use axum::Json;
+
+    async fn proxy() -> Json<u8> {
+        Json(1)
+    }
+
+    async fn replace() -> Json<u8> {
+        Json(2)
+    }
+
+    #[test]
+    fn on_replaces_the_methods_any_documented_and_keeps_the_rest() {
+        let router =
+            any::<_, _, _, ()>(proxy).on(MethodFilter::POST.or(MethodFilter::GET), replace);
+
+        let mut taken: Vec<_> = router
+            .endpoints
+            .iter()
+            .map(|e| (e.method.as_str(), e.handler.ends_with("replace")))
+            .collect();
+        taken.sort_unstable();
+
+        assert_eq!(
+            taken,
+            [
+                ("delete", false),
+                ("get", true),
+                ("patch", false),
+                ("post", true),
+                ("put", false),
+            ]
+        );
     }
 }

@@ -57,6 +57,13 @@ use std::convert::Infallible;
 /// let (_, _, operation) = document.operations().next().unwrap();
 /// assert!(operation.responses.contains_key(&418));
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be documented as a response",
+    label = "this return type has no response documentation",
+    note = "a handler's return type is documented when it implements `DocOutput`; `Json<T>`, `StatusCode`, `String`, `Html<T>` and tuples of them already do",
+    note = "for your own response type, document it by implementing `DocOutput` for it, or by returning it wrapped in `Documented`; with the `macros` feature, `#[api(response(.., body = ..))]` documents it",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocOutput {
     /// Adds this output's responses to the operation.
     fn describe(cx: &mut DocContext<'_>);
@@ -135,6 +142,15 @@ pub(crate) fn describe_with_headers<T: DocOutput>(
         Some(target) => describe_moved::<T>(cx, target),
         None => T::describe(cx),
     }
+    add_part_headers(cx, saved, target, &add);
+}
+
+fn add_part_headers(
+    cx: &mut DocContext<'_>,
+    saved: BTreeMap<u16, crate::domain::Response>,
+    target: Option<u16>,
+    add: &dyn Fn(&mut BTreeMap<String, ResponseHeader>),
+) {
     let added = std::mem::replace(&mut cx.operation().responses, saved);
     for (status, mut response) in added {
         if (200..400).contains(&status) || Some(status) == target {
@@ -308,14 +324,18 @@ impl<T, U> DocOutput for Chain<T, U> {
     }
 }
 
+fn adds_headers(add: fn(&mut BTreeMap<String, ResponseHeader>)) -> bool {
+    let mut probe = BTreeMap::new();
+    add(&mut probe);
+    !probe.is_empty()
+}
+
 fn describe_one_part<T: DocOutput>(
     cx: &mut DocContext<'_>,
     target: Option<u16>,
-    add: impl Fn(&mut BTreeMap<String, ResponseHeader>),
+    add: fn(&mut BTreeMap<String, ResponseHeader>),
 ) {
-    let mut probe = BTreeMap::new();
-    add(&mut probe);
-    if !probe.is_empty() {
+    if adds_headers(add) {
         describe_with_headers::<T>(cx, target, add);
         return;
     }

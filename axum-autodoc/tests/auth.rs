@@ -6,7 +6,7 @@ mod common;
 use axum::Json;
 use axum::body::Body;
 use axum::extract::FromRef;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderValue, Request, StatusCode};
 use axum_autodoc::{ApiRouter, Auth, JwtKeys};
 use common::send;
 #[cfg(not(autodoc_disabled))]
@@ -135,6 +135,36 @@ async fn optional_auth_accepts_anonymous_and_rejects_bad_tokens() {
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(&app(), basic).await.json(), serde_json::Value::Null);
+}
+
+fn with_raw_authorization(path: &str, value: &[u8]) -> Request<Body> {
+    let mut request = Request::get(path).body(Body::empty()).unwrap();
+    request
+        .headers_mut()
+        .insert("authorization", HeaderValue::from_bytes(value).unwrap());
+    request
+}
+
+#[tokio::test]
+async fn optional_auth_refuses_a_non_ascii_bearer_header() {
+    let request = with_raw_authorization("/maybe", b"Bearer caf\xe9");
+    let reply = send(&app(), request).await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(reply.headers["www-authenticate"], "Bearer");
+    let request = with_raw_authorization("/maybe", b"bEaReR \xff\xfe");
+    assert_eq!(send(&app(), request).await.status, StatusCode::UNAUTHORIZED);
+    let required = with_raw_authorization("/me", b"Bearer caf\xe9");
+    let required = send(&app(), required).await;
+    assert_eq!(required.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn optional_auth_keeps_a_non_ascii_header_without_the_bearer_scheme_anonymous() {
+    for value in [&b"Basic caf\xe9"[..], b"\xff\xfe", b"Bearercaf\xe9"] {
+        let reply = send(&app(), with_raw_authorization("/maybe", value)).await;
+        assert_eq!(reply.status, StatusCode::OK);
+        assert_eq!(reply.json(), serde_json::Value::Null);
+    }
 }
 
 #[cfg(not(autodoc_disabled))]

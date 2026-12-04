@@ -43,6 +43,15 @@ impl<const CODE: u16, T: IntoResponse> IntoResponse for Status<CODE, T> {
 pub(crate) fn describe_moved<T: DocOutput>(cx: &mut DocContext<'_>, target: u16) {
     let saved = std::mem::take(&mut cx.operation().responses);
     T::describe(cx);
+    move_responses(cx, saved, target);
+}
+
+#[cfg(not(autodoc_disabled))]
+fn move_responses(
+    cx: &mut DocContext<'_>,
+    saved: std::collections::BTreeMap<u16, crate::domain::Response>,
+    target: u16,
+) {
     let added = std::mem::replace(&mut cx.operation().responses, saved);
     let phrase = StatusCode::from_u16(target)
         .ok()

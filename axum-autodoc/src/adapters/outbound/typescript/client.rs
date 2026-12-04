@@ -1,8 +1,11 @@
-use super::types::{doc_comment, is_date_format, property_key, render, string_literal, type_name};
+use super::types::{
+    doc_comment, is_date_format, is_inherited_name, literal_key, property_key, render,
+    string_literal, type_name,
+};
 use crate::domain::{
     Document, Json, MediaType, Method, Operation, ParameterLocation, Response, component_name,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
 const WEBSOCKET_EXTENSION: &str = "x-autodoc-websocket";
@@ -42,6 +45,25 @@ struct Dates<'a> {
     dated: BTreeSet<String>,
 }
 
+#[derive(Clone, PartialEq)]
+struct Reviver {
+    text: String,
+    own: bool,
+}
+
+impl Reviver {
+    fn plain(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            own: false,
+        }
+    }
+
+    fn wrap(text: String, own: bool) -> Self {
+        Self { text, own }
+    }
+}
+
 impl<'a> Dates<'a> {
     fn new(schemas: &'a BTreeMap<String, Json>) -> Self {
         let mut dates = Self {
@@ -63,7 +85,7 @@ impl<'a> Dates<'a> {
         }
     }
 
-    fn reviver(&self, schema: &Json) -> Option<String> {
+    fn reviver(&self, schema: &Json) -> Option<Reviver> {
         if !matches!(schema, Json::Object(_)) {
             return None;
         }
@@ -72,18 +94,18 @@ impl<'a> Dates<'a> {
             .and_then(Json::as_str)
             .and_then(component_name)
             .filter(|name| self.dated.contains(name))
-            .map(|name| format!("revive_{}", type_name(&name)));
+            .map(|name| Reviver::plain(format!("revive_{}", type_name(&name))));
         combine(target.into_iter().chain(self.inline_reviver(schema)))
     }
 
-    fn inline_reviver(&self, schema: &Json) -> Option<String> {
+    fn inline_reviver(&self, schema: &Json) -> Option<Reviver> {
         if schema.get("const").is_some() || schema.get("enum").is_some() {
             return None;
         }
         let own = schema
             .get("properties")
             .and_then(|_| self.object_reviver(schema));
-        let mut parts: Vec<String> = own.into_iter().collect();
+        let mut parts: Vec<Reviver> = own.into_iter().collect();
         for key in ["oneOf", "anyOf"] {
             if let Some(variants) = schema.get(key).and_then(Json::as_array) {
                 parts.extend(self.variants_reviver(variants));
@@ -104,7 +126,7 @@ impl<'a> Dates<'a> {
             return own;
         }
         combine(types.into_iter().filter_map(|kind| match kind {
-            "string" if is_date_format(schema) => Some("reviveDate".to_string()),
+            "string" if is_date_format(schema) => Some(Reviver::plain("reviveDate")),
             "array" => self.array_reviver(schema),
             "object" => self.object_reviver(schema),
             _ => None,
@@ -163,14 +185,16 @@ impl<'a> Dates<'a> {
         })
     }
 
-    fn variants_reviver(&self, variants: &[Json]) -> Option<String> {
-        let revivers: Vec<Option<String>> = variants.iter().map(|v| self.reviver(v)).collect();
+    fn variants_reviver(&self, variants: &[Json]) -> Option<Reviver> {
+        let revivers: Vec<Option<Reviver>> = variants.iter().map(|v| self.reviver(v)).collect();
         if revivers.iter().all(Option::is_none) {
             return None;
         }
         let mut entries = Vec::new();
-        let mut fields: Vec<BTreeMap<String, String>> = Vec::new();
+        let mut fields: Vec<BTreeMap<String, Reviver>> = Vec::new();
         let mut scalars: Vec<Scalar> = Vec::new();
+        let mut own_keys = false;
+        let mut own_entries = false;
         for (variant, revive) in variants.iter().zip(revivers) {
             if !self.is_object_variant(variant) {
                 scalars.push(Scalar {
@@ -186,21 +210,25 @@ impl<'a> Dates<'a> {
                 .filter_map(|layer| layer.get("properties").and_then(Json::as_object))
                 .flatten()
                 .filter_map(|(name, prop)| {
-                    constant(prop).map(|value| format!("{}: {value}", property_key(name)))
+                    constant(prop).map(|value| format!("{}: {value}", literal_key(name)))
                 })
                 .collect();
-            let keys: Vec<String> = layers
+            let required: Vec<&str> = layers
                 .iter()
                 .filter_map(|layer| layer.get("required").and_then(Json::as_array))
                 .flatten()
                 .filter_map(Json::as_str)
-                .map(string_literal)
                 .collect();
+            own_keys |= required
+                .iter()
+                .any(|name| is_inherited_name(name) || *name == "__proto__");
+            let keys: Vec<String> = required.into_iter().map(string_literal).collect();
+            own_entries |= revive.as_ref().is_some_and(|revive| revive.own);
             entries.push(format!(
                 "{{ consts: {{ {} }}, keys: [{}], revive: {} }}",
                 consts.join(", "),
                 keys.join(", "),
-                revive.as_deref().unwrap_or("undefined")
+                revive.as_ref().map_or("undefined", |revive| &revive.text)
             ));
             fields.push(
                 layers
@@ -209,7 +237,7 @@ impl<'a> Dates<'a> {
                     .collect(),
             );
         }
-        let shared = shared_fields(&fields);
+        let shared = Self::shared_fields(&fields);
         let others = combine(
             scalars
                 .iter()
@@ -217,33 +245,76 @@ impl<'a> Dates<'a> {
                 .filter_map(|scalar| scalar.revive.clone()),
         );
         let others = others.map(|revive| {
+            let own = revive.own;
+            let revive = revive.text;
             let literals: Vec<String> = scalars
                 .iter()
                 .filter_map(|scalar| scalar.literals.as_ref())
                 .flatten()
                 .cloned()
                 .collect();
-            if literals.is_empty() {
+            let text = if literals.is_empty() {
                 revive
             } else {
                 format!(
                     "(value: unknown) => [{}].some((literal) => literal === value) ? value : ({revive})(value)",
                     literals.join(", ")
                 )
-            }
+            };
+            Reviver::wrap(text, own)
         });
         if entries.is_empty() {
             return others;
         }
-        Some(format!(
-            "reviveVariants([{}], {}, {})",
-            entries.join(", "),
-            shared.unwrap_or_else(|| "undefined".to_string()),
-            others.unwrap_or_else(|| "undefined".to_string())
+        let own = own_keys
+            || own_entries
+            || shared.as_ref().is_some_and(|shared| shared.own)
+            || others.as_ref().is_some_and(|others| others.own);
+        Some(Reviver::wrap(
+            format!(
+                "{}([{}], {}, {})",
+                if own_keys {
+                    "reviveOwnVariants"
+                } else {
+                    "reviveVariants"
+                },
+                entries.join(", "),
+                shared.map_or("undefined".to_string(), |shared| shared.text),
+                others.map_or("undefined".to_string(), |others| others.text)
+            ),
+            own,
         ))
     }
 
-    fn field_revivers(&self, schema: &Json) -> BTreeMap<String, String> {
+    fn object_helper<'n>(mut names: impl Iterator<Item = &'n String>) -> (&'static str, bool) {
+        if names.any(|name| is_inherited_name(name)) {
+            ("reviveOwnObject", true)
+        } else {
+            ("reviveObject", false)
+        }
+    }
+
+    fn shared_fields(variants: &[BTreeMap<String, Reviver>]) -> Option<Reviver> {
+        let (first, rest) = variants.split_first()?;
+        let common: Vec<(&String, &Reviver)> = first
+            .iter()
+            .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
+            .collect();
+        if common.is_empty() {
+            return None;
+        }
+        let shared: Vec<String> = common
+            .iter()
+            .map(|(name, revive)| format!("{}: {}", literal_key(name), revive.text))
+            .collect();
+        let (helper, own) = Self::object_helper(common.iter().map(|(name, _)| *name));
+        Some(Reviver::wrap(
+            format!("{helper}({{ {} }})", shared.join(", ")),
+            own || common.iter().any(|(_, revive)| revive.own),
+        ))
+    }
+
+    fn field_revivers(&self, schema: &Json) -> BTreeMap<String, Reviver> {
         schema
             .get("properties")
             .and_then(Json::as_object)
@@ -253,49 +324,58 @@ impl<'a> Dates<'a> {
             .collect()
     }
 
-    fn object_reviver(&self, schema: &Json) -> Option<String> {
+    fn object_reviver(&self, schema: &Json) -> Option<Reviver> {
         let properties = schema.get("properties").and_then(Json::as_object);
         let additional = schema
             .get("additionalProperties")
             .filter(|a| !matches!(a, Json::Bool(false)));
         match (properties, additional) {
             (Some(props), _) if !props.is_empty() => {
-                let fields: Vec<String> = props
+                let revived: Vec<(&String, Reviver)> = props
                     .iter()
-                    .filter_map(|(name, prop)| {
-                        self.reviver(prop)
-                            .map(|revive| format!("{}: {revive}", property_key(name)))
-                    })
+                    .filter_map(|(name, prop)| self.reviver(prop).map(|revive| (name, revive)))
                     .collect();
-                if fields.is_empty() {
+                if revived.is_empty() {
                     None
                 } else {
-                    Some(format!("reviveObject({{ {} }})", fields.join(", ")))
+                    let fields: Vec<String> = revived
+                        .iter()
+                        .map(|(name, revive)| format!("{}: {}", literal_key(name), revive.text))
+                        .collect();
+                    let (helper, own) = Self::object_helper(revived.iter().map(|(name, _)| *name));
+                    Some(Reviver::wrap(
+                        format!("{helper}({{ {} }})", fields.join(", ")),
+                        own || revived.iter().any(|(_, revive)| revive.own),
+                    ))
                 }
             }
             (_, Some(value)) => self
                 .reviver(value)
-                .map(|revive| format!("reviveRecord({revive})")),
+                .map(|revive| Reviver::wrap(format!("reviveRecord({})", revive.text), revive.own)),
             _ => None,
         }
     }
 
-    fn array_reviver(&self, schema: &Json) -> Option<String> {
+    fn array_reviver(&self, schema: &Json) -> Option<Reviver> {
         if let Some(prefix) = schema.get("prefixItems").and_then(Json::as_array) {
-            let items: Vec<Option<String>> = prefix.iter().map(|p| self.reviver(p)).collect();
+            let items: Vec<Option<Reviver>> = prefix.iter().map(|p| self.reviver(p)).collect();
             if items.iter().all(Option::is_none) {
                 return None;
             }
+            let own = items.iter().flatten().any(|item| item.own);
             let items: Vec<String> = items
                 .into_iter()
-                .map(|item| item.unwrap_or_else(|| "undefined".to_string()))
+                .map(|item| item.map_or_else(|| "undefined".to_string(), |item| item.text))
                 .collect();
-            return Some(format!("reviveTuple([{}])", items.join(", ")));
+            return Some(Reviver::wrap(
+                format!("reviveTuple([{}])", items.join(", ")),
+                own,
+            ));
         }
         schema
             .get("items")
             .and_then(|item| self.reviver(item))
-            .map(|revive| format!("reviveArray({revive})"))
+            .map(|revive| Reviver::wrap(format!("reviveArray({})", revive.text), revive.own))
     }
 
     fn request_type(&self, schema: &Json, indent: usize) -> String {
@@ -307,8 +387,8 @@ impl<'a> Dates<'a> {
         }
     }
 
-    fn component_revivers(&self, body: &str) -> String {
-        let mut pending: Vec<(String, String)> = self
+    fn component_revivers(&self, body: &str) -> (String, bool) {
+        let pending: Vec<(String, Reviver)> = self
             .dated
             .iter()
             .filter_map(|name| {
@@ -316,36 +396,57 @@ impl<'a> Dates<'a> {
                 Some((type_name(name), revive))
             })
             .collect();
-        let mut reached = String::from(body);
-        let mut emitted: Vec<(String, String)> = Vec::new();
-        while let Some(index) = pending
-            .iter()
-            .position(|(name, _)| mentions(&reached, &format!("revive_{name}")))
-        {
-            let (name, revive) = pending.remove(index);
-            reached.push_str(&revive);
-            emitted.push((name, revive));
+        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (index, (name, _)) in pending.iter().enumerate() {
+            by_name.entry(name.as_str()).or_default().push(index);
+        }
+        let mut reached: HashSet<String> = HashSet::new();
+        let mut queue: Vec<String> = Vec::new();
+        revive_identifiers(body, &mut reached, &mut queue);
+        let mut emitted: HashSet<&str> = HashSet::new();
+        while let Some(name) = queue.pop() {
+            let Some((key, indexes)) = by_name.get_key_value(name.as_str()) else {
+                continue;
+            };
+            if !emitted.insert(key) {
+                continue;
+            }
+            for index in indexes {
+                revive_identifiers(&pending[*index].1.text, &mut reached, &mut queue);
+            }
+        }
+        let mut first: HashMap<&str, &Reviver> = HashMap::new();
+        for (name, revive) in &pending {
+            if emitted.contains(name.as_str()) {
+                first.entry(name.as_str()).or_insert(revive);
+            }
         }
         let mut out = String::new();
+        let mut own = false;
         for (name, revive) in self
             .dated
             .iter()
             .map(|name| type_name(name))
-            .filter_map(|name| emitted.iter().find(|(n, _)| *n == name))
+            .filter_map(|name| {
+                let revive = *first.get(name.as_str())?;
+                Some((name, revive))
+            })
         {
+            own |= revive.own;
             let _ = writeln!(
                 out,
-                "const revive_{name}: Reviver = (value) => {revive}(value);"
+                "const revive_{name}: Reviver = (value) => {}(value);",
+                revive.text
             );
         }
         if !out.is_empty() {
             out.push('\n');
         }
-        out
+        (out, own)
     }
 
-    fn revivers(&self, operation: &Operation) -> Option<String> {
-        let entries: Vec<String> = operation
+    fn revivers(&self, operation: &Operation) -> Option<Reviver> {
+        let entries: Vec<(String, bool)> = operation
             .responses
             .iter()
             .filter_map(|(status, response)| {
@@ -359,13 +460,15 @@ impl<'a> Dates<'a> {
                     status.to_string()
                 };
                 self.reviver(&schema)
-                    .map(|revive| format!("{key}: {revive}"))
+                    .map(|revive| (format!("{key}: {}", revive.text), revive.own))
             })
             .collect();
         if entries.is_empty() {
             None
         } else {
-            Some(format!("{{ {} }}", entries.join(", ")))
+            let own = entries.iter().any(|(_, own)| *own);
+            let texts: Vec<&str> = entries.iter().map(|(text, _)| text.as_str()).collect();
+            Some(Reviver::wrap(format!("{{ {} }}", texts.join(", ")), own))
         }
     }
 }
@@ -387,13 +490,19 @@ fn media_schema(response: &Response) -> Option<Json> {
     }
 }
 
-fn mentions(text: &str, ident: &str) -> bool {
-    text.match_indices(ident).any(|(at, _)| {
-        text[at + ident.len()..]
-            .chars()
-            .next()
-            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
-    })
+fn revive_identifiers(text: &str, reached: &mut HashSet<String>, queue: &mut Vec<String>) {
+    const MARK: &str = "revive_";
+    for (at, _) in text.match_indices(MARK) {
+        let rest = &text[at + MARK.len()..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+            .unwrap_or(rest.len());
+        let name = &rest[..end];
+        if !reached.contains(name) {
+            reached.insert(name.to_string());
+            queue.push(name.to_string());
+        }
+    }
 }
 
 fn constant(schema: &Json) -> Option<String> {
@@ -447,7 +556,7 @@ fn value_type(value: &Json) -> &'static str {
 
 struct Scalar {
     types: BTreeSet<&'static str>,
-    revive: Option<String>,
+    revive: Option<Reviver>,
     literals: Option<Vec<String>>,
 }
 
@@ -459,22 +568,8 @@ fn shadowed(types: &BTreeSet<&str>, scalars: &[Scalar]) -> bool {
     })
 }
 
-fn shared_fields(variants: &[BTreeMap<String, String>]) -> Option<String> {
-    let (first, rest) = variants.split_first()?;
-    let shared: Vec<String> = first
-        .iter()
-        .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
-        .map(|(name, revive)| format!("{}: {revive}", property_key(name)))
-        .collect();
-    if shared.is_empty() {
-        None
-    } else {
-        Some(format!("reviveObject({{ {} }})", shared.join(", ")))
-    }
-}
-
-fn combine(parts: impl Iterator<Item = String>) -> Option<String> {
-    let mut unique: Vec<String> = Vec::new();
+fn combine(parts: impl Iterator<Item = Reviver>) -> Option<Reviver> {
+    let mut unique: Vec<Reviver> = Vec::new();
     for part in parts {
         if !unique.contains(&part) {
             unique.push(part);
@@ -483,7 +578,14 @@ fn combine(parts: impl Iterator<Item = String>) -> Option<String> {
     match unique.len() {
         0 => None,
         1 => unique.pop(),
-        _ => Some(format!("reviveAll([{}])", unique.join(", "))),
+        _ => {
+            let own = unique.iter().any(|part| part.own);
+            let texts: Vec<&str> = unique.iter().map(|part| part.text.as_str()).collect();
+            Some(Reviver::wrap(
+                format!("reviveAll([{}])", texts.join(", ")),
+                own,
+            ))
+        }
     }
 }
 
@@ -491,7 +593,7 @@ fn is_fetchable(method: Method) -> bool {
     !matches!(method, Method::Connect | Method::Trace)
 }
 
-pub fn render_client(document: &Document) -> String {
+pub fn render_client(document: &Document) -> (String, bool) {
     let mut root = Node::default();
     for (path, method, operation) in document.operations() {
         if !is_fetchable(method) {
@@ -503,15 +605,22 @@ pub fn render_client(document: &Document) -> String {
     let mut body = String::from(
         "export const createClient = <Parse extends boolean = true>(host: string, config: ClientConfig<Parse> = {}) => {\n  const baseUrl = resolveBaseUrl(host);\n  const send = createSender<Parse>(baseUrl, config);\n  return ",
     );
-    body.push_str(&render_node(&root, 1, 0, &dates));
+    let mut own = false;
+    body.push_str(&render_node(&root, 1, 0, &dates, &mut own));
     body.push_str(";\n};\n\nexport type Client = ReturnType<typeof createClient>;\n");
-    let mut out = dates.component_revivers(&body);
+    let (mut out, components_own) = dates.component_revivers(&body);
     out.push_str(&body);
-    out
+    (out, own || components_own)
 }
 
-fn render_node(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) -> String {
-    let members = render_members(node, indent, depth, dates);
+fn render_node(
+    node: &Node<'_>,
+    indent: usize,
+    depth: usize,
+    dates: &Dates<'_>,
+    own: &mut bool,
+) -> String {
+    let members = render_members(node, indent, depth, dates, own);
     match &node.param {
         None => members,
         Some((segment, child)) => {
@@ -521,7 +630,7 @@ fn render_node(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) 
                 .map(|n| format!("{}: {}", property_key(n), param_type(child, n, dates)))
                 .collect();
             let arg = format!("p{depth}");
-            let body = render_node(child, indent, depth + 1, dates);
+            let body = render_node(child, indent, depth + 1, dates, own);
             let call = format!("({arg}: {{ {} }}) => ({body})", fields.join("; "));
             if node.statics.is_empty() && node.methods.is_empty() {
                 call
@@ -532,7 +641,13 @@ fn render_node(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) 
     }
 }
 
-fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_>) -> String {
+fn render_members(
+    node: &Node<'_>,
+    indent: usize,
+    depth: usize,
+    dates: &Dates<'_>,
+    own: &mut bool,
+) -> String {
     let pad = "  ".repeat(indent + 1);
     let mut out = String::from("{\n");
     for (method, (path, operation)) in &node.methods {
@@ -540,11 +655,11 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_
         let (key, rendered) = match websocket_types(operation, indent + 1) {
             Some((send, receive)) => (
                 "subscribe",
-                render_subscribe(path, operation, &send, &receive, indent + 1, dates),
+                render_subscribe(path, operation, &send, &receive, indent + 1, dates, own),
             ),
             None => (
                 method.as_str(),
-                render_method(*method, path, operation, indent + 1, dates),
+                render_method(*method, path, operation, indent + 1, dates, own),
             ),
         };
         let _ = writeln!(out, "{pad}{key}: {rendered},");
@@ -558,8 +673,8 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_
         let _ = writeln!(
             out,
             "{pad}{}: {},",
-            property_key(&key),
-            render_node(child, indent + 1, depth, dates)
+            literal_key(&key),
+            render_node(child, indent + 1, depth, dates, own)
         );
     }
     out.push_str(&"  ".repeat(indent));
@@ -610,6 +725,7 @@ fn render_method(
     operation: &Operation,
     indent: usize,
     dates: &Dates<'_>,
+    own: &mut bool,
 ) -> String {
     let mut args = Vec::new();
     let mut content_type = "undefined".to_string();
@@ -630,12 +746,13 @@ fn render_method(
     let optional = if options_required { "" } else { "?" };
     args.push(format!("options{optional}: {options_type}"));
     let revivers = dates.revivers(operation);
+    *own |= revivers.as_ref().is_some_and(|revive| revive.own);
     let events = match (event_mode(operation), &revivers) {
         (Some(mode), _) => format!(", {}", string_literal(mode)),
         (None, Some(_)) => ", undefined".to_string(),
         (None, None) => String::new(),
     };
-    let revivers = revivers.map_or_else(String::new, |r| format!(", {r}"));
+    let revivers = revivers.map_or_else(String::new, |r| format!(", {}", r.text));
     format!(
         "({}) =>\n{}send<{}>({}, {}, {}, {content_type}, options{events}{revivers})",
         args.join(", "),
@@ -664,6 +781,7 @@ fn render_subscribe(
     receive: &str,
     indent: usize,
     dates: &Dates<'_>,
+    own: &mut bool,
 ) -> String {
     let (options_type, options_required) = options_type(operation, indent, false, dates);
     let optional = if options_required { "" } else { "?" };
@@ -673,10 +791,13 @@ fn render_subscribe(
         .and_then(|socket| socket.get("receive"))
         .and_then(|schema| dates.reviver(schema));
     let (receive, reviver) = match reviver {
-        Some(revive) => (
-            format!("[Parse] extends [false] ? Plain<{receive}> : {receive}"),
-            format!(", config.parseDate === false ? undefined : {revive}"),
-        ),
+        Some(revive) => {
+            *own |= revive.own;
+            (
+                format!("[Parse] extends [false] ? Plain<{receive}> : {receive}"),
+                format!(", config.parseDate === false ? undefined : {}", revive.text),
+            )
+        }
         None => (receive.to_string(), String::new()),
     };
     format!(
@@ -1093,6 +1214,138 @@ mod tests {
         assert!(ts.contains("body: Input<Node>"), "{ts}");
         assert!(
             ts.contains("options, undefined, { 200: revive_Node })"),
+            "{ts}"
+        );
+    }
+
+    fn timestamp() -> Json {
+        Json::object([
+            ("type", Json::string("string")),
+            ("format", Json::string("date-time")),
+        ])
+    }
+
+    fn reference(name: &str) -> Json {
+        Json::object([("$ref", Json::string(format!("#/components/schemas/{name}")))])
+    }
+
+    fn object(fields: Vec<(&str, Json)>) -> Json {
+        Json::object([
+            ("type", Json::string("object")),
+            ("properties", Json::object(fields)),
+        ])
+    }
+
+    fn post_returning(doc: &mut Document, path: &str, schema: Json) {
+        let mut op = Operation::default();
+        op.add_response(
+            200,
+            Response::with_content("ok", "application/json", schema),
+        );
+        doc.paths
+            .entry(path.into())
+            .or_default()
+            .insert(Method::Get, op);
+    }
+
+    #[test]
+    fn reviver_reached_only_through_another_reviver_is_emitted_in_name_order() {
+        let mut doc = Document::new(Info::default());
+        doc.components
+            .schemas
+            .insert("Stamp".into(), object(vec![("at", timestamp())]));
+        doc.components
+            .schemas
+            .insert("Outer".into(), object(vec![("stamp", reference("Stamp"))]));
+        doc.components
+            .schemas
+            .insert("Unused".into(), object(vec![("at", timestamp())]));
+        post_returning(&mut doc, "/o", reference("Outer"));
+        let ts = TypeScriptRenderer.render(&doc);
+        let outer = ts.find("const revive_Outer: Reviver").expect("outer");
+        let stamp = ts.find("const revive_Stamp: Reviver").expect("stamp");
+        assert!(outer < stamp, "{ts}");
+        assert!(!ts.contains("const revive_Unused"), "{ts}");
+    }
+
+    #[test]
+    fn long_reviver_chains_and_many_routes_render_in_linear_time() {
+        let chain = 300;
+        let routes = 500;
+        let unreached = 500;
+        let mut doc = Document::new(Info::default());
+        for i in (0..chain).rev() {
+            let fields = if i + 1 == chain {
+                vec![("at", timestamp())]
+            } else {
+                vec![("next", reference(&format!("Chain{:04}", i + 1)))]
+            };
+            doc.components
+                .schemas
+                .insert(format!("Chain{i:04}"), object(fields));
+        }
+        for i in 0..unreached {
+            doc.components
+                .schemas
+                .insert(format!("Aside{i:04}"), object(vec![("at", timestamp())]));
+        }
+        for i in 0..routes {
+            doc.components
+                .schemas
+                .insert(format!("Item{i:04}"), object(vec![("at", timestamp())]));
+            post_returning(
+                &mut doc,
+                &format!("/items{i}"),
+                reference(&format!("Item{i:04}")),
+            );
+        }
+        post_returning(&mut doc, "/chain", reference("Chain0000"));
+        let started = std::time::Instant::now();
+        let ts = TypeScriptRenderer.render(&doc);
+        let elapsed = started.elapsed();
+        assert_eq!(
+            ts.matches("const revive_").count(),
+            chain + routes,
+            "{elapsed:?}"
+        );
+        assert!(elapsed.as_secs() < 5, "{elapsed:?}");
+    }
+
+    #[test]
+    fn inherited_names_choose_own_property_helpers_and_others_keep_the_plain_ones() {
+        let render_with = |field: &str| {
+            let mut doc = Document::new(Info::default());
+            doc.components.schemas.insert(
+                "Holder".into(),
+                object(vec![(field, timestamp()), ("at", timestamp())]),
+            );
+            post_returning(&mut doc, "/holder", reference("Holder"));
+            TypeScriptRenderer.render(&doc)
+        };
+        let plain = render_with("when");
+        assert!(plain.contains("reviveObject({ at: reviveDate, when: reviveDate })"));
+        assert!(!plain.contains("reviveOwn"));
+        let inherited = render_with("toString");
+        assert!(inherited.contains("reviveOwnObject({ at: reviveDate, toString: reviveDate })"));
+        assert!(inherited.contains("export const reviveOwnVariants"));
+    }
+
+    #[test]
+    fn proto_property_is_a_computed_key_in_revivers_and_route_segments() {
+        let mut doc = Document::new(Info::default());
+        doc.components.schemas.insert(
+            "Holder".into(),
+            object(vec![("__proto__", timestamp()), ("at", timestamp())]),
+        );
+        post_returning(&mut doc, "/__proto__", reference("Holder"));
+        let ts = TypeScriptRenderer.render(&doc);
+        assert!(
+            ts.contains("reviveObject({ [\"__proto__\"]: reviveDate, at: reviveDate })"),
+            "{ts}"
+        );
+        assert!(ts.contains("[\"__proto__\"]: {"), "{ts}");
+        assert!(
+            !ts.contains("{ __proto__:") && !ts.contains(" __proto__: {"),
             "{ts}"
         );
     }

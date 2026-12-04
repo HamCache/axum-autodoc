@@ -5,7 +5,7 @@ description: "Turn the axum-autodoc documentation routes off at runtime, or keep
 
 # Compile-time switch
 
-`OpenApi::enabled(false)` turns the documentation routes off at runtime. To keep the documentation engine out of the binary entirely, switch it off when building.
+`OpenApi::enabled(false)` turns the documentation routes off at runtime. To keep the documentation engine out of the binary entirely, switch it off when building. [Production](/guide/production) compares the two with protecting the routes.
 
 ## Turn it off
 
@@ -22,7 +22,7 @@ AXUM_AUTODOC_ENABLED=false cargo build --release
 
 :::
 
-Accepted values are `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`; the default is `true`. Anything else stops the build with an error, so a typo cannot silently ship the docs.
+Accepted values are `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`, in any letter case with surrounding spaces ignored. Unset, empty or `true` keeps the docs, which is the default. Anything else stops the build with an error (`AXUM_AUTODOC_ENABLED must be true or false, got "flase"`), so a typo cannot silently ship the docs. Cargo rebuilds the crate when the variable changes.
 
 ## What is left out
 

@@ -71,12 +71,26 @@ impl DocContext<'_> {
 
 /// A handler argument that describes itself to the document; in the disabled build it describes
 /// nothing.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be documented as a request input",
+    label = "this argument has no request documentation",
+    note = "a handler argument is documented when it implements `DocInput`; axum extractors such as `Path`, `Query`, `Json` and `State` already do",
+    note = "for your own extractor, implement `DocInput` for it, or wrap it in one of the documented extractors",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocInput {
     /// Adds this input's parameters, body, responses and security requirements to the operation.
     fn describe(_cx: &mut DocContext<'_>) {}
 }
 
 /// A handler return type that describes its responses; in the disabled build it describes nothing.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be documented as a response",
+    label = "this return type has no response documentation",
+    note = "a handler's return type is documented when it implements `DocOutput`; `Json<T>`, `StatusCode`, `String`, `Html<T>` and tuples of them already do",
+    note = "for your own response type, document it by implementing `DocOutput` for it, or by returning it wrapped in `Documented`; with the `macros` feature, `#[api(response(.., body = ..))]` documents it",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocOutput {
     /// Adds this output's responses to the operation.
     fn describe(_cx: &mut DocContext<'_>) {}
@@ -93,6 +107,13 @@ pub trait DocError {
 }
 
 /// A handler a documented route accepts; in the disabled build every handler is one.
+#[diagnostic::on_unimplemented(
+    message = "this handler cannot be documented",
+    label = "every argument and the return type of a documented handler must be documented",
+    note = "one argument or the return type of this handler is not documented, and the compiler cannot say which; check each argument for `DocInput` and the return type for `DocOutput`",
+    note = "document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocHandler<Args> {}
 
 impl<F, Args> DocHandler<Args> for F {}
