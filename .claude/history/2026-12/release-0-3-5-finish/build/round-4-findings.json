@@ -1,0 +1,4 @@
+[{"id":"r4b-1","severity":"spec-gap","where":"docs/guide/performance.md:138","what":"docs-on hello binary 2,592,224 B at 50d329a, page says 2,581,456 B (r2b-2 came back: build)","route":"fix","became":"docs-final"},
+{"id":"r4b-c1","severity":"cleanup","where":"CHANGELOG.md:11","what":"variant-key exception: only a union that revives something, and anyOf too (r2b-c2 came back: build)","route":"fix","became":"docs-final"},
+{"id":"r4b-c2","severity":"cleanup","where":"docs/guide/performance.md:42","what":"ad85b39 called the release's final code","route":"fix","became":"docs-final"},
+{"id":"r4b-c3","severity":"cleanup","where":"docs/guide/performance.md:113","what":"compile-time table commit a33e873 stated as fact, not recorded","route":"fix","became":"docs-final"}]

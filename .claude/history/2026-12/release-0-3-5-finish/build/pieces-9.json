@@ -1,0 +1,1 @@
+[{"piece":"docs-final","files":["docs/guide/performance.md","CHANGELOG.md"],"dependsOn":["fix-ts-own-bits","perf-page-final","fix-review-2b"],"tests":"round 4b findings; check:snippets"}]
