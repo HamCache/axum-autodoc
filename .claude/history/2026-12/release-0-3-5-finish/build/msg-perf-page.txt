@@ -1,0 +1,6 @@
+Performance page: CI runner start-up times and binary size
+
+The start-up table now comes from the startup job on a GitHub
+ubuntu-latest runner instead of a loaded 4-CPU machine, and a new
+section gives the stripped size of the hello example with the docs on,
+with AXUM_AUTODOC_ENABLED=false and for plain axum.

@@ -120,6 +120,11 @@
           "tag": "builder · ts-proto-revive · try 1",
           "event": "end",
           "at": "2026-12-04T08:30:13.049Z"
+        },
+        {
+          "tag": "builder · perf-page · try 1",
+          "event": "end",
+          "at": "2026-12-04T08:35:48.743Z"
         }
       ],
       "rounds": {},
