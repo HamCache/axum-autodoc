@@ -287,7 +287,9 @@
             "schema-registry"
           ],
           "tests": "R31, release",
-          "wave": 5
+          "wave": 5,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-round-1c": {
           "files": [

@@ -4,3 +4,8 @@ merged release-notes on team/release-0-3-5: f90a88e6773dd171e88bd9c41b6b431312ed
   Cargo.toml
   axum-autodoc-macros/Cargo.toml
   axum-autodoc/Cargo.toml
+suite: green
+piece: release-notes merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-release-notes and team/release-0-3-5--release-notes
+landed
+exit 0
