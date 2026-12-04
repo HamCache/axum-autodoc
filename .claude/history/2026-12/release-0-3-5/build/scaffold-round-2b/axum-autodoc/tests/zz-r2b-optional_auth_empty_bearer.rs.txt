@@ -1,0 +1,32 @@
+#![cfg(feature = "jwt")]
+
+use axum::extract::OptionalFromRequestParts;
+use axum::http::Request;
+use axum_autodoc::error::AuthenticateError;
+use axum_autodoc::{Auth, JwtKeys};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct Claims {
+    #[allow(dead_code)]
+    sub: String,
+}
+
+#[tokio::test]
+async fn optional_auth_never_meets_missing_credentials() {
+    let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long").unwrap();
+    let (mut parts, ()) = Request::get("/me")
+        .header("authorization", "Bearer ")
+        .body(())
+        .unwrap()
+        .into_parts();
+
+    let result =
+        <Auth<Claims> as OptionalFromRequestParts<JwtKeys>>::from_request_parts(&mut parts, &keys)
+            .await;
+
+    assert!(
+        !matches!(result, Err(AuthenticateError::Missing(_))),
+        "errors.rs MissingCredentials says Option<Auth<C>> never sees it, but `Authorization: Bearer ` gave {result:?}"
+    );
+}
