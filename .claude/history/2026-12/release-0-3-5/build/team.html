@@ -43,13 +43,14 @@
   <tr><td>Scope and open questions Q0 to Q4</td><td>R1 to R35 with the spec's defaults</td><td>Accepted as recommended (plan adr.html D6): nbf ships as a security fix, axum-extra impls only where enabled features reach, compile-error text may change, no AI statement in the README.</td></tr>
   <tr><td>Estimate and context end</td><td>20 builders, up to 2 retries each, a reviewer per round, a documenter; commit what passed and hand off the rest</td><td>Not asked: the maintainer said not to be asked (plan D5); the recommendation is taken.</td></tr>
   <tr><td>Wave 1 concurrency (lead's choice)</td><td>Start every ready piece at once</td><td>Lead's choice: this machine has 4 cores and 15 GB, and 11 parallel Rust builds of the workspace would run out of memory, so wave 1 starts in two batches of 6 and 5, each builder with CARGO_BUILD_JOBS=2 and running only the tests its files touch; the full suite runs at each merge.</td></tr>
+  <tr><td>Disk (lead's choice, mid-run)</td><td>-</td><td>The ts-client merge's suite failed with No space left on device: five worktrees held 7.8 to 13 GB of build folders each. The lead deleted finished build folders, set CARGO_PROFILE_DEV_DEBUG=0 in every check and builder, and has builders delete their target/ before replying. ts-client gets try 2 from the current tip with its try-1 diff, its code not at fault.</td></tr>
 </table>
 <!-- /team-record:questions -->
   <h2 id="pieces">Pieces</h2>
   <!-- team-record:pieces -->
 <table>
   <tr><th>Piece</th><th>Files</th><th>Wave</th><th>Depends on</th><th>Tests it owns</th><th>Outcome</th><th>Tries</th></tr>
-  <tr><td><code>ts-client</code></td><td><code>axum-autodoc/src/adapters/outbound/typescript/client.rs</code>, <code>axum-autodoc/src/adapters/outbound/typescript/types.rs</code></td><td>1</td><td>none</td><td>R1, R19</td><td>pending</td><td></td></tr>
+  <tr><td><code>ts-client</code></td><td><code>axum-autodoc/src/adapters/outbound/typescript/client.rs</code>, <code>axum-autodoc/src/adapters/outbound/typescript/types.rs</code></td><td>1</td><td>none</td><td>R1, R19</td><td>failed (test-none: No space left on device (os error 28))</td><td>1</td></tr>
   <tr><td><code>publish-once</code></td><td><code>axum-autodoc/src/adapters/inbound/http/router.rs</code>, <code>axum-autodoc/src/application/publish_service.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/test_client.rs</code></td><td>1</td><td>none</td><td>R2, R4, R9</td><td>pending</td><td></td></tr>
   <tr><td><code>schema-registry</code></td><td><code>axum-autodoc/src/adapters/outbound/schemas/mod.rs</code>, <code>axum-autodoc/src/adapters/outbound/schemas/merge.rs</code>, <code>axum-autodoc/src/adapters/outbound/schemas/union.rs</code></td><td>1</td><td>none</td><td>R3, R5</td><td>pending</td><td></td></tr>
   <tr><td><code>extractor-allocs</code></td><td><code>axum-autodoc/src/adapters/inbound/http/headers.rs</code>, <code>axum-autodoc/src/adapters/inbound/http/multipart.rs</code></td><td>1</td><td>none</td><td>R6, R8</td><td>pending</td><td></td></tr>

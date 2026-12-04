@@ -9,7 +9,10 @@
           ],
           "dependsOn": [],
           "tests": "R1, R19",
-          "wave": 1
+          "wave": 1,
+          "outcome": "failed",
+          "tries": 1,
+          "reason": "test-none: No space left on device (os error 28)"
         },
         "publish-once": {
           "files": [
@@ -327,6 +330,11 @@
           "q": "Wave 1 concurrency (lead's choice)",
           "recommend": "Start every ready piece at once",
           "answer": "Lead's choice: this machine has 4 cores and 15 GB, and 11 parallel Rust builds of the workspace would run out of memory, so wave 1 starts in two batches of 6 and 5, each builder with CARGO_BUILD_JOBS=2 and running only the tests its files touch; the full suite runs at each merge."
+        },
+        {
+          "q": "Disk (lead's choice, mid-run)",
+          "recommend": "-",
+          "answer": "The ts-client merge's suite failed with No space left on device: five worktrees held 7.8 to 13 GB of build folders each. The lead deleted finished build folders, set CARGO_PROFILE_DEV_DEBUG=0 in every check and builder, and has builders delete their target/ before replying. ts-client gets try 2 from the current tip with its try-1 diff, its code not at fault."
         }
       ]
     }

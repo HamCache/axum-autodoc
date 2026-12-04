@@ -1,8 +1,8 @@
 [
-  { "name": "fmt", "command": "cargo fmt --all --check" },
-  { "name": "clippy", "command": "cargo clippy --workspace --all-targets --all-features -- -D warnings", "timeoutSec": 1800, "serial": true },
-  { "name": "test-all", "command": "cargo test --workspace --all-features", "timeoutSec": 2400, "serial": true },
-  { "name": "test-none", "command": "cargo test --workspace --no-default-features", "timeoutSec": 1800, "serial": true },
-  { "name": "test-disabled", "command": "env AXUM_AUTODOC_ENABLED=false cargo test --workspace --all-features", "timeoutSec": 2400, "serial": true },
-  { "name": "doc", "command": "env RUSTDOCFLAGS='-D warnings' cargo doc --workspace --all-features --no-deps", "timeoutSec": 1200, "serial": true }
+  { "name": "fmt", "command": "env CARGO_PROFILE_DEV_DEBUG=0 cargo fmt --all --check" },
+  { "name": "clippy", "command": "env CARGO_PROFILE_DEV_DEBUG=0 cargo clippy --workspace --all-targets --all-features -- -D warnings", "timeoutSec": 1800, "serial": true },
+  { "name": "test-all", "command": "env CARGO_PROFILE_DEV_DEBUG=0 cargo test --workspace --all-features", "timeoutSec": 2400, "serial": true },
+  { "name": "test-none", "command": "env CARGO_PROFILE_DEV_DEBUG=0 cargo test --workspace --no-default-features", "timeoutSec": 1800, "serial": true },
+  { "name": "test-disabled", "command": "env CARGO_PROFILE_DEV_DEBUG=0 AXUM_AUTODOC_ENABLED=false cargo test --workspace --all-features", "timeoutSec": 2400, "serial": true },
+  { "name": "doc", "command": "env CARGO_PROFILE_DEV_DEBUG=0 RUSTDOCFLAGS='-D warnings' cargo doc --workspace --all-features --no-deps", "timeoutSec": 1200, "serial": true }
 ]
