@@ -12,3 +12,4 @@
 - docs/.vitepress/config.mts:227: description says "axum 0.8"; the floor is 0.8.4.
 - README.md:67: `bun check-snippets.ts` reports it "not taken from axum-autodoc/examples".
 - build/r14-coverage.md has two wrong workarounds; docs/guide/inference.md holds the probed ones.
+- README.md:125 garde feature row lists Body<T>, Query<T>, Params<T> but not Headers<T>, Cookies<T> (fix-round-1c left it).
