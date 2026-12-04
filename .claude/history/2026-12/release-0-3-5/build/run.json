@@ -129,7 +129,9 @@
           ],
           "dependsOn": [],
           "tests": "R21",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "property-tests": {
           "files": [

@@ -8,3 +8,8 @@ merged compat-ports on team/release-0-3-5: 2d2d57b4cb2e1a2f389e4c9eefdbca525fea3
   axum-autodoc/examples/upload.rs
   axum-autodoc/examples/websocket.rs
   axum-autodoc/tests/document_compat.rs
+suite: green
+piece: compat-ports merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-compat-ports and team/release-0-3-5--compat-ports
+landed
+exit 0
