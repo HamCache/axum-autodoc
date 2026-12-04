@@ -1,0 +1,9 @@
+Set the own-helper flag only from revivers the client writes
+
+The flag that appends runtime_own.ts was set by every reviver the
+renderer computed, including the fixpoint pass over every component,
+components the client never reaches and the request-type check. A
+date field named like an Object.prototype member in a request-only or
+unreached component therefore appended the file to a client that
+calls no own-property helper. Computing a reviver now leaves the flag
+as it was; only revivers written into the client set it.

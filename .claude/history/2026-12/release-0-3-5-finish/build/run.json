@@ -436,6 +436,11 @@
           "tag": "reviewer · round-2b · try 1",
           "event": "end",
           "at": "2026-12-04T10:55:20.149Z"
+        },
+        {
+          "tag": "builder · fix-ts-own-flag · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:59:53.815Z"
         }
       ],
       "rounds": {

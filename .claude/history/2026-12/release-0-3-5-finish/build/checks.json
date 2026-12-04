@@ -10,6 +10,12 @@
     "serial": true
   },
   {
+    "name": "msrv",
+    "command": "env RUSTUP_TOOLCHAIN=1.89 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=target/msrv cargo check --workspace --all-features --all-targets",
+    "timeoutSec": 1800,
+    "serial": true
+  },
+  {
     "name": "clippy-matrix",
     "command": "bash /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5-finish/build/clippy-matrix.sh",
     "timeoutSec": 3600,
