@@ -200,9 +200,8 @@
           "tests": "round 2b cleanups: customCss equals the CSS file after parsing the page's JSON; CHANGELOG summary exceptions exact",
           "late": true,
           "wave": 5,
-          "outcome": "failed",
-          "tries": 1,
-          "reason": "clippy: error: could not compile `axum-autodoc` (test \"features\") due to 2 previous errors"
+          "outcome": "merged",
+          "tries": 2
         },
         "perf-page-final": {
           "files": [
@@ -508,6 +507,11 @@
           "tag": "builder · perf-page-final · try 1",
           "event": "end",
           "at": "2026-12-04T11:36:48.292Z"
+        },
+        {
+          "tag": "builder · fix-ts-own-bits · try 1",
+          "event": "end",
+          "at": "2026-12-04T11:37:04.347Z"
         }
       ],
       "rounds": {

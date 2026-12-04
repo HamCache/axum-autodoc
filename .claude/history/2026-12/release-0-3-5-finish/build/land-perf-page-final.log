@@ -1,1 +1,3 @@
 team-git: waiting up to 7200 s for land --piece fix-review-2b (pid 31483, since 2026-12-04T11:29:24.587Z)
+merged perf-page-final on team/release-0-3-5-finish: a779571fd81c88bbc7cc0f276dccbb827a64fb53. Files:
+  docs/guide/performance.md
