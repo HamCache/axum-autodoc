@@ -595,6 +595,11 @@
           "tag": "reviewer · round-1d · try 1",
           "event": "start",
           "at": "2026-12-04T03:12:40.735Z"
+        },
+        {
+          "tag": "builder · guide-fixes · try 2",
+          "event": "end",
+          "at": "2026-12-04T03:14:29.690Z"
         }
       ],
       "rounds": {},
