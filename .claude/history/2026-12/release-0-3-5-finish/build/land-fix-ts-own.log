@@ -1,1 +1,6 @@
 team-git: waiting up to 7200 s for land --piece fix-export-dedupe (pid 3314, since 2026-12-04T10:07:23.406Z)
+merged fix-ts-own on team/release-0-3-5-finish: ac26ea6a7b3eae7fdd7058a1245d49ddc675800f. Files:
+  axum-autodoc/src/adapters/outbound/typescript/client.rs
+  axum-autodoc/src/adapters/outbound/typescript/mod.rs
+  axum-autodoc/tests/common/mod.rs
+  axum-autodoc/tests/typescript_runtime.rs
