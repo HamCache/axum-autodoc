@@ -5,3 +5,8 @@ merged fix-round-1e on team/release-0-3-5: 105c5411b964bd2647eeb1f87016362a6b1c8
   docs/guide/getting-started.md
   docs/guide/typescript-client.md
   docs/index.md
+suite: green
+piece: fix-round-1e merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-round-1e and team/release-0-3-5--fix-round-1e
+landed
+exit 0

@@ -360,7 +360,9 @@
           ],
           "tests": "round 1e findings 1 to 5 and round 1d's documentation-page.md line",
           "late": true,
-          "wave": 5
+          "wave": 5,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
