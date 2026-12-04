@@ -1,0 +1,11 @@
+merged guide-new-pages on team/release-0-3-5: a763b45e563421eb09ea42e2a1c9cd7b5cac2097. Files:
+  docs/.vitepress/config.mts
+  docs/guide/error-format.md
+  docs/guide/examples.md
+  docs/guide/existing-app.md
+  docs/guide/glossary.md
+  docs/guide/migrating.md
+  docs/guide/performance.md
+  docs/guide/production.md
+  docs/guide/troubleshooting.md
+  docs/guide/upgrading.md
