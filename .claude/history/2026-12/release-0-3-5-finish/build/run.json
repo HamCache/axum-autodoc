@@ -311,6 +311,11 @@
           "tag": "builder · fix-ts-own · try 1",
           "event": "end",
           "at": "2026-12-04T10:10:18.470Z"
+        },
+        {
+          "tag": "builder · perf-page-all · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:18:21.843Z"
         }
       ],
       "rounds": {
