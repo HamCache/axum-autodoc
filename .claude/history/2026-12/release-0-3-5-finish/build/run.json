@@ -158,6 +158,18 @@
           "wave": 2,
           "outcome": "merged",
           "tries": 1
+        },
+        "scalar-gradient": {
+          "files": [
+            "axum-autodoc/src/adapters/outbound/scalar-theme.css",
+            "axum-autodoc/tests/features.rs"
+          ],
+          "dependsOn": [
+            "scalar-theme"
+          ],
+          "tests": "a soft background gradient in light and dark; text and method colours 4.5:1 or more at both ends of the gradient; screenshots in both modes",
+          "late": true,
+          "wave": 4
         }
       },
       "order": [
@@ -172,7 +184,8 @@
         "scalar-theme",
         "fix-ts-own",
         "fix-sri-cors",
-        "fix-export-dedupe"
+        "fix-export-dedupe",
+        "scalar-gradient"
       ],
       "agents": [
         {
@@ -464,6 +477,11 @@
           "q": "The maintainer asked for softer backgrounds in the Scalar palette.",
           "recommend": "Tint the light surfaces (warm mist or a faint indigo hint), lift the dark surfaces off near-black, smaller steps between levels, every text colour still 4.5:1 or more",
           "answer": "As recommended; the builder revises scalar-theme.css before the piece lands"
+        },
+        {
+          "q": "The maintainer asked for a background gradient on the Scalar page.",
+          "recommend": "A soft gradient on the page background only (not on panels or code blocks), in the palette's own hues, in both modes, every text colour still 4.5:1 or more at both ends",
+          "answer": "As recommended (lead's call)"
         }
       ]
     }

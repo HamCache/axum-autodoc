@@ -1,0 +1,1 @@
+[{"piece":"scalar-gradient","files":["axum-autodoc/src/adapters/outbound/scalar-theme.css","axum-autodoc/tests/features.rs"],"dependsOn":["scalar-theme"],"tests":"a soft background gradient in light and dark; text and method colours 4.5:1 or more at both ends of the gradient; screenshots in both modes"}]
