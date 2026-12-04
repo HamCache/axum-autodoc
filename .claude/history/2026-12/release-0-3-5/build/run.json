@@ -466,6 +466,11 @@
           "tag": "reviewer · round-1b · try 1",
           "event": "start",
           "at": "2026-12-04T02:33:17.281Z"
+        },
+        {
+          "tag": "builder · alloc-tests · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:36:34.251Z"
         }
       ],
       "rounds": {},
