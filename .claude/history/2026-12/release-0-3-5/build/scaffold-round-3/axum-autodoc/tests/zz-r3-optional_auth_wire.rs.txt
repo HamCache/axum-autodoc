@@ -1,0 +1,38 @@
+#![cfg(feature = "jwt")]
+
+use axum::routing::get;
+use axum_autodoc::{Auth, JwtKeys};
+use serde::Deserialize;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+#[derive(Debug, Deserialize)]
+struct Claims {
+    #[allow(dead_code)]
+    sub: String,
+}
+
+async fn me(auth: Option<Auth<Claims>>) -> &'static str {
+    if auth.is_some() { "some" } else { "none" }
+}
+
+#[tokio::test]
+async fn empty_bearer_over_the_wire_is_refused_as_the_doc_says() {
+    let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long").unwrap();
+    let app = axum::Router::new().route("/me", get(me)).with_state(keys);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    stream
+        .write_all(b"GET /me HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer \r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).await.unwrap();
+    let status_line = response.lines().next().unwrap_or("").to_string();
+    assert!(
+        status_line.contains("401"),
+        "errors.rs:165 says `Authorization: Bearer ` is refused with MissingCredentials, but over HTTP/1.1 the server answered `{status_line}` body `{}`",
+        response.rsplit("\r\n\r\n").next().unwrap_or("")
+    );
+}

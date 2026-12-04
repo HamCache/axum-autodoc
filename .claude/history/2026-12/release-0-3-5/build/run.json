@@ -401,6 +401,22 @@
           "wave": 6,
           "outcome": "merged",
           "tries": 1
+        },
+        "fix-round-3": {
+          "files": [
+            "axum-autodoc/src/domain/errors.rs",
+            "docs/guide/getting-started.md",
+            "docs/index.md"
+          ],
+          "dependsOn": [
+            "guide-fixes",
+            "fix-r29-error-docs",
+            "fix-round-1e",
+            "fix-round-2"
+          ],
+          "tests": "round 3 findings 1 (came back, build) and 2",
+          "late": true,
+          "wave": 7
         }
       },
       "order": [
@@ -429,7 +445,8 @@
         "fix-round-1d",
         "fix-round-1e",
         "fix-route-details",
-        "fix-round-2"
+        "fix-round-2",
+        "fix-round-3"
       ],
       "agents": [
         {
@@ -776,6 +793,16 @@
           "tag": "reviewer · round-3 · try 1",
           "event": "start",
           "at": "2026-12-04T03:52:46.740Z"
+        },
+        {
+          "tag": "reviewer · round-3 · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:54:59.023Z"
+        },
+        {
+          "tag": "builder · fix-round-3 · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:55:08.120Z"
         }
       ],
       "rounds": {
@@ -970,6 +997,27 @@
               "what": "axum-extra workarounds compile; competitor cells",
               "route": "fix piece",
               "became": "fix-round-2 settles both"
+            }
+          ]
+        },
+        "3": {
+          "verdict": "fix-then-ship",
+          "findings": [
+            {
+              "id": "3-1",
+              "severity": "correctness",
+              "where": "axum-autodoc/src/domain/errors.rs:165",
+              "what": "came back from 2b-1 (cause build: in-process scaffold skipped hyper's parser); over HTTP/1.1 a bare Bearer gives None, not 401",
+              "route": "fix piece",
+              "became": "fix-round-3"
+            },
+            {
+              "id": "3-2",
+              "severity": "cleanup",
+              "where": "getting-started.md:205, index.md:238",
+              "what": "ExpectedApiKey link points at AppState's lines",
+              "route": "fix piece",
+              "became": "fix-round-3"
             }
           ]
         }

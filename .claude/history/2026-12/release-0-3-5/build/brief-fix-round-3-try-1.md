@@ -1,0 +1,10 @@
+Piece: fix-round-3 (try 1). Worktree: /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-round-3 (branch team/release-0-3-5--fix-round-3).
+
+Round 3's findings (reply: /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/round-3.md). Your files, and only these: axum-autodoc/src/domain/errors.rs (rustdoc only), docs/guide/getting-started.md, docs/index.md.
+
+1. correctness, a finding that came back · errors.rs ~:165, the MissingCredentials rustdoc. Round 2 wrote that an empty bearer token (`Authorization: Bearer `) is refused with this error even under `Option<Auth<C>>`. That holds only for a header built in-process; over HTTP/1.1 hyper's parser trims the trailing space, the extractor sees `Bearer` with no token, finds no scheme (auth.rs:118-123) and `Option<Auth<C>>` gets `None`. Two red tests show both sides: /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/scaffold-round-2b/axum-autodoc/tests/zz-r2b-optional_auth_empty_bearer.rs.txt (in-process: refused) and /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/scaffold-round-3/axum-autodoc/tests/zz-r3-optional_auth_wire.rs.txt (over HTTP/1.1: `HTTP/1.1 200 OK` body `none`). Run both as temporary tests, quote their lines, delete them. Then write what a user sees: `Option<Auth<C>>` is `None` when the request carries no bearer token (no `Authorization` header, another scheme, or a bare `Bearer` with nothing after it, as an HTTP client sends it); a bearer header that carries a token is checked and refused when wrong. Do not claim more than the two runs show; keep it short.
+2. cleanup · getting-started.md:205 and index.md:238 · `ExpectedApiKey` is at examples/readme.rs:163, not in L53-L66: link both (`AppState` (L53-L66) and `ExpectedApiKey` (L163)), the same URL form.
+
+Checks: `cargo test -p axum-autodoc --all-features --doc`; in docs/, `bun check-snippets.ts` and `npx vitepress build`; then the suite per the shared brief with `--only fmt,clippy,test-all,doc`.
+
+Everything else: read /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/brief-shared.md first and follow it.
