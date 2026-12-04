@@ -323,6 +323,11 @@
           "tag": "builder · scalar-theme · try 1",
           "event": "start",
           "at": "2026-12-04T10:22:01.438Z"
+        },
+        {
+          "tag": "builder · scalar-theme · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:24:11.984Z"
         }
       ],
       "rounds": {
