@@ -1,0 +1,8 @@
+merged startup-bench on team/release-0-3-5: d75af4b2216dd6955708776152e0ad8f6efcd5c2. Files:
+  .github/workflows/perf.yml
+  .github/workflows/sri.yml
+  Cargo.toml
+  bench/Cargo.toml
+  bench/build.rs
+  bench/check-sri.sh
+  bench/src/main.rs

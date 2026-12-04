@@ -1,0 +1,9 @@
+Add a startup bench and CI checks for startup time and CDN hashes
+
+bench/ is a standalone crate, outside the published packages, that
+generates 10, 100 and 1,000 routes, flat and nested, and prints the
+median finish() and document() times. perf.yml fails when finish() at
+1,000 routes reaches 2 s, which the old quadratic client loop took
+about 45 s to do. sri.yml fetches the pinned default Scalar and Swagger
+files weekly and on changes to the docs page, and fails unless their
+sha384 matches the integrity constants in docs_page.rs.
