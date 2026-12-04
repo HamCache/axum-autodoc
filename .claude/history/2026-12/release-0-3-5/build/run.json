@@ -419,6 +419,23 @@
           "wave": 7,
           "outcome": "merged",
           "tries": 1
+        },
+        "fix-round-4": {
+          "files": [
+            "axum-autodoc/src/domain/errors.rs",
+            "docs/guide/getting-started.md",
+            "docs/index.md"
+          ],
+          "dependsOn": [
+            "guide-fixes",
+            "fix-r29-error-docs",
+            "fix-round-1e",
+            "fix-round-2",
+            "fix-round-3"
+          ],
+          "tests": "round 4 findings 1 and 2",
+          "late": true,
+          "wave": 8
         }
       },
       "order": [
@@ -448,7 +465,8 @@
         "fix-round-1e",
         "fix-route-details",
         "fix-round-2",
-        "fix-round-3"
+        "fix-round-3",
+        "fix-round-4"
       ],
       "agents": [
         {
@@ -815,6 +833,16 @@
           "tag": "reviewer · round-4 · try 1",
           "event": "start",
           "at": "2026-12-04T04:03:03.031Z"
+        },
+        {
+          "tag": "reviewer · round-4 · try 1",
+          "event": "end",
+          "at": "2026-12-04T04:05:48.260Z"
+        },
+        {
+          "tag": "builder · fix-round-4 · try 1",
+          "event": "start",
+          "at": "2026-12-04T04:05:59.162Z"
         }
       ],
       "rounds": {
@@ -1032,6 +1060,27 @@
               "became": "fix-round-3"
             }
           ]
+        },
+        "4": {
+          "verdict": "fix-then-ship",
+          "findings": [
+            {
+              "id": "4-1",
+              "severity": "correctness",
+              "where": "axum-autodoc/src/domain/errors.rs:165",
+              "what": "a non-ASCII bearer header gives None under Option<Auth<C>>, not a refusal",
+              "route": "fix piece",
+              "became": "fix-round-4 (rustdoc narrowed; extractor change a follow-up, Questions 19)"
+            },
+            {
+              "id": "4-2",
+              "severity": "cleanup",
+              "where": "getting-started.md:205, index.md:238",
+              "what": "AppState link stops inside the FromRef impl",
+              "route": "fix piece",
+              "became": "fix-round-4"
+            }
+          ]
         }
       },
       "questions": [
@@ -1124,6 +1173,11 @@
           "q": "Round 1d finding 2: R29 examples missing on fourteen exported error types: add them, or narrow the CHANGELOG?",
           "recommend": "add tested examples to all fourteen (the maintainer asked for complete docs)",
           "answer": "add tested examples to all fourteen, as a fix piece of its own (rustdoc only, no public item changes)"
+        },
+        {
+          "q": "Round 4 finding 1: a non-ASCII bearer header reaches Option<Auth<C>> as None. Narrow the rustdoc, or change OptionalFromRequestParts to refuse it?",
+          "recommend": "narrow the rustdoc in 0.3.5; the code change is a follow-up",
+          "answer": "lead: narrow the rustdoc. 0.3.5 promises no behaviour change beyond nbf (D2); refusing such a header changes a response; recorded as a follow-up"
         }
       ]
     }

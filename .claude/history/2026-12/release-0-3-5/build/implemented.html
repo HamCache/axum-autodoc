@@ -127,6 +127,7 @@ cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000</pre
   <ul>
     <li>TypeScript runtime: make <code>reviveObject</code> ignore an inherited <code>__proto__</code> (<code>Object.hasOwn</code>), with a client fixture recapture.</li>
     <li>Simplify <code>export_rendered_client</code>'s <code>Result</code> argument (round 1a cleanup, left open).</li>
+    <li>Auth extractor: refuse a bearer header whose value is not ASCII text under <code>Option&lt;Auth&lt;C&gt;&gt;</code> instead of treating it as anonymous (round 4; 0.3.5 documents the current behaviour).</li>
     <li>Measure the startup bench on an idle machine and update the Performance page's numbers.</li>
     <li>Add a binary-size figure to the Performance page (R28 named it; not measured).</li>
     <li>R35 outreach after release: awesome-axum, users.rust-lang.org, r/rust (plan spec R35).</li>
