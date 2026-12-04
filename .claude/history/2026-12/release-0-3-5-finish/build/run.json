@@ -110,6 +110,11 @@
           "tag": "builder · perf-page · try 1",
           "event": "start",
           "at": "2026-12-04T08:26:49.524Z"
+        },
+        {
+          "tag": "builder · sri-cors-ci · try 1",
+          "event": "end",
+          "at": "2026-12-04T08:27:42.256Z"
         }
       ],
       "rounds": {},

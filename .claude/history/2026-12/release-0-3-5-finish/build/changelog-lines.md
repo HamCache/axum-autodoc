@@ -1,0 +1,1 @@
+- sri-cors-ci (repository only): CI: the SRI workflow now also checks that the pinned Scalar and Swagger UI files on jsDelivr and unpkg answer with `access-control-allow-origin`, which the `integrity` and `crossorigin` attributes need.
