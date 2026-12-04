@@ -252,7 +252,9 @@
           ],
           "tests": "round 4b findings; check:snippets",
           "late": true,
-          "wave": 7
+          "wave": 7,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -560,6 +562,16 @@
           "tag": "builder · docs-final · try 1",
           "event": "start",
           "at": "2026-12-04T11:59:47.797Z"
+        },
+        {
+          "tag": "builder · docs-final · try 1",
+          "event": "end",
+          "at": "2026-12-04T12:02:45.246Z"
+        },
+        {
+          "tag": "reviewer · round-5 · try 1",
+          "event": "start",
+          "at": "2026-12-04T12:10:41.030Z"
         }
       ],
       "rounds": {

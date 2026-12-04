@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hamcache-format" content="2">
+<title>axum-autodoc 0.3.5: the follow-ups, done now — implemented</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto;
+         padding: 0 1rem; line-height: 1.6; }
+  header { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding-bottom: .75rem; margin-bottom: 1.5rem; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+           font-size: .8rem; border: 1px solid currentColor; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding: .3rem .6rem; text-align: left; vertical-align: top; }
+  pre { overflow-x: auto; padding: .75rem; border-radius: 8px;
+        background: color-mix(in srgb, currentColor 8%, transparent); }
+  pre.mermaid { text-align: center; background: none; }
+  /* end shared core */
+</style>
+</head>
+<body>
+<header>
+  <h1>axum-autodoc 0.3.5: the follow-ups, done now</h1>
+  <p><span class="badge">built</span> <span class="badge">athena: {ship or fix-then-ship}</span> <time datetime="2026-12-04">2026-12-04</time></p>
+  <p>{One or two sentences: what a user can do now that they couldn't before, in the source's own terms.}</p>
+  <p>Run record: <a href="team.html">team.html</a></p>
+</header>
+<main>
+  <table>
+    <tr><th>Branch</th><td>{branch from git rev-parse --abbrev-ref HEAD}</td></tr>
+    <tr><th>Base → head</th><td><code>{base sha}</code> → <code>{head sha, or uncommitted}</code></td></tr>
+    <tr><th>Stack</th><td>{package and skill, per package touched}</td></tr>
+  </table>
+  <h2 id="outcome">Outcome</h2>
+  <p>{what changed for the user, then Try it and Driven}</p>
+  <h2 id="flow">Flow</h2>
+  <p>{only when the build changed how something runs, or there is no flow.html and a process is worth seeing}</p>
+  <h2 id="delivered">Delivered vs planned</h2>
+  <p>{a table: each story, criterion, fix item or finding, its status, proven by, note}</p>
+  <h2 id="changes">Changes</h2>
+  <p>{files changed by test boundary or layer, then migrations, config, dependencies, public contracts}</p>
+  <h2 id="tests">Tests</h2>
+  <p>{against the plan per level, the runs with their result lines, regression evidence, non-functional, changed on purpose}</p>
+  <h2 id="review">Review</h2>
+  <p>{athena's rounds: scope, verdict, each finding and what the build did with it}</p>
+  <h2 id="decisions">Decisions during the build</h2>
+  <p>{each spec gap and the reading taken, each deviation and why}</p>
+  <h2 id="deploy">Deploy &amp; operate</h2>
+  <p>{rollout order, what to watch, how to roll back}</p>
+  <h2 id="follow-ups">Follow-ups</h2>
+  <p>{known limitations and deferred items, one line each, phrased as a ticket title}</p>
+  <h2 id="commits">Commits</h2>
+  <p>{one short sha and subject per line in a pre, or the line that the work is uncommitted}</p>
+</main>
+</body>
+</html>

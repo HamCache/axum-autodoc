@@ -1,13 +1,13 @@
 | check | exit | seconds | result |
 | --- | --- | --- | --- |
 | fmt | 0 | 0.5 |  |
-| clippy | 0 | 8.1 | Finished `dev` profile [unoptimized] target(s) in 8.02s |
-| msrv | 0 | 5.7 | Finished `dev` profile [unoptimized] target(s) in 5.66s |
-| clippy-matrix | 0 | 23.0 | clippy matrix: 14 of 14 clean |
-| test-all | 0 | 83.6 | test result: ok. 894 passed; 0 failed; 46 ignored (61 test binaries summed) |
-| test-none | 0 | 24.9 | test result: ok. 481 passed; 0 failed; 0 ignored (59 test binaries summed) |
-| test-disabled | 0 | 28.2 | test result: ok. 307 passed; 0 failed; 0 ignored (60 test binaries summed) |
-| test-matrix | 0 | 291.9 | test result: ok. 7023 passed; 0 failed; 138 ignored (829 test binaries summed) |
+| clippy | 0 | 0.3 | Finished `dev` profile [unoptimized] target(s) in 0.18s |
+| msrv | 0 | 0.2 | Finished `dev` profile [unoptimized] target(s) in 0.16s |
+| clippy-matrix | 0 | 20.9 | clippy matrix: 14 of 14 clean |
+| test-all | 0 | 95.4 | test result: ok. 894 passed; 0 failed; 46 ignored (61 test binaries summed) |
+| test-none | 0 | 27.7 | test result: ok. 481 passed; 0 failed; 0 ignored (59 test binaries summed) |
+| test-disabled | 0 | 29.1 | test result: ok. 307 passed; 0 failed; 0 ignored (60 test binaries summed) |
+| test-matrix | 0 | 285.0 | test result: ok. 7023 passed; 0 failed; 138 ignored (829 test binaries summed) |
 | doc | 0 | 1.7 | Generated /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish/target/doc/axum_autodoc/index.html and 1 o |
 
 suite: green
