@@ -727,6 +727,11 @@
           "tag": "reviewer · round-2b · try 1",
           "event": "start",
           "at": "2026-12-04T03:36:35.093Z"
+        },
+        {
+          "tag": "reviewer · round-2a · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:38:21.123Z"
         }
       ],
       "rounds": {
