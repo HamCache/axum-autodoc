@@ -710,6 +710,11 @@
           "tag": "builder · fix-round-1d · try 1",
           "event": "end",
           "at": "2026-12-04T03:28:10.760Z"
+        },
+        {
+          "tag": "builder · fix-r29-error-docs · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:33:47.838Z"
         }
       ],
       "rounds": {
