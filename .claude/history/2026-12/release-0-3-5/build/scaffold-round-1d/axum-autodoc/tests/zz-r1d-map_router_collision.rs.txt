@@ -1,0 +1,15 @@
+use axum::routing::post;
+use axum_autodoc::ApiRouter;
+
+#[test]
+fn a_map_router_route_on_a_docs_path_panics_at_finish_as_the_guide_says() {
+    let finished = std::panic::catch_unwind(|| {
+        ApiRouter::<()>::new()
+            .map_router(|router| router.route("/openapi/json", post(|| async { "mine" })))
+            .finish(())
+    });
+    assert!(
+        finished.is_err(),
+        "existing-app.md:77 and troubleshooting.md:265 say a map_router collision with a docs path is axum's panic, but finish returned a router"
+    );
+}

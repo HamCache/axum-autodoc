@@ -309,6 +309,42 @@
           "wave": 4,
           "outcome": "merged",
           "tries": 1
+        },
+        "fix-r29-error-docs": {
+          "files": [
+            "axum-autodoc/src/domain/errors.rs",
+            "axum-autodoc/src/application/authenticate_error.rs",
+            "axum-autodoc/src/application/publish_service.rs",
+            "axum-autodoc/src/adapters/outbound/jwt.rs"
+          ],
+          "dependsOn": [
+            "publish-once",
+            "jwt-auth"
+          ],
+          "tests": "round 1d finding 2: doc tests on fourteen error types",
+          "late": true,
+          "wave": 2
+        },
+        "fix-round-1d": {
+          "files": [
+            "CHANGELOG.md",
+            "docs/guide/existing-app.md",
+            "docs/guide/troubleshooting.md",
+            "docs/guide/examples.md",
+            "docs/.vitepress/config.mts",
+            "axum-autodoc/tests/readme_hello.rs",
+            "README.md",
+            "axum-autodoc/examples/users/main.rs"
+          ],
+          "dependsOn": [
+            "readme-hello",
+            "guide-new-pages",
+            "release-notes",
+            "fix-round-1c"
+          ],
+          "tests": "round 1d findings 1, 3 to 9, README snippet and garde row",
+          "late": true,
+          "wave": 6
         }
       },
       "order": [
@@ -332,7 +368,9 @@
         "guide-new-pages",
         "rustdoc",
         "release-notes",
-        "fix-round-1c"
+        "fix-round-1c",
+        "fix-r29-error-docs",
+        "fix-round-1d"
       ],
       "agents": [
         {
@@ -604,6 +642,21 @@
           "tag": "reviewer · round-1e · try 1",
           "event": "start",
           "at": "2026-12-04T03:16:27.558Z"
+        },
+        {
+          "tag": "reviewer · round-1d · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:18:53.907Z"
+        },
+        {
+          "tag": "builder · fix-r29-error-docs · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:19:46.074Z"
+        },
+        {
+          "tag": "builder · fix-round-1d · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:19:46.115Z"
         }
       ],
       "rounds": {},
@@ -692,6 +745,11 @@
           "q": "Lead's choice: start release-notes before the three docs pieces merge?",
           "recommend": "Yes: it needs none of their code, only what they add, which their briefs fix (the nine page slugs, the guide fixes, the rustdoc examples); its files are disjoint from theirs. The lead checks its CHANGELOG against the merged docs before the squash.",
           "answer": "lead: started early"
+        },
+        {
+          "q": "Round 1d finding 2: R29 examples missing on fourteen exported error types: add them, or narrow the CHANGELOG?",
+          "recommend": "add tested examples to all fourteen (the maintainer asked for complete docs)",
+          "answer": "add tested examples to all fourteen, as a fix piece of its own (rustdoc only, no public item changes)"
         }
       ]
     }
