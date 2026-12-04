@@ -85,7 +85,9 @@
           ],
           "dependsOn": [],
           "tests": "R12, R20",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "docs-page-sri": {
           "files": [
@@ -307,6 +309,16 @@
           "tag": "builder · ci-and-floors · try 1",
           "event": "end",
           "at": "2026-12-04T01:02:36.150Z"
+        },
+        {
+          "tag": "builder · ts-client · try 2",
+          "event": "start",
+          "at": "2026-12-04T01:13:49.693Z"
+        },
+        {
+          "tag": "builder · schema-registry · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:13:49.754Z"
         }
       ],
       "rounds": {},
@@ -335,6 +347,11 @@
           "q": "Disk (lead's choice, mid-run)",
           "recommend": "-",
           "answer": "The ts-client merge's suite failed with No space left on device: five worktrees held 7.8 to 13 GB of build folders each. The lead deleted finished build folders, set CARGO_PROFILE_DEV_DEBUG=0 in every check and builder, and has builders delete their target/ before replying. ts-client gets try 2 from the current tip with its try-1 diff, its code not at fault."
+        },
+        {
+          "q": "Load over twice the CPUs at the ts-client try 2 start (lead's choice)",
+          "recommend": "Hold new builders",
+          "answer": "Started ts-client try 2 and schema-registry anyway: 4 builders is the CPU count, the load figure was taken right after a merge suite ended and lags, and ts-client and schema-registry are what the startup bench waits on."
         }
       ]
     }
