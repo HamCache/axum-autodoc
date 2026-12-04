@@ -1,0 +1,4 @@
+merged publish-once on team/release-0-3-5: ecdb67a705070c211a0817b9a2e5c5c3b5c3020e. Files:
+  axum-autodoc/src/adapters/inbound/http/router.rs
+  axum-autodoc/src/application/publish_service.rs
+  axum-autodoc/tests/docs_routes_cache.rs

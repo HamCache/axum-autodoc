@@ -1,0 +1,10 @@
+Render the client and spec once, and let browsers cache the docs routes
+
+finish rendered the TypeScript client even with no client route, and
+again for export_ts; embed_spec serialized the spec twice and
+test_client built the document twice. Each is now done once, with the
+same bytes.
+
+The spec, docs page and client now carry a strong ETag computed once at
+finish and Cache-Control: no-cache, and a matching If-None-Match gets
+304 with no body, so a reload does not download the document again.

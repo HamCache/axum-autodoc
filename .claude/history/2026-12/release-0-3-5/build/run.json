@@ -319,6 +319,11 @@
           "tag": "builder · schema-registry · try 1",
           "event": "start",
           "at": "2026-12-04T01:13:49.754Z"
+        },
+        {
+          "tag": "builder · publish-once · try 1",
+          "event": "end",
+          "at": "2026-12-04T01:22:52.338Z"
         }
       ],
       "rounds": {},
