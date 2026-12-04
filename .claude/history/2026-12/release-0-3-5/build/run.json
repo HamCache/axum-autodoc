@@ -266,7 +266,9 @@
             "readme-hello"
           ],
           "tests": "R29",
-          "wave": 4
+          "wave": 4,
+          "outcome": "merged",
+          "tries": 1
         },
         "release-notes": {
           "files": [
