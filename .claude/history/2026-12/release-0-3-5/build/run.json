@@ -283,6 +283,22 @@
           ],
           "tests": "R31, release",
           "wave": 5
+        },
+        "fix-round-1c": {
+          "files": [
+            "axum-autodoc/examples/readme.rs",
+            ".github/workflows/release.yml",
+            ".github/workflows/ci.yml",
+            "README.md",
+            "bench/src/main.rs"
+          ],
+          "dependsOn": [
+            "ci-and-floors",
+            "readme-hello"
+          ],
+          "tests": "round 1c findings 1 to 6 and the properties.rs tsc gap",
+          "late": true,
+          "wave": 4
         }
       },
       "order": [
@@ -305,7 +321,8 @@
         "guide-fixes",
         "guide-new-pages",
         "rustdoc",
-        "release-notes"
+        "release-notes",
+        "fix-round-1c"
       ],
       "agents": [
         {
@@ -522,6 +539,16 @@
           "tag": "builder · release-notes · try 1",
           "event": "start",
           "at": "2026-12-04T02:49:05.900Z"
+        },
+        {
+          "tag": "reviewer · round-1c · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:53:15.021Z"
+        },
+        {
+          "tag": "builder · fix-round-1c · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:54:55.237Z"
         }
       ],
       "rounds": {},
