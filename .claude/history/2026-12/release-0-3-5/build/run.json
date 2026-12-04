@@ -141,7 +141,9 @@
             "ci-and-floors"
           ],
           "tests": "R22",
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "diagnostics": {
           "files": [
