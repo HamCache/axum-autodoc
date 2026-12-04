@@ -9,3 +9,8 @@ merged guide-new-pages on team/release-0-3-5: a763b45e563421eb09ea42e2a1c9cd7b5c
   docs/guide/production.md
   docs/guide/troubleshooting.md
   docs/guide/upgrading.md
+suite: green
+piece: guide-new-pages merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-guide-new-pages and team/release-0-3-5--guide-new-pages
+landed
+exit 0

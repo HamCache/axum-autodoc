@@ -244,7 +244,9 @@
             "readme-hello"
           ],
           "tests": "R28",
-          "wave": 4
+          "wave": 4,
+          "outcome": "merged",
+          "tries": 1
         },
         "rustdoc": {
           "files": [
