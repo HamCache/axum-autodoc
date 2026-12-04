@@ -1,0 +1,42 @@
+{
+  "runs": {
+    "": {
+      "pieces": {
+        "ci-matrix": {
+          "files": [
+            "axum-autodoc/src/adapters/inbound/http/router.rs",
+            "axum-autodoc/tests/document_compat.rs",
+            "axum-autodoc/tests/properties.rs"
+          ],
+          "dependsOn": [],
+          "tests": "the clippy and test matrix of CI (build/clippy-matrix.sh) clean in all 14 configurations; the existing counter tests still pass under ts and all features",
+          "wave": 1
+        }
+      },
+      "order": [
+        "ci-matrix"
+      ],
+      "agents": [
+        {
+          "tag": "builder · ci-matrix · try 1",
+          "event": "start",
+          "at": "2026-12-04T06:18:52.531Z"
+        }
+      ],
+      "rounds": {},
+      "questions": [
+        {
+          "q": "Commit policy",
+          "recommend": "commit: one commit per merged piece on team/release-0-3-5-ci, squashed at the close onto claude/hamcache-axum-autodoc-update-buq37v",
+          "answer": "from the task: squash onto the session branch and push to the open PR #10, no merge"
+        },
+        {
+          "q": "Investigate first?",
+          "recommend": "skip step 2: clippy names each cause (cfg-gated test helpers unused under single features), measured by build/clippy-matrix.sh's run on 0556749",
+          "answer": "lead: skipped, the cause arrives proven"
+        }
+      ]
+    }
+  },
+  "badge": null
+}

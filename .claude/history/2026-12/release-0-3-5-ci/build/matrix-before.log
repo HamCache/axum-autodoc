@@ -1,0 +1,117 @@
+=== AXUM_AUTODOC_ENABLED=true 
+error: unused import: `TcpListener`
+  --> axum-autodoc/tests/document_compat.rs:50:28
+error: could not compile `axum-autodoc` (test "document_compat") due to 1 previous error
+=== AXUM_AUTODOC_ENABLED=true --no-default-features
+error: unused import: `TcpListener`
+  --> axum-autodoc/tests/document_compat.rs:50:28
+error: could not compile `axum-autodoc` (test "document_compat") due to 1 previous error
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features garde
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features jwt
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: unused import: `TcpListener`
+  --> axum-autodoc/tests/document_compat.rs:50:28
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: could not compile `axum-autodoc` (test "document_compat") due to 1 previous error
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features macros
+error: function `runtime` is never used
+ --> axum-autodoc/tests/properties.rs:6:4
+error: function `header_bytes` is never used
+  --> axum-autodoc/tests/properties.rs:12:4
+error: could not compile `axum-autodoc` (test "properties") due to 2 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features ts
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: could not compile `axum-autodoc` (lib test) due to 1 previous error
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features extra
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features sse
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features ws
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features multipart
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --no-default-features --features test-client
+error: unused imports: `ClientRenderer` and `Document`
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1366:25
+error: unused import: `TcpListener`
+  --> axum-autodoc/tests/document_compat.rs:50:28
+error: could not compile `axum-autodoc` (test "document_compat") due to 1 previous error
+error: function `reset` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1385:19
+error: function `documents` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1390:19
+error: function `client_renders` is never used
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1394:19
+error: items after a test module
+    --> axum-autodoc/src/adapters/inbound/http/router.rs:1365:1
+error: could not compile `axum-autodoc` (lib test) due to 5 previous errors
+=== AXUM_AUTODOC_ENABLED=true --all-features
+=== AXUM_AUTODOC_ENABLED=false --all-features
+=== AXUM_AUTODOC_ENABLED=false --no-default-features
+error: function `runtime` is never used
+ --> axum-autodoc/tests/properties.rs:6:4
+error: function `header_bytes` is never used
+  --> axum-autodoc/tests/properties.rs:12:4
+error: could not compile `axum-autodoc` (test "properties") due to 2 previous errors
+MATRIX-DONE
