@@ -1,0 +1,11 @@
+discarded guide-fixes
+its diff: /home/user/axum-autodoc/.git/hamcache-team/release-0-3-5/guide-fixes-try-1-discarded.patch
+the branch it leaves, for the lead to remove:
+git -C /home/user/axum-autodoc branch -D team/release-0-3-5--guide-fixes
+piece worktree: /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-guide-fixes (new, try 2)
+branch: team/release-0-3-5--guide-fixes-try-2
+base tree: 91c35c20255bd60fe146775ab50095c465988bdc
+machine: 4 CPUs, load 6.4, 34.8 GB free
+f90a88e Release 0.3.5: version, changelog and contributor notes
+16
+piece-ready

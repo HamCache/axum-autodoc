@@ -576,6 +576,11 @@
           "tag": "builder · rustdoc · try 1",
           "event": "end",
           "at": "2026-12-04T03:05:08.961Z"
+        },
+        {
+          "tag": "builder · guide-fixes · try 2",
+          "event": "start",
+          "at": "2026-12-04T03:06:00.909Z"
         }
       ],
       "rounds": {},
