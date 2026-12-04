@@ -1,3 +1,8 @@
 merged fix-sri-cors on team/release-0-3-5-finish: 099469d90efa31bef7765a080411f46712e9ba17. Files:
   .github/workflows/sri.yml
   bench/check-sri.sh
+suite: green
+piece: fix-sri-cors merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-fix-sri-cors and team/release-0-3-5-finish--fix-sri-cors-try-2
+landed
+exit 0
