@@ -272,7 +272,9 @@
           ],
           "tests": "round 5 findings; check:snippets",
           "late": true,
-          "wave": 8
+          "wave": 8,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -606,6 +608,11 @@
           "tag": "builder · docs-wording · try 1",
           "event": "end",
           "at": "2026-12-04T12:14:27.675Z"
+        },
+        {
+          "tag": "reviewer · round-6 · try 1",
+          "event": "start",
+          "at": "2026-12-04T12:22:00.175Z"
         }
       ],
       "rounds": {

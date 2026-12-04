@@ -1,0 +1,26 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index cb24fbd..0e5f511 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ## [0.3.5] - 2026-12-04
+ 
+-A patch release: startup at 1,000 routes goes from about 45 s to under 0.1 s on CI's runner, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated OpenAPI document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment, and a client with a revived field (a date, or a type holding one), or a required key of a `oneOf` or `anyOf` variant in a union that revives a field, named like an `Object.prototype` member such as `toString` or `constructor`; a plain `toString: string` field, or a union with no revived field, keeps its bytes), the default Scalar docs page's HTML changes (the palette and gradient), and handlers and routers are written the same way.
++A patch release: startup at 1,000 routes goes from about 45 s to under 0.1 s on CI's runner, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated OpenAPI document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment, and a client with a revived field (a date, or a type holding one), or a required key of a `oneOf` or `anyOf` variant in a union that revives anything (a date variant counts), named like an `Object.prototype` member such as `toString` or `constructor`; a plain `toString: string` field, or a union that revives nothing, keeps its bytes), the default Scalar docs page's HTML changes (the palette and gradient), and handlers and routers are written the same way.
+ 
+ ### Security
+ 
+diff --git a/docs/guide/performance.md b/docs/guide/performance.md
+index 45dbf9e..da70e37 100644
+--- a/docs/guide/performance.md
++++ b/docs/guide/performance.md
+@@ -131,7 +131,7 @@ Measured, one run each, on a noisy machine, with docs on:
+ 
+ ## Binary size
+ 
+-Measured at commit `50d329a`, one build each, stripped (`CARGO_PROFILE_RELEASE_STRIP=true`), with rustc 1.100.1 on `x86_64-unknown-linux-gnu`, the default release profile and the default features:
++Measured, one build each (the docs-on row at commit `50d329a`, the `AXUM_AUTODOC_ENABLED=false` row again at `f90cb8b`, whose code is the same as `50d329a`'s and gave the same 1,343,704 B; the plain axum row builds a crate of its own with no axum-autodoc in it, so it does not depend on this repository's commit), stripped (`CARGO_PROFILE_RELEASE_STRIP=true`), with rustc 1.100.1 on `x86_64-unknown-linux-gnu`, the default release profile and the default features:
+ 
+ | Binary | Bytes | MiB |
+ | ------ | ----: | --: |
