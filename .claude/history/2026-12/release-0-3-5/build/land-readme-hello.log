@@ -1,0 +1,16 @@
+merged readme-hello on team/release-0-3-5: 3dd016b975853a198720a4c5bc8e0970c39ef4fc. Files:
+  .github/workflows/ci.yml
+  README.md
+  axum-autodoc/examples/api_surface.rs
+  axum-autodoc/examples/errors.rs
+  axum-autodoc/examples/event_stream.rs
+  axum-autodoc/examples/hello.rs
+  axum-autodoc/examples/inputs.rs
+  axum-autodoc/examples/jwt_keys.rs
+  axum-autodoc/examples/readme.rs
+  axum-autodoc/examples/responses.rs
+  axum-autodoc/examples/typed_paths.rs
+  axum-autodoc/examples/upload.rs
+  axum-autodoc/examples/users/main.rs
+  axum-autodoc/examples/websocket.rs
+  axum-autodoc/tests/readme_hello.rs
