@@ -437,6 +437,11 @@
           "tag": "builder · alloc-tests · try 1",
           "event": "start",
           "at": "2026-12-04T02:20:27.500Z"
+        },
+        {
+          "tag": "builder · compat-ports · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:21:38.550Z"
         }
       ],
       "rounds": {},

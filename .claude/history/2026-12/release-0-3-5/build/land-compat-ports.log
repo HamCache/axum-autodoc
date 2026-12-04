@@ -1,0 +1,10 @@
+merged compat-ports on team/release-0-3-5: 2d2d57b4cb2e1a2f389e4c9eefdbca525fea3779. Files:
+  axum-autodoc/examples/errors.rs
+  axum-autodoc/examples/event_stream.rs
+  axum-autodoc/examples/inputs.rs
+  axum-autodoc/examples/readme.rs
+  axum-autodoc/examples/responses.rs
+  axum-autodoc/examples/typed_paths.rs
+  axum-autodoc/examples/upload.rs
+  axum-autodoc/examples/websocket.rs
+  axum-autodoc/tests/document_compat.rs
