@@ -561,6 +561,11 @@
           "tag": "builder · guide-fixes · try 1",
           "event": "end",
           "at": "2026-12-04T02:58:15.551Z"
+        },
+        {
+          "tag": "builder · release-notes · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:01:48.179Z"
         }
       ],
       "rounds": {},
