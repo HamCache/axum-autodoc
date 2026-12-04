@@ -2,3 +2,8 @@ merged schema-registry on team/release-0-3-5: e534dfc42e3d674a9c4c3c8001fad42625
   axum-autodoc/src/adapters/outbound/schemas/merge.rs
   axum-autodoc/src/adapters/outbound/schemas/mod.rs
   axum-autodoc/src/adapters/outbound/schemas/union.rs
+suite: green
+piece: schema-registry merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-schema-registry and team/release-0-3-5--schema-registry
+landed
+exit 0

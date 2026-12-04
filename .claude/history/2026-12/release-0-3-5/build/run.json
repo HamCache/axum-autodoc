@@ -33,7 +33,9 @@
           ],
           "dependsOn": [],
           "tests": "R3, R5",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "extractor-allocs": {
           "files": [
