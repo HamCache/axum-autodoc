@@ -526,6 +526,11 @@
           "tag": "reviewer · round-4b · try 1",
           "event": "start",
           "at": "2026-12-04T11:54:30.997Z"
+        },
+        {
+          "tag": "reviewer · round-4a · try 1",
+          "event": "end",
+          "at": "2026-12-04T11:57:21.398Z"
         }
       ],
       "rounds": {
