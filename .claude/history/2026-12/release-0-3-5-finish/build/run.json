@@ -125,6 +125,11 @@
           "tag": "builder · perf-page · try 1",
           "event": "end",
           "at": "2026-12-04T08:35:48.743Z"
+        },
+        {
+          "tag": "builder · export-client-cleanup · try 1",
+          "event": "end",
+          "at": "2026-12-04T08:37:58.416Z"
         }
       ],
       "rounds": {},
