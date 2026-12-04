@@ -1,0 +1,9 @@
+Correct and complete the existing guide pages
+
+Install shows a minimal Cargo.toml, the smallest program is hello.rs,
+the router snippets use fn app() with try_finish, and the axum floor
+reads 0.8.4. The pages gain the 401 body, the body and message size
+defaults, the AXUM_AUTODOC_ENABLED parsing rules, the Swagger base-URL
+form of .cdn(..), integrity hashes and caching of the docs routes, and
+links to the new Production, Troubleshooting, Migrating and Upgrading
+pages. Every Rust snippet in the guide now matches a compiled example.

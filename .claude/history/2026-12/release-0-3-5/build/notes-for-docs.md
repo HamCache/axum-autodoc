@@ -6,3 +6,9 @@
 - extra-impls (R14): build/r14-coverage.md.
 - compat-ports (R21): the 8 served examples now build their router in `fn app() -> Result<Router, Box<dyn Error>>` and `main` binds the same port. docs/guide/getting-started.md:114 shows the bind after `.try_finish(state)?;`; it still reads as a standalone snippet, but guide-fixes should check it against readme.rs, and the examples index (R28) can name the `app()` shape.
 - round 1b: with validate_nbf on, jsonwebtoken also rejects a malformed `nbf` claim (validation.rs:274), accepted in 0.3.4: name it in the changelog beside the nbf fix. The closing piece also raises `proc-macro2` in axum-autodoc-macros/Cargo.toml from 1.0.83 to 1.0.91 (syn 3.0.10's own floor).
+
+## Left by guide-fixes for a later fix piece (lead)
+- axum-autodoc/src/api_surface.rs ~410: Swagger `.cdn(..)` rustdoc example passes a script URL; it takes a base URL.
+- docs/.vitepress/config.mts:227: description says "axum 0.8"; the floor is 0.8.4.
+- README.md:67: `bun check-snippets.ts` reports it "not taken from axum-autodoc/examples".
+- build/r14-coverage.md has two wrong workarounds; docs/guide/inference.md holds the probed ones.
