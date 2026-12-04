@@ -1,1 +1,3 @@
 team-git: waiting up to 7200 s for land --piece sri-cors-ci (pid 4787, since 2026-12-04T08:27:50.939Z)
+merged perf-page on team/release-0-3-5-finish: 91c4290b21d3892a2b27befdc8f05a53b05d4e9f. Files:
+  docs/guide/performance.md

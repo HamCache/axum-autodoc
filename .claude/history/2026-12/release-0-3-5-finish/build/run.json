@@ -43,7 +43,9 @@
           ],
           "dependsOn": [],
           "tests": "same test counts under every matrix configuration; the cfg predicate written once per file",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "sri-cors-ci": {
           "files": [
