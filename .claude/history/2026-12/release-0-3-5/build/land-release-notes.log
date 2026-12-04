@@ -1,0 +1,6 @@
+merged release-notes on team/release-0-3-5: f90a88e6773dd171e88bd9c41b6b431312edfb12. Files:
+  CHANGELOG.md
+  CONTRIBUTING.md
+  Cargo.toml
+  axum-autodoc-macros/Cargo.toml
+  axum-autodoc/Cargo.toml

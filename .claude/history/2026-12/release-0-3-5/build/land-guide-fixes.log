@@ -15,3 +15,24 @@ merged guide-fixes on team/release-0-3-5: 3e748c1492f3f75d3fa5d73ace5e576ccca61c
   docs/guide/websockets.md
   docs/guide/why.md
   docs/index.md
+suite: red (test-all, test-none, test-disabled)
+undone guide-fixes by 4113ca0ed8e4a6900a5f7fd6ecf81e8c34862817. Files:
+  docs/guide/architecture.md
+  docs/guide/auth.md
+  docs/guide/compatibility.md
+  docs/guide/compile-time-switch.md
+  docs/guide/custom-extractors.md
+  docs/guide/documentation-page.md
+  docs/guide/error-responses.md
+  docs/guide/getting-started.md
+  docs/guide/inference.md
+  docs/guide/route-details.md
+  docs/guide/typescript-client.md
+  docs/guide/uploads.md
+  docs/guide/validation.md
+  docs/guide/websockets.md
+  docs/guide/why.md
+  docs/index.md
+piece: guide-fixes failed
+undone: test-all: test result: FAILED. 311 passed; 3 failed; 0 ignored (12 test binaries summed)
+exit 0

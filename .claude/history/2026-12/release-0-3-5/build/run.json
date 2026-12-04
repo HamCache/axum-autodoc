@@ -225,7 +225,10 @@
             "readme-hello"
           ],
           "tests": "R16, R18, R26, R27, R30",
-          "wave": 4
+          "wave": 4,
+          "outcome": "failed",
+          "tries": 1,
+          "reason": "test-all: test result: FAILED. 311 passed; 3 failed; 0 ignored (12 test binaries summed)"
         },
         "guide-new-pages": {
           "files": [
@@ -566,6 +569,11 @@
           "tag": "builder · release-notes · try 1",
           "event": "end",
           "at": "2026-12-04T03:01:48.179Z"
+        },
+        {
+          "tag": "builder · rustdoc · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:05:08.961Z"
         }
       ],
       "rounds": {},
