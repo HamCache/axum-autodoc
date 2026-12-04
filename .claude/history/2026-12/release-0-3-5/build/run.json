@@ -398,7 +398,9 @@
           ],
           "tests": "round 2 findings and the two claims round 2 did not reach",
           "late": true,
-          "wave": 6
+          "wave": 6,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -769,6 +771,11 @@
           "tag": "builder · fix-round-2 · try 1",
           "event": "end",
           "at": "2026-12-04T03:50:43.055Z"
+        },
+        {
+          "tag": "reviewer · round-3 · try 1",
+          "event": "start",
+          "at": "2026-12-04T03:52:46.740Z"
         }
       ],
       "rounds": {
