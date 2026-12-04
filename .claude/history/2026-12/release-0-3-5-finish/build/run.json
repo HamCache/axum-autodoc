@@ -183,7 +183,9 @@
           ],
           "tests": "round 2a finding 1: own-helper flag set only by revivers written into the client; scaffold zz-r2a-own-flag red then green",
           "late": true,
-          "wave": 3
+          "wave": 3,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-review-2b": {
           "files": [
@@ -443,6 +445,16 @@
           "tag": "builder · fix-ts-own-flag · try 1",
           "event": "end",
           "at": "2026-12-04T10:59:53.815Z"
+        },
+        {
+          "tag": "builder · fix-review-2b · try 1",
+          "event": "start",
+          "at": "2026-12-04T11:13:44.827Z"
+        },
+        {
+          "tag": "builder · perf-page-final · try 1",
+          "event": "start",
+          "at": "2026-12-04T11:13:57.700Z"
         }
       ],
       "rounds": {
