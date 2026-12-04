@@ -1,0 +1,8 @@
+Move the CDN CORS check into check-sri.sh
+
+The SRI workflow's CORS step copied check-sri.sh's URL parser and read
+access-control-allow-origin across every redirect hop, so a final
+response without the header could pass. The check is now
+check-sri.sh --cors: it reuses the script's one parser and reads the
+header of the final response only. SRI_CDN_BASE and SRI_ORIGIN let it
+run against a local server.
