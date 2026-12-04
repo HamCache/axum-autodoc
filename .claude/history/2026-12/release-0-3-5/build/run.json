@@ -452,6 +452,11 @@
           "q": "Lead's choice: jwt-auth's borrowed decode leaves AuthService, BearerToken, TokenVerifier and EmptyToken unused (clippy -D warnings). Delete them, or keep a borrowed BearerToken path?",
           "recommend": "Delete: all four are crate-private (lib.rs re-exports only AuthenticateError, which stays), no public item changes, and no running piece owns application/ or domain/. jwt-auth's file list grows by application/mod.rs and domain/{mod,ports,errors}.rs; it continues as the same try.",
           "answer": "lead: delete; the jwt-auth builder continues"
+        },
+        {
+          "q": "Lead's choice: compat-ports cannot bind port 0 because each served example's main() binds a literal port and the test include!s it. Env var, fn app() split, or only fail on bind error?",
+          "recommend": "Split each of the 8 examples into a router-building fn and a main that binds the same literal: cargo run --example is unchanged, the example reads like ordinary axum code (no env var for users to learn), and the test binds port 0 itself. compat-ports gets those 8 example files; readme-hello, which owns examples/ later, is held until compat-ports has merged.",
+          "answer": "lead: fn split; readme-hello held behind compat-ports"
         }
       ]
     }
