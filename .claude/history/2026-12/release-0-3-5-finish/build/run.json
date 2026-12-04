@@ -168,7 +168,9 @@
           ],
           "tests": "a soft background gradient in light and dark; text and method colours 4.5:1 or more at both ends of the gradient; screenshots in both modes",
           "late": true,
-          "wave": 4
+          "wave": 4,
+          "outcome": "merged",
+          "tries": 1
         },
         "fix-ts-own-flag": {
           "files": [
