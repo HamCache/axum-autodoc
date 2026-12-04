@@ -365,6 +365,16 @@
           "tag": "builder · diagnostics · try 1",
           "event": "start",
           "at": "2026-12-04T01:39:35.852Z"
+        },
+        {
+          "tag": "builder · schema-registry · try 1",
+          "event": "end",
+          "at": "2026-12-04T01:48:45.539Z"
+        },
+        {
+          "tag": "builder · docs-page-sri · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:48:45.614Z"
         }
       ],
       "rounds": {},
@@ -408,6 +418,11 @@
           "q": "Lead's choice: load is 11 on 4 CPUs (the piece script warns at twice the CPUs). Start a 4th builder?",
           "recommend": "Start diagnostics only, as the 4th of 4 slots: it is on the critical path (readme, guides, rustdoc and release-notes wait on it); docs-page-sri's worktree waits for the next free slot.",
           "answer": "lead: diagnostics started; docs-page-sri held"
+        },
+        {
+          "q": "Lead's choice: schema-registry left two R5 copies (each generator cloned before take_definitions; endpoints.to_vec in compose) because removing them needs router.rs and a consuming document path. Add a piece?",
+          "recommend": "No: document(&self) is public and must keep borrowing, so both copies are needed by contract; document() at 1,000 routes already fell from about 190 to 67 ms (measured, loaded machine), under the 100 ms requirement. Listed in implemented.html.",
+          "answer": "lead: kept; recorded"
         }
       ]
     }
