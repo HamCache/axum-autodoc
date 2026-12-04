@@ -255,6 +255,24 @@
           "wave": 7,
           "outcome": "merged",
           "tries": 1
+        },
+        "docs-wording": {
+          "files": [
+            "CHANGELOG.md",
+            "docs/guide/performance.md"
+          ],
+          "dependsOn": [
+            "docs-final",
+            "perf-page",
+            "changelog",
+            "perf-page-all",
+            "scalar-theme",
+            "fix-review-2b",
+            "perf-page-final"
+          ],
+          "tests": "round 5 findings; check:snippets",
+          "late": true,
+          "wave": 8
         }
       },
       "order": [
@@ -275,7 +293,8 @@
         "fix-review-2b",
         "perf-page-final",
         "fix-ts-own-bits",
-        "docs-final"
+        "docs-final",
+        "docs-wording"
       ],
       "agents": [
         {
@@ -572,6 +591,16 @@
           "tag": "reviewer · round-5 · try 1",
           "event": "start",
           "at": "2026-12-04T12:10:41.030Z"
+        },
+        {
+          "tag": "reviewer · round-5 · try 1",
+          "event": "end",
+          "at": "2026-12-04T12:12:34.216Z"
+        },
+        {
+          "tag": "builder · docs-wording · try 1",
+          "event": "start",
+          "at": "2026-12-04T12:12:34.741Z"
         }
       ],
       "rounds": {
@@ -728,6 +757,27 @@
               "what": "compile-time table commit a33e873 stated as fact, not recorded",
               "route": "fix",
               "became": "docs-final"
+            }
+          ]
+        },
+        "5": {
+          "verdict": "ship (5)",
+          "findings": [
+            {
+              "id": "r5-c1",
+              "severity": "cleanup",
+              "where": "CHANGELOG.md:11",
+              "what": "exception says a union that revives a field; a union whose only reviving variant is a date also gets reviveOwnVariants",
+              "route": "fix",
+              "became": "docs-wording"
+            },
+            {
+              "id": "r5-nr1",
+              "severity": "cleanup",
+              "where": "docs/guide/performance.md:134",
+              "what": "not reached: the table says all three binary rows were measured at 50d329a, only the docs-on row is recorded there",
+              "route": "fix",
+              "became": "docs-wording"
             }
           ]
         }
