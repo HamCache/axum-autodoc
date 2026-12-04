@@ -57,7 +57,9 @@
           ],
           "dependsOn": [],
           "tests": "R7, R17",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "generic-registration": {
           "files": [
@@ -430,6 +432,11 @@
           "tag": "builder · jwt-auth · try 1",
           "event": "end",
           "at": "2026-12-04T02:13:45.296Z"
+        },
+        {
+          "tag": "builder · alloc-tests · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:20:27.500Z"
         }
       ],
       "rounds": {},

@@ -1,0 +1,15 @@
+merged jwt-auth on team/release-0-3-5: 8eaa9b44c13df4a8aa020b7e79e09b8042a6781e. Files:
+  axum-autodoc/src/adapters/inbound/http/auth.rs
+  axum-autodoc/src/adapters/outbound/jwt.rs
+  axum-autodoc/src/application/auth_service.rs
+  axum-autodoc/src/application/mod.rs
+  axum-autodoc/src/domain/auth.rs
+  axum-autodoc/src/domain/errors.rs
+  axum-autodoc/src/domain/mod.rs
+  axum-autodoc/src/domain/ports.rs
+  axum-autodoc/tests/jwt_nbf.rs
+suite: green
+piece: jwt-auth merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-jwt-auth and team/release-0-3-5--jwt-auth
+landed
+exit 0
