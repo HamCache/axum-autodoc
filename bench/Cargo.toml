@@ -1,0 +1,18 @@
+[package]
+name = "autodoc-startup-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+axum = "0.8"
+axum-autodoc = { path = "../axum-autodoc", features = ["macros", "ts"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+schemars = { version = "1", features = ["chrono04"] }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release.package.autodoc-startup-bench]
+opt-level = 1
+codegen-units = 16

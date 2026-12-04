@@ -1,3 +1,4 @@
+// Run: `API_KEY=dev cargo run -p axum-autodoc --example readme --features garde,jwt`, then open http://127.0.0.1:3001/openapi
 use axum::Json;
 use axum::extract::{FromRef, FromRequestParts, Path};
 use axum::http::StatusCode;
@@ -513,8 +514,7 @@ fn openapi() -> OpenApi {
         .export_ts("web/api.ts")
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
     let state = AppState {
         jwt: JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
             validation.set_audience(&["user-api"]);
@@ -525,7 +525,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
     };
 
-    let app = ApiRouter::new()
+    Ok(ApiRouter::new()
         .openapi(openapi())
         .get("/health", health)
         .get("/me", me)
@@ -550,7 +550,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .get("/profile", profile)
         .get("/profile/settings", profile_settings)
-        .try_finish(state)?;
+        .try_finish(state)?)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3001").await?;
     axum::serve(listener, app).await?;

@@ -15,12 +15,35 @@ permissions:
   contents: write
 
 jobs:
+  ci-passed:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: CI succeeded for the commit being released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::no successful CI run for $sha; wait for CI to pass on $REF before releasing"
+            exit 1
+          fi
+
   release:
+    needs: ci-passed
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.ci-passed.outputs.sha }}
       - name: Check the version matches Cargo.toml
         env:
           VERSION: ${{ inputs.version }}

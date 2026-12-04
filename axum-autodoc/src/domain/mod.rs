@@ -1,5 +1,3 @@
-#[cfg(feature = "jwt")]
-mod auth;
 mod errors;
 mod ports;
 mod primitives;
@@ -16,14 +14,10 @@ mod json;
 #[cfg(not(autodoc_disabled))]
 mod operation_id;
 
-#[cfg(feature = "jwt")]
-pub use auth::BearerToken;
 pub use errors::{
     InvalidToken, Issue, MalformedRequest, MissingCredentials, PayloadTooLarge,
     UnsupportedMediaType, ValidationError,
 };
-#[cfg(feature = "jwt")]
-pub use ports::TokenVerifier;
 pub use primitives::{Method, OAuthFlow, OAuthFlows, ParameterLocation, SecurityScheme};
 pub use route_path::RoutePath;
 

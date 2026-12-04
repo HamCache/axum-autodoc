@@ -1,7 +1,8 @@
 use super::merge::encode_ref_name;
 use super::{COMPONENTS_PREFIX, SchemaRegistry, Schemas};
 use crate::domain::{Endpoint, EndpointMeta, Json, component_name};
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Debug, Default)]
 pub struct Composition {
@@ -36,7 +37,8 @@ impl Schemas {
     ) -> Composition {
         let mut composition = Composition::default();
         for (schemas, endpoints, models) in parts {
-            let registry = schemas.registry();
+            let mut registry = schemas.registry();
+            let components = registry.take_components();
             let mut endpoints = endpoints.to_vec();
             for endpoint in &mut endpoints {
                 endpoint
@@ -57,12 +59,7 @@ impl Schemas {
                         .and_then(component_name)
                 })
                 .collect();
-            let mapping = absorb(
-                &mut composition,
-                registry.clone().into_components(),
-                endpoints,
-                &pinned,
-            );
+            let mapping = absorb(&mut composition, components, endpoints, &pinned);
             composition.namespaces.push(Namespace { registry, mapping });
         }
         composition
@@ -117,14 +114,29 @@ fn resolve(
         .keys()
         .map(|name| (name.clone(), name.clone()))
         .collect();
+    let mut claims: HashMap<String, usize> = group.keys().map(|name| (name.clone(), 1)).collect();
     for _ in 0..=group.len() + 1 {
         let mut changed = false;
         for (name, schema) in group {
-            let mut rewritten = schema.clone();
-            rewritten.rewrite_refs(&|reference| renamed(&mapping, reference));
-            let target = pick(name, &rewritten, &mapping, united, minted);
+            let moves = schema
+                .refs()
+                .into_iter()
+                .any(|reference| renamed(&mapping, reference).is_some());
+            let rewritten = if moves {
+                let mut copy = schema.clone();
+                copy.rewrite_refs(&|reference| renamed(&mapping, reference));
+                Cow::Owned(copy)
+            } else {
+                Cow::Borrowed(schema)
+            };
+            let target = pick(name, &rewritten, &mapping, &claims, united, minted);
             if mapping.get(name) != Some(&target) {
-                mapping.insert(name.clone(), target);
+                if let Some(previous) = mapping.insert(name.clone(), target.clone())
+                    && let Some(count) = claims.get_mut(&previous)
+                {
+                    *count -= 1;
+                }
+                *claims.entry(target).or_default() += 1;
                 changed = true;
             }
         }
@@ -139,19 +151,21 @@ fn pick(
     name: &str,
     rewritten: &Json,
     mapping: &BTreeMap<String, String>,
+    claims: &HashMap<String, usize>,
     united: &BTreeMap<String, Json>,
     minted: &BTreeMap<String, String>,
 ) -> String {
     let current = mapping.get(name).map_or(name, String::as_str);
-    let as_named = |candidate: &str| -> Json {
-        let mut schema = rewritten.clone();
-        if candidate != current {
-            schema.rewrite_refs(&|reference| {
-                (component_name(reference)? == current)
-                    .then(|| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(candidate)))
-            });
+    let as_named = |candidate: &str| -> Cow<'_, Json> {
+        if candidate == current {
+            return Cow::Borrowed(rewritten);
         }
-        schema
+        let mut schema = rewritten.clone();
+        schema.rewrite_refs(&|reference| {
+            (component_name(reference)? == current)
+                .then(|| format!("{COMPONENTS_PREFIX}{}", encode_ref_name(candidate)))
+        });
+        Cow::Owned(schema)
     };
     let identical = std::iter::once(name)
         .chain(
@@ -163,19 +177,106 @@ fn pick(
         .find(|existing| {
             united
                 .get(*existing)
-                .is_some_and(|schema| *schema == as_named(existing))
+                .is_some_and(|schema| *schema == *as_named(existing))
         });
     if let Some(existing) = identical {
         return existing.to_string();
     }
+    let own_claim = |candidate: &str| usize::from(current == candidate);
     let candidates = std::iter::once(name.to_string()).chain((2..).map(|n| format!("{name}{n}")));
     for candidate in candidates {
-        let claimed = mapping
-            .iter()
-            .any(|(other, target)| other != name && *target == candidate);
+        let claimed = claims.get(&candidate).copied().unwrap_or(0) > own_claim(&candidate);
         if !united.contains_key(&candidate) && !claimed {
             return candidate;
         }
     }
     name.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod first {
+        use schemars::JsonSchema;
+
+        #[derive(JsonSchema)]
+        #[allow(dead_code)]
+        pub struct Pet {
+            pub name: String,
+        }
+    }
+
+    mod second {
+        use schemars::JsonSchema;
+
+        #[derive(JsonSchema)]
+        #[allow(dead_code)]
+        pub struct Pet {
+            pub id: u32,
+        }
+    }
+
+    mod third {
+        use schemars::JsonSchema;
+
+        #[derive(JsonSchema)]
+        #[allow(dead_code)]
+        pub struct Pet {
+            pub tag: bool,
+        }
+    }
+
+    fn string_schema() -> Json {
+        crate::adapters::outbound::schemas::to_domain_json(serde_json::json!({"type": "string"}))
+    }
+
+    fn property(schema: &Json, name: &str) -> bool {
+        schema.get("properties").and_then(|p| p.get(name)).is_some()
+    }
+
+    fn integer_schema() -> Json {
+        crate::adapters::outbound::schemas::to_domain_json(serde_json::json!({"type": "integer"}))
+    }
+
+    #[test]
+    fn colliding_names_take_the_next_free_suffix_in_visit_order() {
+        let mut one = Schemas::new();
+        one.output::<first::Pet>();
+        let mut two = Schemas::new();
+        two.output::<second::Pet>();
+        let mut three = Schemas::new();
+        three.output::<third::Pet>();
+        let none: &[Endpoint] = &[];
+        let models: &[Json] = &[];
+        let composition = Schemas::compose([
+            (&one, none, models),
+            (&two, none, models),
+            (&three, none, models),
+        ]);
+        let names: Vec<_> = composition.components.keys().cloned().collect();
+        assert_eq!(names, vec!["Pet", "Pet2", "Pet3"]);
+        assert!(property(&composition.components["Pet2"], "id"));
+        assert!(property(&composition.components["Pet3"], "tag"));
+    }
+
+    #[test]
+    fn a_name_claimed_by_another_in_the_group_is_skipped() {
+        let group = BTreeMap::from([
+            ("A".to_string(), string_schema()),
+            ("A2".to_string(), string_schema()),
+        ]);
+        let united = BTreeMap::from([("A".to_string(), integer_schema())]);
+        let mapping = resolve(&group, &united, &BTreeMap::new());
+        assert_eq!(mapping["A"], "A3");
+        assert_eq!(mapping["A2"], "A2");
+    }
+
+    #[test]
+    fn an_identical_united_schema_is_reused() {
+        let group = BTreeMap::from([("A".to_string(), string_schema())]);
+        let united = BTreeMap::from([("A".to_string(), string_schema())]);
+        let mapping = resolve(&group, &united, &BTreeMap::new());
+        assert_eq!(mapping["A"], "A");
+    }
 }

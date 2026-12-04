@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example errors`, then open http://127.0.0.1:3007/openapi
 use axum::body::Bytes;
 use axum::extract::rejection::{
     BytesRejection, ExtensionRejection, FormRejection, JsonRejection, MatchedPathRejection,
@@ -297,9 +298,7 @@ async fn cancel(Path(id): Path<u32>) -> Result<Json<User>, OrderError> {
     }
 }
 
-#[tokio::main]
-#[allow(clippy::print_stdout)]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
     let app = ApiRouter::new()
         .openapi(OpenApi::new().title("Errors").version("1.0.0"))
         .get("/axum/{id}", axum_result)
@@ -339,7 +338,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get("/extra/optional-query", optional_query_rejection)
         .post("/extra/form", extra_form_rejection);
 
-    let app = app.try_finish(())?;
+    Ok(app.try_finish(())?)
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3007").await?;
     println!("docs page: http://127.0.0.1:3007/openapi");

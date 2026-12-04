@@ -23,6 +23,13 @@ use std::future::Future;
 ///
 /// documented(find_user);
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "this handler cannot be documented",
+    label = "every argument and the return type of a documented handler must be documented",
+    note = "one argument or the return type of this handler is not documented, and the compiler cannot say which; check each argument for `DocInput` and the return type for `DocOutput`",
+    note = "document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocHandler<Args> {
     /// Describes the handler's inputs, then its output, into the operation.
     fn describe(cx: &mut DocContext<'_>);

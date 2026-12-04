@@ -1,8 +1,10 @@
-use super::types::{doc_comment, is_date_format, property_key, render, string_literal, type_name};
+use super::types::{
+    doc_comment, is_date_format, literal_key, property_key, render, string_literal, type_name,
+};
 use crate::domain::{
     Document, Json, MediaType, Method, Operation, ParameterLocation, Response, component_name,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
 const WEBSOCKET_EXTENSION: &str = "x-autodoc-websocket";
@@ -186,7 +188,7 @@ impl<'a> Dates<'a> {
                 .filter_map(|layer| layer.get("properties").and_then(Json::as_object))
                 .flatten()
                 .filter_map(|(name, prop)| {
-                    constant(prop).map(|value| format!("{}: {value}", property_key(name)))
+                    constant(prop).map(|value| format!("{}: {value}", literal_key(name)))
                 })
                 .collect();
             let keys: Vec<String> = layers
@@ -264,7 +266,7 @@ impl<'a> Dates<'a> {
                     .iter()
                     .filter_map(|(name, prop)| {
                         self.reviver(prop)
-                            .map(|revive| format!("{}: {revive}", property_key(name)))
+                            .map(|revive| format!("{}: {revive}", literal_key(name)))
                     })
                     .collect();
                 if fields.is_empty() {
@@ -308,7 +310,7 @@ impl<'a> Dates<'a> {
     }
 
     fn component_revivers(&self, body: &str) -> String {
-        let mut pending: Vec<(String, String)> = self
+        let pending: Vec<(String, String)> = self
             .dated
             .iter()
             .filter_map(|name| {
@@ -316,22 +318,40 @@ impl<'a> Dates<'a> {
                 Some((type_name(name), revive))
             })
             .collect();
-        let mut reached = String::from(body);
-        let mut emitted: Vec<(String, String)> = Vec::new();
-        while let Some(index) = pending
-            .iter()
-            .position(|(name, _)| mentions(&reached, &format!("revive_{name}")))
-        {
-            let (name, revive) = pending.remove(index);
-            reached.push_str(&revive);
-            emitted.push((name, revive));
+        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (index, (name, _)) in pending.iter().enumerate() {
+            by_name.entry(name.as_str()).or_default().push(index);
+        }
+        let mut reached: HashSet<String> = HashSet::new();
+        let mut queue: Vec<String> = Vec::new();
+        revive_identifiers(body, &mut reached, &mut queue);
+        let mut emitted: HashSet<&str> = HashSet::new();
+        while let Some(name) = queue.pop() {
+            let Some((key, indexes)) = by_name.get_key_value(name.as_str()) else {
+                continue;
+            };
+            if !emitted.insert(key) {
+                continue;
+            }
+            for index in indexes {
+                revive_identifiers(&pending[*index].1, &mut reached, &mut queue);
+            }
+        }
+        let mut first: HashMap<&str, &str> = HashMap::new();
+        for (name, revive) in &pending {
+            if emitted.contains(name.as_str()) {
+                first.entry(name.as_str()).or_insert(revive.as_str());
+            }
         }
         let mut out = String::new();
         for (name, revive) in self
             .dated
             .iter()
             .map(|name| type_name(name))
-            .filter_map(|name| emitted.iter().find(|(n, _)| *n == name))
+            .filter_map(|name| {
+                let revive = *first.get(name.as_str())?;
+                Some((name, revive))
+            })
         {
             let _ = writeln!(
                 out,
@@ -387,13 +407,19 @@ fn media_schema(response: &Response) -> Option<Json> {
     }
 }
 
-fn mentions(text: &str, ident: &str) -> bool {
-    text.match_indices(ident).any(|(at, _)| {
-        text[at + ident.len()..]
-            .chars()
-            .next()
-            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
-    })
+fn revive_identifiers(text: &str, reached: &mut HashSet<String>, queue: &mut Vec<String>) {
+    const MARK: &str = "revive_";
+    for (at, _) in text.match_indices(MARK) {
+        let rest = &text[at + MARK.len()..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+            .unwrap_or(rest.len());
+        let name = &rest[..end];
+        if !reached.contains(name) {
+            reached.insert(name.to_string());
+            queue.push(name.to_string());
+        }
+    }
 }
 
 fn constant(schema: &Json) -> Option<String> {
@@ -464,7 +490,7 @@ fn shared_fields(variants: &[BTreeMap<String, String>]) -> Option<String> {
     let shared: Vec<String> = first
         .iter()
         .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
-        .map(|(name, revive)| format!("{}: {revive}", property_key(name)))
+        .map(|(name, revive)| format!("{}: {revive}", literal_key(name)))
         .collect();
     if shared.is_empty() {
         None
@@ -558,7 +584,7 @@ fn render_members(node: &Node<'_>, indent: usize, depth: usize, dates: &Dates<'_
         let _ = writeln!(
             out,
             "{pad}{}: {},",
-            property_key(&key),
+            literal_key(&key),
             render_node(child, indent + 1, depth, dates)
         );
     }
@@ -1093,6 +1119,119 @@ mod tests {
         assert!(ts.contains("body: Input<Node>"), "{ts}");
         assert!(
             ts.contains("options, undefined, { 200: revive_Node })"),
+            "{ts}"
+        );
+    }
+
+    fn timestamp() -> Json {
+        Json::object([
+            ("type", Json::string("string")),
+            ("format", Json::string("date-time")),
+        ])
+    }
+
+    fn reference(name: &str) -> Json {
+        Json::object([("$ref", Json::string(format!("#/components/schemas/{name}")))])
+    }
+
+    fn object(fields: Vec<(&str, Json)>) -> Json {
+        Json::object([
+            ("type", Json::string("object")),
+            ("properties", Json::object(fields)),
+        ])
+    }
+
+    fn post_returning(doc: &mut Document, path: &str, schema: Json) {
+        let mut op = Operation::default();
+        op.add_response(
+            200,
+            Response::with_content("ok", "application/json", schema),
+        );
+        doc.paths
+            .entry(path.into())
+            .or_default()
+            .insert(Method::Get, op);
+    }
+
+    #[test]
+    fn reviver_reached_only_through_another_reviver_is_emitted_in_name_order() {
+        let mut doc = Document::new(Info::default());
+        doc.components
+            .schemas
+            .insert("Stamp".into(), object(vec![("at", timestamp())]));
+        doc.components
+            .schemas
+            .insert("Outer".into(), object(vec![("stamp", reference("Stamp"))]));
+        doc.components
+            .schemas
+            .insert("Unused".into(), object(vec![("at", timestamp())]));
+        post_returning(&mut doc, "/o", reference("Outer"));
+        let ts = TypeScriptRenderer.render(&doc);
+        let outer = ts.find("const revive_Outer: Reviver").expect("outer");
+        let stamp = ts.find("const revive_Stamp: Reviver").expect("stamp");
+        assert!(outer < stamp, "{ts}");
+        assert!(!ts.contains("const revive_Unused"), "{ts}");
+    }
+
+    #[test]
+    fn long_reviver_chains_and_many_routes_render_in_linear_time() {
+        let chain = 300;
+        let routes = 500;
+        let unreached = 500;
+        let mut doc = Document::new(Info::default());
+        for i in (0..chain).rev() {
+            let fields = if i + 1 == chain {
+                vec![("at", timestamp())]
+            } else {
+                vec![("next", reference(&format!("Chain{:04}", i + 1)))]
+            };
+            doc.components
+                .schemas
+                .insert(format!("Chain{i:04}"), object(fields));
+        }
+        for i in 0..unreached {
+            doc.components
+                .schemas
+                .insert(format!("Aside{i:04}"), object(vec![("at", timestamp())]));
+        }
+        for i in 0..routes {
+            doc.components
+                .schemas
+                .insert(format!("Item{i:04}"), object(vec![("at", timestamp())]));
+            post_returning(
+                &mut doc,
+                &format!("/items{i}"),
+                reference(&format!("Item{i:04}")),
+            );
+        }
+        post_returning(&mut doc, "/chain", reference("Chain0000"));
+        let started = std::time::Instant::now();
+        let ts = TypeScriptRenderer.render(&doc);
+        let elapsed = started.elapsed();
+        assert_eq!(
+            ts.matches("const revive_").count(),
+            chain + routes,
+            "{elapsed:?}"
+        );
+        assert!(elapsed.as_secs() < 5, "{elapsed:?}");
+    }
+
+    #[test]
+    fn proto_property_is_a_computed_key_in_revivers_and_route_segments() {
+        let mut doc = Document::new(Info::default());
+        doc.components.schemas.insert(
+            "Holder".into(),
+            object(vec![("__proto__", timestamp()), ("at", timestamp())]),
+        );
+        post_returning(&mut doc, "/__proto__", reference("Holder"));
+        let ts = TypeScriptRenderer.render(&doc);
+        assert!(
+            ts.contains("reviveObject({ [\"__proto__\"]: reviveDate, at: reviveDate })"),
+            "{ts}"
+        );
+        assert!(ts.contains("[\"__proto__\"]: {"), "{ts}");
+        assert!(
+            !ts.contains("{ __proto__:") && !ts.contains(" __proto__: {"),
             "{ts}"
         );
     }

@@ -5,6 +5,12 @@ use std::fmt::Write;
 pub const SCALAR_VERSION: &str = "1.79.0";
 pub const SWAGGER_VERSION: &str = "5.35.0";
 
+const SCALAR_SRI: &str = "sha384-L1JnNDE1YhW1+DtFBec/sNUonpzUXyLvYkF21NCjmni3yu/untPXTfk5aDHn3a+h";
+const SWAGGER_CSS_SRI: &str =
+    "sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I";
+const SWAGGER_JS_SRI: &str =
+    "sha384-gjRm0bEPMeTmMh5jT2cHccIwCUZSTd8YC+j0d0sXw0MdGEfScduGpSyF3ZSSLkX9";
+
 /// Renders the docs page with Scalar's API reference, loaded from a CDN.
 ///
 /// This is the default provider. Build it with `ScalarRenderer::default()` and the methods below, then hand it to `OpenApi` as the docs renderer.
@@ -88,19 +94,25 @@ impl ScalarRenderer {
 
 impl DocsRenderer for ScalarRenderer {
     fn render(&self, page: &DocsPage) -> String {
+        let pinned = self.cdn.is_none() && self.version == SCALAR_VERSION;
         let script = self.cdn.clone().unwrap_or_else(|| {
             format!(
                 "https://cdn.jsdelivr.net/npm/@scalar/api-reference@{}/dist/browser/standalone.js",
                 self.version
             )
         });
+        let attributes = if pinned {
+            format!(" integrity=\"{SCALAR_SRI}\" crossorigin=\"anonymous\"")
+        } else {
+            String::new()
+        };
         let mut configuration = self.configuration.clone();
         match embedded(page) {
             Some(spec) => configuration.insert("content".into(), spec),
             None => configuration.insert("url".into(), Value::String(page.spec_url.clone())),
         };
         let body = format!(
-            "<div id=\"app\"></div>\n<script src=\"{}\"></script>\n<script>Scalar.createApiReference('#app', {})</script>",
+            "<div id=\"app\"></div>\n<script src=\"{}\"{attributes}></script>\n<script>Scalar.createApiReference('#app', {})</script>",
             escape_html(&script),
             script_json(&Value::Object(configuration)),
         );
@@ -227,6 +239,7 @@ impl SwaggerRenderer {
 
 impl DocsRenderer for SwaggerRenderer {
     fn render(&self, page: &DocsPage) -> String {
+        let pinned = self.cdn.is_none() && self.version == SWAGGER_VERSION;
         let base = self
             .cdn
             .clone()
@@ -238,7 +251,16 @@ impl DocsRenderer for SwaggerRenderer {
             None => options.insert("url".into(), Value::String(page.spec_url.clone())),
         };
         options.insert("dom_id".into(), Value::String("#swagger-ui".into()));
-        let mut head = format!("<link rel=\"stylesheet\" href=\"{base}/swagger-ui.css\" />");
+        let (css_attributes, js_attributes) = if pinned {
+            (
+                format!(" integrity=\"{SWAGGER_CSS_SRI}\" crossorigin=\"anonymous\""),
+                format!(" integrity=\"{SWAGGER_JS_SRI}\" crossorigin=\"anonymous\""),
+            )
+        } else {
+            (String::new(), " crossorigin".to_string())
+        };
+        let mut head =
+            format!("<link rel=\"stylesheet\" href=\"{base}/swagger-ui.css\"{css_attributes} />");
         if let Some(theme) = &self.theme {
             let _ = write!(
                 head,
@@ -254,7 +276,7 @@ impl DocsRenderer for SwaggerRenderer {
             );
         }
         let body = format!(
-            "<div id=\"swagger-ui\"></div>\n<script src=\"{base}/swagger-ui-bundle.js\" crossorigin></script>\n<script>window.onload = () => {{ window.ui = SwaggerUIBundle({}) }}</script>",
+            "<div id=\"swagger-ui\"></div>\n<script src=\"{base}/swagger-ui-bundle.js\"{js_attributes}></script>\n<script>window.onload = () => {{ window.ui = SwaggerUIBundle({}) }}</script>",
             script_json(&Value::Object(options)),
         );
         layout(&page.title, &head, &body)
@@ -347,6 +369,58 @@ mod tests {
         let html = SwaggerRenderer::default().render(&page());
         assert!(html.contains("swagger-ui-dist@5.35.0/swagger-ui-bundle.js"));
         assert!(html.contains(r#""url":"/openapi/json""#));
+    }
+
+    const SCALAR_SRI: &str =
+        "sha384-L1JnNDE1YhW1+DtFBec/sNUonpzUXyLvYkF21NCjmni3yu/untPXTfk5aDHn3a+h";
+    const SWAGGER_CSS_SRI: &str =
+        "sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I";
+    const SWAGGER_JS_SRI: &str =
+        "sha384-gjRm0bEPMeTmMh5jT2cHccIwCUZSTd8YC+j0d0sXw0MdGEfScduGpSyF3ZSSLkX9";
+
+    #[test]
+    fn default_scalar_script_carries_integrity() {
+        let html = ScalarRenderer::default().render(&page());
+        assert!(html.contains(&format!(
+            r#"standalone.js" integrity="{SCALAR_SRI}" crossorigin="anonymous"></script>"#
+        )));
+    }
+
+    #[test]
+    fn default_swagger_assets_carry_integrity() {
+        let html = SwaggerRenderer::default().render(&page());
+        assert!(html.contains(&format!(
+            r#"swagger-ui.css" integrity="{SWAGGER_CSS_SRI}" crossorigin="anonymous" />"#
+        )));
+        assert!(html.contains(&format!(
+            r#"swagger-ui-bundle.js" integrity="{SWAGGER_JS_SRI}" crossorigin="anonymous"></script>"#
+        )));
+    }
+
+    #[test]
+    fn custom_cdn_or_version_carries_no_integrity() {
+        let scalars = [
+            ScalarRenderer::default().cdn("https://assets.example.com/scalar.js"),
+            ScalarRenderer::default().version("1.80.0"),
+        ];
+        for scalar in scalars {
+            assert!(!scalar.render(&page()).contains("integrity"));
+        }
+        let swaggers = [
+            SwaggerRenderer::default().cdn("https://assets.example.com/swagger-ui"),
+            SwaggerRenderer::default().version("5.30.0"),
+        ];
+        for swagger in swaggers {
+            let html = swagger.render(&page());
+            assert!(!html.contains("integrity"));
+            assert!(!html.contains(r#"swagger-ui.css" crossorigin"#));
+        }
+    }
+
+    #[test]
+    fn custom_swagger_bundle_keeps_its_bare_crossorigin() {
+        let html = SwaggerRenderer::default().version("5.30.0").render(&page());
+        assert!(html.contains(r#"swagger-ui-bundle.js" crossorigin></script>"#));
     }
 
     #[test]

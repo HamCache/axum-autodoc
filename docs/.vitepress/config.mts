@@ -18,6 +18,7 @@ const sidebar = [
     items: [
       { text: "Why axum-autodoc", link: "/guide/why" },
       { text: "Quick start", link: "/guide/getting-started" },
+      { text: "Add to an existing app", link: "/guide/existing-app" },
       { text: "Compatibility", link: "/guide/compatibility" },
     ],
   },
@@ -27,6 +28,7 @@ const sidebar = [
       { text: "What gets inferred", link: "/guide/inference" },
       { text: "Route details", link: "/guide/route-details" },
       { text: "Error responses", link: "/guide/error-responses" },
+      { text: "Error format", link: "/guide/error-format" },
       { text: "Composing routers", link: "/guide/composition" },
       { text: "Validation", link: "/guide/validation" },
       { text: "Authentication", link: "/guide/auth" },
@@ -49,11 +51,33 @@ const sidebar = [
     ],
   },
   {
+    text: "Production",
+    items: [
+      { text: "Production", link: "/guide/production" },
+      { text: "Compile-time switch", link: "/guide/compile-time-switch" },
+      { text: "Performance", link: "/guide/performance" },
+      { text: "Troubleshooting", link: "/guide/troubleshooting" },
+    ],
+  },
+  {
+    text: "Switching",
+    items: [
+      { text: "Migrating from utoipa and aide", link: "/guide/migrating" },
+      { text: "Upgrading from 0.2", link: "/guide/upgrading" },
+    ],
+  },
+  {
     text: "Advanced",
     items: [
       { text: "Custom extractors", link: "/guide/custom-extractors" },
-      { text: "Compile-time switch", link: "/guide/compile-time-switch" },
       { text: "Architecture", link: "/guide/architecture" },
+    ],
+  },
+  {
+    text: "Reference",
+    items: [
+      { text: "Examples", link: "/guide/examples" },
+      { text: "Glossary", link: "/guide/glossary" },
     ],
   },
 ];
@@ -224,7 +248,7 @@ export default defineConfig({
       "",
       `> ${description}`,
       "",
-      "axum-autodoc is a Rust crate for axum 0.8. Handlers stay plain async functions: the OpenAPI document, request validation errors, security requirements and a typed TypeScript client are inferred from their signatures. It serves a Scalar or Swagger UI reference page, an OpenAPI 3.2 document (3.1 and 3.0 on request) and the client from the router itself. It is dual licensed MIT or Apache-2.0.",
+      "axum-autodoc is a Rust crate for axum 0.8.4 or later. Handlers stay plain async functions: the OpenAPI document, request validation errors, security requirements and a typed TypeScript client are inferred from their signatures. It serves a Scalar or Swagger UI reference page, an OpenAPI 3.2 document (3.1 and 3.0 on request) and the client from the router itself. It is dual licensed MIT or Apache-2.0.",
       "",
     ];
 
@@ -272,6 +296,8 @@ export default defineConfig({
     siteTitle: "axum-autodoc",
     nav: [
       { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
+      { text: "Examples", link: "/guide/examples" },
+      { text: "Troubleshooting", link: "/guide/troubleshooting" },
       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
       {
         text: "0.3",

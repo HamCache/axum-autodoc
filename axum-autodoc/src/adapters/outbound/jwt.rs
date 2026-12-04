@@ -1,4 +1,4 @@
-use crate::domain::{BearerToken, InvalidToken, TokenVerifier};
+use crate::domain::InvalidToken;
 use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::{Algorithm, AlgorithmFamily, DecodingKey, EncodingKey, Header, Validation};
 use serde::Serialize;
@@ -8,11 +8,55 @@ use std::sync::Arc;
 use thiserror::Error;
 
 /// A key or secret `JwtKeys` could not use: it is malformed, or its algorithm does not fit the kind of key.
+///
+/// The `JwtKeys` constructors return it, usually at startup with a key read from configuration. Report it and stop; `source` has the library's reason:
+///
+/// ```
+/// use axum_autodoc::JwtKeys;
+/// use axum_autodoc::jsonwebtoken::Algorithm;
+/// use std::error::Error;
+///
+/// let error = JwtKeys::rsa_pem(b"not a pem", b"not a pem", Algorithm::RS256).unwrap_err();
+/// assert!(error.to_string().starts_with("invalid JWT key: "));
+/// assert!(error.source().is_some());
+///
+/// let mismatch = JwtKeys::hmac(b"a secret of at least 32 bytes long", Algorithm::RS256).unwrap_err();
+/// assert!(mismatch.to_string().starts_with("invalid JWT key: "));
+/// ```
 #[derive(Debug, Error)]
 #[error("invalid JWT key: {0}")]
 pub struct InvalidJwtSecret(#[source] jsonwebtoken::errors::Error);
 
 /// Why `JwtKeys::sign` could not issue a token.
+///
+/// `VerifyOnly` is a service that holds only the public key trying to issue tokens; `Encode` is claims that cannot be written as a JSON object, such as a map with a key that is not text:
+///
+/// ```
+/// use axum_autodoc::JwtKeys;
+/// use axum_autodoc::error::SignTokenError;
+/// use std::collections::HashMap;
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long")?;
+/// let claims: HashMap<[u8; 2], u8> = HashMap::from([([1, 2], 3)]);
+///
+/// match keys.sign(&claims) {
+///     Err(SignTokenError::Encode(reason)) => assert!(reason.to_string().contains("key must be a string")),
+///     Err(SignTokenError::VerifyOnly) => panic!("these keys hold a private key"),
+///     Err(other) => panic!("unexpected: {other}"),
+///     Ok(_) => panic!("a map with a non-text key is not a JWT payload"),
+/// }
+///
+/// let verify_only = JwtKeys::rsa_verifier_pem(
+///     include_bytes!("../../../tests/keys/rsa-test-public.pem"),
+///     axum_autodoc::jsonwebtoken::Algorithm::RS256,
+/// )?;
+/// let error = verify_only.sign(&serde_json::json!({ "sub": "ann" })).unwrap_err();
+/// assert!(matches!(error, SignTokenError::VerifyOnly));
+/// assert_eq!(error.to_string(), "cannot sign token: this key set is verify-only and has no private key");
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum SignTokenError {
@@ -34,6 +78,48 @@ struct Keys {
 /// The keys `Auth` verifies bearer tokens with and `sign` issues them with.
 ///
 /// Build it from an HMAC secret, from a PEM key pair, or from a public key alone, which verifies but cannot sign. Put it in the router's state and make it reachable through `FromRef` so `Auth` finds it. Clones share the same keys.
+///
+/// A token is checked for its signature and algorithm, its `exp` (required) and its `nbf`, each with a leeway of 60 seconds: a token whose `nbf` is more than 60 seconds in the future is rejected, and so is one that expired more than 60 seconds ago. Change the leeway or add an audience or issuer with `with_validation`.
+///
+/// The `aud` claim is checked too: jsonwebtoken 12 validates the audience by default, so a token that carries `aud` is rejected as `invalid token` while no audience is set. Name the audience you expect with `with_validation`, or switch the check off with `validation.validate_aud = false`:
+///
+/// ```
+/// use axum::extract::FromRequestParts;
+/// use axum::http::Request;
+/// use axum_autodoc::{Auth, JwtKeys};
+/// use axum_autodoc::error::AuthenticateError;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize)]
+/// struct Claims {
+///     sub: String,
+/// }
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let keys = JwtKeys::hs256(b"a secret of at least 32 bytes long")?;
+/// let token = keys.sign(&serde_json::json!({ "sub": "ann", "aud": "billing", "exp": 4_102_444_800_u64 }))?;
+/// let (mut parts, ()) = Request::get("/me")
+///     .header("authorization", format!("Bearer {token}"))
+///     .body(())?
+///     .into_parts();
+///
+/// let refused = Auth::<Claims>::from_request_parts(&mut parts, &keys).await.err();
+/// assert!(matches!(refused, Some(AuthenticateError::Invalid(_))));
+///
+/// let billing = keys.clone().with_validation(|validation| validation.set_audience(&["billing"]));
+/// let Ok(Auth(claims)) = Auth::<Claims>::from_request_parts(&mut parts, &billing).await else {
+///     panic!("the audience is named, so the token passes");
+/// };
+/// assert_eq!(claims.sub, "ann");
+///
+/// let unchecked = keys.with_validation(|validation| validation.validate_aud = false);
+/// assert!(Auth::<Claims>::from_request_parts(&mut parts, &unchecked).await.is_ok());
+/// # Ok(())
+/// # }
+/// ```
+///
+/// An HMAC secret should be at least as long as the hash output, 32 bytes for HS256 (RFC 7518 section 3.2); a shorter one is accepted but weakens the signature.
 ///
 /// A service that issues tokens holds the key pair, and a service that only checks them holds the public key:
 ///
@@ -76,12 +162,12 @@ impl std::fmt::Debug for JwtKeys {
 }
 
 impl JwtKeys {
-    /// HMAC keys with HS256 from `secret`. Shorthand for `JwtKeys::hmac(secret, Algorithm::HS256)`.
+    /// HMAC keys with HS256 from `secret`, which should be at least 32 bytes (RFC 7518 section 3.2). Shorthand for `JwtKeys::hmac(secret, Algorithm::HS256)`.
     pub fn hs256(secret: &[u8]) -> Result<Self, InvalidJwtSecret> {
         Self::hmac(secret, Algorithm::HS256)
     }
 
-    /// HMAC keys from `secret` with `algorithm`, which must be HS256, HS384 or HS512.
+    /// HMAC keys from `secret` with `algorithm`, which must be HS256, HS384 or HS512. The secret should be at least as long as the hash output: 32, 48 or 64 bytes (RFC 7518 section 3.2).
     ///
     /// ```
     /// use axum_autodoc::JwtKeys;
@@ -101,7 +187,7 @@ impl JwtKeys {
                 encoding: Some(EncodingKey::from_secret(secret).map_err(InvalidJwtSecret)?),
                 decoding: DecodingKey::from_secret(secret).map_err(InvalidJwtSecret)?,
                 header: Header::new(algorithm),
-                validation: Validation::new(algorithm),
+                validation: default_validation(algorithm),
             }),
         })
     }
@@ -281,12 +367,12 @@ impl JwtKeys {
                 encoding,
                 decoding,
                 header: Header::new(algorithm),
-                validation: Validation::new(algorithm),
+                validation: default_validation(algorithm),
             }),
         }
     }
 
-    /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm. Returns the adjusted keys.
+    /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm: `exp` and `nbf` checked with a leeway of 60 seconds. Returns the adjusted keys.
     ///
     /// ```
     /// use axum::body::Body;
@@ -382,6 +468,15 @@ impl JwtKeys {
         jsonwebtoken::encode(&self.keys.header, claims, encoding).map_err(SignTokenError::Encode)
     }
 
+    pub(crate) fn decode_claims<C: DeserializeOwned>(
+        &self,
+        token: &str,
+    ) -> Result<C, InvalidToken> {
+        jsonwebtoken::decode::<C>(token, &self.keys.decoding, &self.keys.validation)
+            .map(|data| data.claims)
+            .map_err(|e| InvalidToken(e.to_string()))
+    }
+
     /// A verifier for tokens whose claims decode into `C`, built on these keys.
     #[doc(hidden)]
     pub fn verifier<C>(&self) -> JwtVerifier<C> {
@@ -390,6 +485,12 @@ impl JwtKeys {
             claims: PhantomData,
         }
     }
+}
+
+fn default_validation(algorithm: Algorithm) -> Validation {
+    let mut validation = Validation::new(algorithm);
+    validation.validate_nbf = true;
+    validation
 }
 
 fn require_family(algorithm: Algorithm, family: AlgorithmFamily) -> Result<(), InvalidJwtSecret> {
@@ -427,57 +528,9 @@ impl<C> std::fmt::Debug for JwtVerifier<C> {
     }
 }
 
-impl<C: DeserializeOwned> TokenVerifier<C> for JwtVerifier<C> {
-    fn verify(&self, token: &BearerToken) -> Result<C, InvalidToken> {
-        jsonwebtoken::decode::<C>(
-            token.as_str(),
-            &self.keys.keys.decoding,
-            &self.keys.keys.validation,
-        )
-        .map(|data| data.claims)
-        .map_err(|e| InvalidToken(e.to_string()))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde::Deserialize;
-
-    #[derive(Debug, PartialEq, Serialize, Deserialize)]
-    struct Claims {
-        sub: String,
-        exp: u64,
-    }
-
-    fn far_future() -> u64 {
-        4_102_444_800
-    }
-
-    #[test]
-    fn signs_and_verifies() {
-        let keys = JwtKeys::hs256(b"secret").unwrap();
-        let claims = Claims {
-            sub: "ann".into(),
-            exp: far_future(),
-        };
-        let token = BearerToken::try_new(&keys.sign(&claims).unwrap()).unwrap();
-        assert_eq!(keys.verifier::<Claims>().verify(&token).unwrap(), claims);
-    }
-
-    #[test]
-    fn rejects_tokens_from_another_key() {
-        let token = JwtKeys::hs256(b"one")
-            .unwrap()
-            .sign(&Claims {
-                sub: "ann".into(),
-                exp: far_future(),
-            })
-            .unwrap();
-        let token = BearerToken::try_new(&token).unwrap();
-        let other = JwtKeys::hs256(b"two").unwrap();
-        assert!(other.verifier::<Claims>().verify(&token).is_err());
-    }
 
     #[test]
     fn rejects_empty_secret() {

@@ -82,17 +82,26 @@ async fn served_by() -> Documented<(ServedBy, Json<User>), Json<User>> {
 | Method                                   | Adds                                                  |
 | ---------------------------------------- | ----------------------------------------------------- |
 | `body::<T>(content_type)`                | a request body                                        |
+| `raw_body(content_type, schema)`         | a request body with a schema you build as an `openapi::Json` |
 | `response(status, description)`          | a response without a body                             |
 | `json_response::<T>(status, description)`| a JSON response                                       |
 | `content_response::<T>(status, content_type)` | a response in another media type                 |
+| `raw_response(status, content_type, schema)` | a response in a media type with a schema you build as an `openapi::Json` |
 | `error_responses::<T>(&[(status, description)])` | several error responses sharing one body      |
 | `path_params_from::<T>()`                | path parameters from a struct or tuple                |
 | `query_params_from::<T>()`               | query parameters from a struct                        |
 | `security_scheme(name, scheme)`          | a security requirement and its scheme                 |
 | `require_security(name)`                 | a requirement of a scheme declared elsewhere          |
 | `input_schema::<T>()`, `output_schema::<T>()` | a `$ref` to `T` as a request or response schema  |
+| `inline_input_schema::<T>()`             | `T`'s request schema written inline, with no `$ref` at its top |
+| `method()`                               | reads the `Method` of the operation being described   |
+| `path_params()`                          | reads the route's path parameter names in order: `["id"]` for `/users/{id}` |
 | `operation()`                            | direct access to the `openapi::Operation`             |
 
 A scheme a custom input requires is required for the whole operation: it is added to every alternative of the operation's `security`, as [Auth](/guide/auth#how-security-requirements-combine) describes. `cx.require_security(name)` and `cx.operation().require_security(name)` do the same; the first also compiles with `AXUM_AUTODOC_ENABLED=false`, where `operation()` does not exist.
+
+`raw_body` and `raw_response` take a schema built with `openapi::Json`, which the build with the documentation switched off does not have, and `operation()` does not exist there at all ([Compile-time switch](/guide/compile-time-switch)).
+
+An extractor that answers its own `400` or `401` can document it with `RequestRejection::document(cx, 400)`, which writes the crate's own rejection body for that status; [Error responses](/guide/error-responses#the-400-and-401-body) has the types behind it.
 
 Error types for the public API live in `axum_autodoc::error`.

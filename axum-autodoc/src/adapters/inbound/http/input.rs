@@ -56,6 +56,13 @@ use schemars::JsonSchema;
 /// let document = ApiRouter::<()>::new().get("/secret", secret).document();
 /// assert!(document.components.security_schemes.contains_key("apiKey"));
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be documented as a request input",
+    label = "this argument has no request documentation",
+    note = "a handler argument is documented when it implements `DocInput`; axum extractors such as `Path`, `Query`, `Json` and `State` already do",
+    note = "for your own extractor, implement `DocInput` for it, or wrap it in one of the documented extractors",
+    note = "the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting"
+)]
 pub trait DocInput {
     /// Adds this input's parameters, body, responses and security requirements to the operation.
     fn describe(_cx: &mut DocContext<'_>) {}

@@ -1,18 +1,38 @@
 ---
 title: "Compatibility: axum, Rust and OpenAPI versions"
-description: "Supported versions of axum (0.8), axum-extra (0.12), Rust (1.89 or later) and OpenAPI (3.2 by default, 3.1 and 3.0 on request) for axum-autodoc."
+description: "Supported versions of axum (0.8.4 or later 0.8), axum-extra (0.12), Rust (1.89 or later) and OpenAPI (3.2 by default, 3.1 and 3.0 on request) for axum-autodoc."
 ---
 
 # Compatibility
 
 What the crate is built and tested against, so you can tell whether it fits before you add it.
 
+## Dependency floors
+
+The crate declares the lowest version of each dependency it is built and tested against, and CI resolves every direct dependency to that floor (`-Z direct-minimal-versions`) and checks the workspace on Rust 1.89. A project on an older lockfile gets a resolvable upgrade, not a build error inside the crate:
+
+| Dependency | Floor | Why |
+| ---------- | ----- | --- |
+| `axum` | 0.8.4 | `Router::reset_fallback` first appears in 0.8.4, and `ApiRouter::reset_fallback` calls it |
+| `axum-extra` | 0.12, with its `routing` feature | axum-extra 0.12.0 to 0.12.2 do not build without `routing`, so the `extra` feature turns it on |
+| `tower` | 0.5.2 | with the `test-client` feature |
+| `tower-layer`, `tower-service` | 0.3.3 | |
+| `serde` | 1.0.228 | |
+| `serde_json` | 1.0.127 | |
+| `bytes` | 1.9.0 | |
+| `thiserror` | 2.0.7 | |
+| `jsonwebtoken` | 12 | with the `jwt` feature |
+| `garde` | 0.23 | with the `garde` feature |
+| `syn` | 3.0.10 | in `axum-autodoc-macros` |
+| `proc-macro2` | 1.0.91 | in `axum-autodoc-macros` |
+| `quote` | 1.0.35 | in `axum-autodoc-macros` |
+
 | Needs            | Supported                                                                 |
 | ---------------- | ------------------------------------------------------------------------- |
-| axum             | 0.8, the range `axum = "0.8"` allows (any 0.8.x)                          |
+| axum             | 0.8.4 or later 0.8 (`Router::reset_fallback` first appears in 0.8.4)     |
 | axum-extra       | 0.12, behind the `extra` feature                                          |
 | Rust             | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
-| OpenAPI document | 3.2.0 by default; 3.1.0 and 3.0.x with `.openapi_version(..)`             |
+| OpenAPI document | 3.2.0 by default; any 3.1.x and 3.0.x with `.openapi_version(..)`         |
 
 ## axum-extra
 
@@ -45,6 +65,8 @@ The [coverage tables](/guide/inference#axum-and-axum-extra-coverage) list each t
 
 The document is OpenAPI 3.2.0. `.openapi_version("3.1.1")` (the 0.1 default), `.openapi_version("3.1.0")` or `.openapi_version("3.0.3")` writes that version instead, and each version is a valid document of its own: CI lints the users example served as 3.2.0, 3.1.0 and 3.0.3 with Redocly.
 
+Only `3.0.x`, `3.1.x` and `3.2.x` are supported. The method takes any string and does not reject one: it is written to `openapi` as given, and the crate reads its first two numbers to pick the shapes below, so a string that is not `3.<minor>…` is written as given, with shapes that make a valid document of no version (the license loses `identifier`, and mutualTLS security schemes are dropped, as they are for any version that is not 3.x). Use only a `3.0.x`, `3.1.x` or `3.2.x` string.
+
 | Output                                         | 3.2              | 3.1                  | 3.0                        |
 | ---------------------------------------------- | ---------------- | -------------------- | -------------------------- |
 | Schemas                                        | JSON Schema 2020-12 | JSON Schema 2020-12 | downgraded to the 3.0 Schema Object |
@@ -74,7 +96,7 @@ The users example served as 3.0.3 lints with no Redocly error. Under 3.1 and 3.2
 
 ### Linting 3.2
 
-Redocly CLI 2.86.0 still lists only the 3.1 `style` values for parameters, so it rejects the `style: cookie` that OpenAPI 3.2.0 allows on cookie parameters. The repository's `bun lint.ts` generates `e2e/.redocly.lint-ignore.yaml` from the served document before each lint: under 3.2 it excepts the `style: cookie` of each cookie parameter by rule, wherever the parameter sits, and every other structural error of a 3.2 document still fails the lint. Do the same for your own cookie parameters, or serve 3.1 to a linter that predates 3.2.
+Redocly CLI 2.84, the version the repository's lockfile pins, still lists only the 3.1 `style` values for parameters, so it rejects the `style: cookie` that OpenAPI 3.2.0 allows on cookie parameters. The repository's `bun lint.ts` generates `e2e/.redocly.lint-ignore.yaml` from the served document before each lint: under 3.2 it excepts the `style: cookie` of each cookie parameter by rule, wherever the parameter sits, and every other structural error of a 3.2 document still fails the lint. Do the same for your own cookie parameters, or serve 3.1 to a linter that predates 3.2.
 
 ## schemars type features
 

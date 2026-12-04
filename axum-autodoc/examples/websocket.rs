@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example websocket --features ws`, then open http://127.0.0.1:3003/openapi
 use axum_autodoc::error::SocketError;
 use axum_autodoc::{ApiRouter, OpenApi, Socket, SocketConnection, SocketUpgrade, api};
 use schemars::JsonSchema;
@@ -41,13 +42,17 @@ async fn converse(mut connection: SocketConnection<ChatIn, ChatOut>) {
     }
 }
 
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+    Ok(ApiRouter::new()
+        .openapi(OpenApi::new().title("Chat API").version("1.0.0"))
+        .get("/chat", chat)
+        .try_finish(())?)
+}
+
 #[tokio::main]
 #[allow(clippy::print_stdout)]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let app = ApiRouter::new()
-        .openapi(OpenApi::new().title("Chat API").version("1.0.0"))
-        .get("/chat", chat)
-        .try_finish(())?;
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3003").await?;
     println!("docs page: http://127.0.0.1:3003/openapi");

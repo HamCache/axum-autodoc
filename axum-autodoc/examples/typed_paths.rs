@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example typed_paths --features extra`, then open http://127.0.0.1:3005/openapi
 use axum::Json;
 use axum_autodoc::{ApiRouter, OpenApi, api};
 use axum_extra::routing::TypedPath;
@@ -43,14 +44,18 @@ async fn show_in_shop(ShopItem { shop, id }: ShopItem) -> Json<Item> {
     })
 }
 
-#[tokio::main]
-#[allow(clippy::print_stdout)]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let app = ApiRouter::new()
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+    Ok(ApiRouter::new()
         .openapi(OpenApi::new().title("Typed paths").version("1.0.0"))
         .typed_get(show)
         .typed_get(show_in_shop)
-        .try_finish(())?;
+        .try_finish(())?)
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3005").await?;
     println!("docs page: http://127.0.0.1:3005/openapi");

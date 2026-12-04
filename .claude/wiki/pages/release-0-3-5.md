@@ -1,0 +1,31 @@
+---
+title: Release 0.3.5 decisions
+summary: What axum-autodoc 0.3.5 changed, the choices behind it and what stays open.
+sources: []
+updated: 2026-12-04
+---
+axum-autodoc 0.3.5 is a performance, diagnostics and documentation release. No public item is removed or renamed, and generated documents and clients stay byte-identical to 0.3.4, except that a `__proto__` property or route segment is now written as a computed key in the TypeScript client.
+
+## Decisions
+
+- Startup is linear in routes: `finish()` at 1,000 routes went from about 45 s to 0.12 to 0.21 s (measured on a loaded 4-CPU machine, medians). A startup bench runs in CI with a 2 s gate at 1,000 routes.
+- A JWT whose `nbf` is in the future is now refused with 401. This is the one behaviour change a client can notice, and it is the reason for the CHANGELOG's security note. Rollback is to yank 0.3.5, which leaves 0.3.4 users unaffected.
+- Per-request allocation counts are held in a test through `dhat`, which keeps `unsafe_code = "forbid"`.
+- The default docs page pins its CDN scripts with subresource integrity. The hashes were computed from the npm package files because the CDNs were unreachable during the build, and a CI workflow checks them against the real CDN.
+- The macros build on syn 3, and dependency floors are the first versions that resolve and compile; CI gates minimal versions, cargo-deny, semver checks and the MSRV (1.89).
+- The release workflow tags the sha the CI gate checked, not a later one.
+- Compat examples serve on a port the test picks: each is split into `fn app()` and `main`, not given an environment variable or flag.
+- axum-extra types get a documentation table and tested workarounds and no trait impls, since none is reachable through the enabled features.
+- Two schema copies stay in `document()`: removing them changed no measured number worth the risk.
+- Every exported error type carries a tested rustdoc example.
+
+## Known behaviour documented, not changed
+
+`Option<Auth<C>>` reads a bare `Bearer` header from an HTTP client as no token (`None`), and a header value that is not ASCII text the same way. A header built in a test as `Bearer ` (with the trailing space) is refused with `MissingCredentials`, because hyper's parser trims it in a real request.
+
+## Open follow-ups
+
+- The TypeScript runtime's `reviveObject` should ignore an inherited `__proto__` (`Object.hasOwn`), with a client fixture recapture.
+- Refuse a non-ASCII bearer header under `Option<Auth<C>>` instead of treating it as anonymous.
+- Measure the startup bench on an idle machine and update the Performance page.
+- Add a binary-size figure to the Performance page.

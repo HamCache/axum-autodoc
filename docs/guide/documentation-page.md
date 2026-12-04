@@ -7,6 +7,8 @@ description: "Set the title, version, servers, paths, Scalar or Swagger UI refer
 
 Everything about the served document and the reference page is set on `OpenApi`, which you pass to `ApiRouter::openapi(..)`. The defaults follow `@elysiajs/openapi`.
 
+You do not have to call it: with no `.openapi(..)`, `finish` serves the page at `/openapi`, the document at `/openapi/json` and the client at `/client.ts`, and the document is titled "API" at version "1.0.0". Call `.openapi(..)` to change those, or anything below. The docs routes are on by default, in release builds too: [Production](/guide/production) shows how to protect or switch them off.
+
 ## A full configuration
 
 ```rust
@@ -52,7 +54,7 @@ fn openapi() -> OpenApi {
 | `.security_scheme_description(name, text)` | the `description` of a registered scheme               |
 | `.external_docs(url, description)`      | `externalDocs`                                           |
 | `.extension(name, value)`               | a top-level `x-` field (the prefix is added if missing)  |
-| `.openapi_version("3.1.0")`             | the `openapi` field (default `3.2.0`; `3.1.x` and `3.0.x` change what is written, see [Compatibility](/guide/compatibility#openapi-versions)) |
+| `.openapi_version("3.1.0")`             | the `openapi` field (default `3.2.0`; only `3.2.x`, `3.1.x` and `3.0.x` are supported, and `3.1.x` and `3.0.x` change what is written, see [Compatibility](/guide/compatibility#openapi-versions)) |
 | `.transform(\|document\| ..)`          | rewrites the serialized document, see [Transform the document](#transform-the-document) |
 
 ## Routes
@@ -64,7 +66,7 @@ fn openapi() -> OpenApi {
 | `.client_path(Some(..))`     | `/client.ts`    | the TypeScript client; `None` turns it off              |
 | `.export_ts(file)`           | off             | write the client to a file when the router is finished (debug builds) |
 | `.export_spec(file)`         | off             | write the document to a file the same way               |
-| `.export_in_release(true)`   | `false`         | let both exports run in release builds too              |
+| `.export_in_release(true)`   | `false`         | let both exports run in release builds too, for CI to export from an optimized build ([Production](/guide/production)) |
 | `.embed_spec(true)`          | `false`         | put the document inside the page instead of fetching it |
 | `.enabled(false)`            | `true`          | switch every documentation route off at runtime         |
 
@@ -97,7 +99,6 @@ vec![
     Provider::SwaggerUi(
         SwaggerRenderer::default()
             .version("5.0.0")
-            .cdn("https://cdn.example.com/swagger.js")
             .option("deepLinking", true)
             .theme("light.css")
             .dark_theme("dark.css"),
@@ -108,10 +109,20 @@ vec![
 
 | Renderer          | Methods                                                                 |
 | ----------------- | ----------------------------------------------------------------------- |
-| `ScalarRenderer`  | `.version(..)`, `.cdn(url)`, `.config(key, value)` for Scalar's configuration |
-| `SwaggerRenderer` | `.version(..)`, `.cdn(url)`, `.option(key, value)`, `.theme(css)`, `.dark_theme(css)` |
+| `ScalarRenderer`  | `.version(..)`, `.cdn(script_url)`, `.config(key, value)` for Scalar's configuration |
+| `SwaggerRenderer` | `.version(..)`, `.cdn(base_url)`, `.option(key, value)`, `.theme(css)`, `.dark_theme(css)` |
+
+The two `.cdn(..)` methods take different things. `ScalarRenderer::cdn` takes the full URL of the Scalar script, such as `https://assets.example.com/scalar.js`. `SwaggerRenderer::cdn` takes a base URL, such as `https://assets.example.com/swagger-ui`, and the page loads `swagger-ui.css` and `swagger-ui-bundle.js` from under it. `.version(..)` has no effect once `.cdn(..)` is set.
 
 `Provider::None` serves only the JSON document.
+
+### Integrity hashes
+
+With the pinned default version and the default CDN, the page loads each script (and Swagger UI's stylesheet) with an `integrity` hash and `crossorigin="anonymous"`, so a CDN that serves other bytes is refused by the browser. A custom `.cdn(..)` or `.version(..)` loads without the `integrity` hash, since the crate cannot know the hash of a file you host or a version it has not pinned. [Production](/guide/production) covers hosting the files yourself.
+
+### Caching
+
+The docs page, the document and the client are built once, when the router is finished. Each answers with a strong `ETag` and `Cache-Control: no-cache`, and a request whose `If-None-Match` matches gets `304 Not Modified` with no body, so a reload costs a header exchange instead of the whole document.
 
 ## Your own docs page
 
@@ -157,7 +168,7 @@ With a transform, the served and exported keys come out in alphabetical order, b
 
 ## Protect the docs routes
 
-`map_docs` layers only the docs page, the spec and the client, which are added after your own routes, so a layer on the app would have to wrap everything. It receives a router holding just those three routes, which is then merged into the app:
+The docs routes are public unless you protect them. [Production](/guide/production) puts the choices together: `.enabled(false)`, `map_docs`, and the compile-time switch. `map_docs` layers only the docs page, the spec and the client, which are added after your own routes, so a layer on the app would have to wrap everything. It receives a router holding just those three routes, which is then merged into the app:
 
 ```rust
 fn protect_docs<S: Clone + Send + Sync + 'static>(router: ApiRouter<S>) -> ApiRouter<S> {
@@ -169,7 +180,7 @@ Only the hooks of the outermost router run; a router passed to `nest` or `merge`
 
 ### Conflicts
 
-The docs, spec and client routes are checked against every documented path, the nested, hidden and excluded ones included, whatever the method. A route of yours on one of them (even `POST /openapi/json`) is `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves your routes without the colliding docs route. The same holds for a route that only serves: `route_service`, `get_service` and the other method services, a method router with nothing documented (`any(..).fallback_service(..)`), and `nest_service`, whose whole prefix counts: `nest_service("/openapi", ..)` claims `/openapi/json` too, while `/openapi-assets` claims nothing. Flat, nested and merged routers alike, the error names the first docs path in conflict. A path added through `map_router` cannot be read, so a collision there is still axum's panic.
+The docs, spec and client routes are checked against every documented path, the nested, hidden and excluded ones included, whatever the method. A route of yours on one of them (even `POST /openapi/json`) is `FinishError::RouteConflict { path }` from `try_finish`, and `finish` prints it and serves your routes without the colliding docs route. The same holds for a route that only serves: `route_service`, `get_service` and the other method services, a method router with nothing documented (`any(..).fallback_service(..)`), and `nest_service`, whose whole prefix counts: `nest_service("/openapi", ..)` claims `/openapi/json` too, while `/openapi-assets` claims nothing. Flat, nested and merged routers alike, the error names the first docs path in conflict. A path added through `map_router` cannot be read, so it is not checked: a `GET` route on a docs path there is axum's panic at startup, while a route with another method is merged onto the docs path without a warning.
 
 ```rust
 let conflict = ApiRouter::new()

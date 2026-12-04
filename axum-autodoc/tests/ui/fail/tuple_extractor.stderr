@@ -1,9 +1,13 @@
-error[E0277]: the trait bound `(axum::Json<User>, axum::Json<User>): DocInput` is not satisfied
+error[E0277]: `(axum::Json<User>, axum::Json<User>)` cannot be documented as a request input
   --> tests/ui/fail/tuple_extractor.rs:14:13
    |
 14 |     input::<(Json<User>, Json<User>)>();
-   |             ^^^^^^^^^^^^^^^^^^^^^^^^ the trait `DocInput` is not implemented for `(axum::Json<User>, axum::Json<User>)`
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^ this argument has no request documentation
    |
+   = help: the trait `DocInput` is not implemented for `(axum::Json<User>, axum::Json<User>)`
+   = note: a handler argument is documented when it implements `DocInput`; axum extractors such as `Path`, `Query`, `Json` and `State` already do
+   = note: for your own extractor, implement `DocInput` for it, or wrap it in one of the documented extractors
+   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
    = help: the following other types implement trait `DocInput`:
              Auth<C>
              ConnectInfo<T>

@@ -9,7 +9,7 @@ With the `ts` feature (on by default), axum-autodoc renders a TypeScript client 
 
 ## Get the client
 
-The client is always served at `/client.ts`. Move it with `.client_path(Some("/sdk.ts"))` or turn it off with `.client_path(None)`. This sets the default path out loud:
+The client is served at `/client.ts` by default. Move it with `.client_path(Some("/sdk.ts"))` or turn it off with `.client_path(None)`. This sets the default path out loud:
 
 ```rust
 OpenApi::new()
@@ -32,7 +32,11 @@ fn openapi() -> OpenApi {
 }
 ```
 
-`export_ts` writes the file in debug builds only, every time the router is finished. `finish` prints an export error and keeps serving; `try_finish` returns it.
+`export_ts` writes the file in debug builds only, every time the router is finished. `.export_in_release(true)` lets it run in release builds too, which is how CI exports the client from an optimized build ([Production](/guide/production)); it applies to `export_spec` as well. `finish` prints an export error and keeps serving; `try_finish` returns it as `FinishError::Export`.
+
+::: warning Without the `ts` feature
+A build with `default-features = false` has no client: `/client.ts` answers `404`, `typescript_client` does not exist and `export_ts(..)` fails when the router is finished in a debug build or with `.export_in_release(true)`, with "no client renderer is configured" (`try_finish` returns it, `finish` prints it); a release build without `export_in_release` skips the export silently. Turn `ts` back on to get any of them.
+:::
 
 ## Use it
 

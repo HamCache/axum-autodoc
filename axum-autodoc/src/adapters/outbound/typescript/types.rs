@@ -156,6 +156,14 @@ pub fn property_key(name: &str) -> String {
     }
 }
 
+pub fn literal_key(name: &str) -> String {
+    if name == "__proto__" {
+        "[\"__proto__\"]".to_string()
+    } else {
+        property_key(name)
+    }
+}
+
 pub fn string_literal(text: &str) -> String {
     serde_json::Value::String(text.to_string()).to_string()
 }

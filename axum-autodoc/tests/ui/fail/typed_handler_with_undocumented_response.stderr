@@ -1,0 +1,28 @@
+error[E0277]: this typed handler cannot be documented
+  --> tests/ui/fail/typed_handler_with_undocumented_response.rs:26:46
+   |
+26 |     let _ = ApiRouter::<()>::new().typed_get(find_user);
+   |                                    --------- ^^^^^^^^^ the typed path, every argument and the return type must be documented
+   |                                    |
+   |                                    required by a bound introduced by this call
+   |
+   = help: the trait `DocTypedHandler<UserPath, _>` is not implemented for fn item `fn(UserPath) -> impl Future<Output = Protobuf> {find_user}`
+   = note: the first argument must be a `TypedPath` type, and one other argument or the return type is not documented; the compiler cannot say which
+   = note: document an argument by implementing `DocInput` for it, and a response by implementing `DocOutput` for it, wrapping it in `Documented`, or, with the `macros` feature, `#[api(response(.., body = ..))]`
+   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
+note: required by a bound in `axum_autodoc::adapters::inbound::http::typed_routing::<impl ApiRouter<S>>::typed_get`
+  --> src/adapters/inbound/http/typed_routing.rs
+   |
+   |                   H: Handler<T, S> + DocTypedHandler<P, D>,
+   |                                      ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `axum_autodoc::adapters::inbound::http::typed_routing::<impl ApiRouter<S>>::typed_get`
+...
+   |   impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+   | /     typed_fns! {
+   | |         typed_get => Get, get,
+   | |         typed_post => Post, post,
+   | |         typed_put => Put, put,
+...  |
+   | |         typed_connect => Connect, connect,
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `typed_fns` (in Nightly builds, run with -Z macro-backtrace for more info)

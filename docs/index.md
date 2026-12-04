@@ -108,7 +108,7 @@ Only the two marked lines were written by hand, in <code>#[api]</code> and the g
 <section aria-labelledby="routes">
 
 <SectionHead id="routes" title="Three routes, zero setup">
-Call <code>.openapi(..)</code> on the router and these are served next to your API, on the same paths as <code>@elysiajs/openapi</code>.
+Finish the router and these are served next to your API, on the same paths as <code>@elysiajs/openapi</code>. <code>.openapi(..)</code> is only for changing the title, version or paths. They are public in release builds too: see <a href="/guide/production">Production</a>. New here? <a href="/guide/examples">Examples</a> lists every runnable program and <a href="/guide/troubleshooting">Troubleshooting</a> covers the errors you may meet first.
 </SectionHead>
 
 <RouteChips />
@@ -189,16 +189,28 @@ Each call returns a union built from the statuses that route can really return. 
 <template #left>
 
 ```rust
-let app = ApiRouter::new()
-    .openapi(openapi())
-    .group("/users", |users| {
-        users
-            .tag("Users")
-            .get("/", list_users)
-            .post("/", create_user)
-            .get("/{id}", find_user)
-    })
-    .try_finish(state)?;
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+    let state = AppState {
+        jwt: JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
+            validation.set_audience(&["user-api"]);
+            validation.set_issuer(&["https://auth.example.com"]);
+        }),
+        api_key: ExpectedApiKey(
+            std::env::var("API_KEY").map_err(|_| "set API_KEY to the key clients must send")?,
+        ),
+    };
+
+    Ok(ApiRouter::new()
+        .openapi(openapi())
+        .group("/users", |users| {
+            users
+                .tag("Users")
+                .get("/", list_users)
+                .post("/", create_user)
+                .get("/{id}", find_user)
+        })
+        .try_finish(state)?)
+}
 ```
 
 </template>
@@ -222,6 +234,8 @@ else if (user.status === 404) user.error.value.message;
 
 </template>
 </Split>
+
+The router's `state` holds the JWT keys and the expected API key; `AppState` is defined in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L53-L68) and `ExpectedApiKey` in [`examples/readme.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/readme.rs#L163).
 
 </section>
 

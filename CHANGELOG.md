@@ -6,9 +6,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-04
+
+A patch release: startup at 1,000 routes goes from about 45 s to under 0.3 s on a loaded machine, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment), and handlers and routers are written the same way.
+
+### Security
+
+- `JwtKeys` now rejects a token whose `nbf` is more than 60 seconds in the future. It was accepted before. Tokens without `nbf` and tokens past their `nbf` are unaffected, and the rejection is the existing 401 `invalid token`. The 60 s leeway is one setting for `exp` and `nbf`.
+- A token whose `nbf` claim is malformed (not a number) is now rejected with the same 401 too; 0.3.4 accepted it.
+- The default Scalar and Swagger scripts and the Swagger stylesheet on the docs page carry `integrity` (sha384) and `crossorigin` attributes, so a tampered CDN file is refused by the browser. A custom `.cdn(..)` or `.version(..)` keeps the markup it had, since its bytes are unknown.
+
+### Added
+
+- Compile errors that say what is wrong. A handler whose argument or return type is not documented used to fail with a bare "the trait bound ... is not satisfied" naming traits you never wrote. `DocInput`, `DocOutput`, `DocHandler` and `DocTypedHandler` now carry `#[diagnostic::on_unimplemented]` messages, in the disabled build too: they name the type or say which part of the handler is at fault, list the usual fixes and link the new troubleshooting page.
+- The spec, the docs page and the TypeScript client are served with a strong `ETag` computed once at `finish` and `Cache-Control: no-cache`, and a matching `If-None-Match` gets `304` with no body, so a reload does not download the document again.
+- New pages in the guide: troubleshooting, production, performance, adding the crate to an existing axum app, migrating from utoipa and aide, upgrading from 0.2, the error format, an index of the examples and a glossary. The compile-time switch moves from Advanced to Production, and the production page says the docs routes are public by default in release builds and how to protect or disable them.
+- The guide's accuracy and completeness fixes: your own 400 and 401 body (`BodyRejection`, `InputRejection`, `RequestRejection::document`, `RejectionKind`, `RequestIssue`), the `DocContext` methods that were missing, the defaults with no `.openapi(..)`, more coverage rows, run commands for the `errors`, `inputs` and `responses` examples, the `AXUM_AUTODOC_ENABLED` parsing, memory when raising `DefaultBodyLimit`, and a comparison page that adds rovo and axum-auto-openapi and says when to pick utoipa or aide instead. The axum-extra types that cannot be documented without enabling more axum-extra features are listed in the coverage table with a workaround.
+- Rustdoc: one crate-level document, tested, with intra-doc links and a full example replaces the README on docs.rs, and examples are added on `ApiRouter::group`, `guard`, `nest`, `merge`, `finish`, `document`, `map_router`, `SocketConnection::recv` and `send`, `SocketError` and every exported error type.
+- Guide text for what the crate already did: a slimmer build with `default-features = false` (no `/client.ts`, no `#[api]`, and what `export_ts` then says), the 64 MiB default message size of a socket with the advice to set `max_message_size`, the memory an `Upload<T>` holds while raising `DefaultBodyLimit`, and the `users` example's four environment variables.
+- The README opens with `examples/hello.rs`: two plain handlers with no annotations, an `ApiRouter` and `main`, then the URL to open. `#[api]` follows as optional polish, install names the four `cargo add` lines (garde and jwt are "add when you need them"), and the README gains a stability note (from 0.3 on, a breaking change comes with a deprecation cycle first) and a paragraph on how the crate is built and proven. Every example gains a `// Run:` line.
+
 ### Changed
 
+- Startup is no longer quadratic. `finish()` at 1,000 routes took about 45 s (0.3.4); it now takes 0.12 to 0.21 s, measured on a machine of 4 CPUs under load, and `document()` at 1,000 routes about 50 to 65 ms. The TypeScript client's revivers are rendered in a single scan, schema refs resolve through an index and the registry is no longer cloned, the client is rendered only when a client route or `export_ts` asks for it and then once, and `embed_spec` and `test_client` no longer do their work twice. Every document and client has the same bytes as before.
+- A property or route segment named `__proto__` in the TypeScript client is a computed key in object literals, so it sets a field instead of the prototype. Every other key keeps its bytes.
+- Per-request work is lighter: `Headers<T>` of two fields goes from 16 allocations and 1,143 B to 7 and 418 B, `Cookies<T>` pre-sizes its buffers, `Upload<T>` checks the multipart prefix without copying the content type, and `Auth<C>` decodes the borrowed token in place, from 9 allocations to 7, as many as calling `jsonwebtoken` directly. The crate-private service, token and port types that path used are gone; no public item changed.
+- Compile time: the route-registration functions that were generic over the handler are a thin generic head over a non-generic tail, which cuts the LLVM lines of a 50-route crate by about a tenth, and `axum-autodoc-macros` builds on syn 3, so syn 2 leaves the default dependency tree.
+- The trybuild snapshots change on purpose, because the compile-error messages do. The documents and clients they pin do not.
+- The dependency floors are the versions the crate builds on: `axum` 0.8.4 (earlier 0.8.x lack `Router::reset_fallback`), axum-extra with its `routing` feature (0.12.0 to 0.12.2 fail without it), and `tower`, `tower-layer`, `tower-service`, `serde`, `serde_json`, `thiserror`, `bytes`, `chrono` and `proc-macro2` raised to the first versions that resolve and compile. A lockfile on an older version gets a resolvable upgrade instead of a build error inside the crate.
+- The crates.io description starts with "OpenAPI for axum".
+- The MSRV stays 1.89.
+- Repository only: CI gains a minimal-versions job (`-Z direct-minimal-versions` on Rust 1.89), cargo-deny, cargo-semver-checks against the latest release, read-only permissions and dependabot, and a release needs a passing CI run on its sha. `perf.yml` fails when `finish()` at 1,000 routes reaches 2 s, and `sri.yml` fetches the pinned default Scalar and Swagger files weekly and on changes to the docs page and fails unless their hashes match the integrity constants. CI also starts `hello` and fetches its docs page and document.
+- Repository only: `bench/` is a standalone crate, outside the published packages, that generates 10, 100 and 1,000 routes, flat and nested, and prints the median `finish()` and `document()` times. New tests hold the per-request allocation counts (`Headers<T>` of two fields 7, `Cookies<T>` 6, `Auth<Claims>` 7, the spec route 13) with dhat in testing mode, add thirteen proptest properties for tokens, headers, cookies and client names (the last compiled with `tsc --strict`, skipped when `tsc` is not installed), and keep the README block equal to `examples/hello.rs`.
+- Repository only: `document_compat` serves each example on a port the test picks and fails on a bind or serve error, where it used fixed ports 3001 to 3008 and dropped the bind error, so a busy port could make it read another server's document. Each served example builds its router in `fn app()` and `main` binds the same port as before, so `cargo run --example` is unchanged.
 - Repository only: the document compatibility fixtures are one JSON file per test file (38 files, each an object keyed by `{test_name}.{document|served}.{n}`) instead of one file per pinned document (616 files). Each entry is still compared byte for byte, key order included, and `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT` work as before. Both crates now exclude `/tests/`, anchored to the package root, so a nested `tests/` folder elsewhere stays in the package.
+- CONTRIBUTING explains `AXUM_AUTODOC_CAPTURE_COMPAT` and `AXUM_AUTODOC_RECAPTURE_COMPAT`, the startup bench, the property and allocation tests and the `fn app()` shape.
+
+### Fixed
+
+- The guide's inaccurate statements: Swagger's `.cdn(..)` takes a base URL, the auth page said the rejection body never varies though a missing and an invalid token differ, the home page said routes need `.openapi(..)` though they are served by default, the architecture page said "single crate" and left out `routing`, three Redocly versions disagreed, `typescript-client.md` left out `export_in_release`, `error-responses.md` had no frontmatter, the `finish` row left out the serialize and route-conflict errors, `openapi_version` is documented as supporting 3.0.x to 3.2.x only, and the README's "any 0.8.x" now reads 0.8.4 or later.
 
 ## [0.3.4] - 2026-12-02
 
@@ -236,7 +272,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/HamCache/axum-autodoc/compare/v0.3.1...v0.3.2

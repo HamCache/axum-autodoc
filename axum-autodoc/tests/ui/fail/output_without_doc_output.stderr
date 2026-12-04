@@ -1,14 +1,17 @@
-error[E0277]: the trait bound `Protobuf: DocOutput` is not satisfied
+error[E0277]: `Protobuf` cannot be documented as a response
   --> tests/ui/fail/output_without_doc_output.rs:15:14
    |
 15 |     output::<Protobuf>();
-   |              ^^^^^^^^ unsatisfied trait bound
+   |              ^^^^^^^^ this return type has no response documentation
    |
 help: the trait `DocOutput` is not implemented for `Protobuf`
   --> tests/ui/fail/output_without_doc_output.rs:4:1
    |
  4 | struct Protobuf;
    | ^^^^^^^^^^^^^^^
+   = note: a handler's return type is documented when it implements `DocOutput`; `Json<T>`, `StatusCode`, `String`, `Html<T>` and tuples of them already do
+   = note: for your own response type, document it by implementing `DocOutput` for it, or by returning it wrapped in `Documented`; with the `macros` feature, `#[api(response(.., body = ..))]` documents it
+   = note: the troubleshooting page lists a fix for each case: https://axum-autodoc.hamcache.work/guide/troubleshooting
    = help: the following other types implement trait `DocOutput`:
              ()
              (T,)

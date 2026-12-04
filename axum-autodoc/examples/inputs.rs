@@ -1,3 +1,4 @@
+// Run: `cargo run -p axum-autodoc --example inputs --features extra,multipart`, then open http://127.0.0.1:3008/openapi
 use axum::Json;
 use axum::extract::multipart::Multipart;
 use axum::extract::rejection::{JsonRejection, PathRejection};
@@ -142,11 +143,9 @@ async fn nested(prefix: NestedPath) -> String {
     prefix.as_str().to_string()
 }
 
-#[tokio::main]
-#[allow(clippy::print_stdout)]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
     let inner = ApiRouter::new().get("/prefix", nested);
-    let app = ApiRouter::new()
+    Ok(ApiRouter::new()
         .openapi(OpenApi::new().title("Inputs").version("1.0.0"))
         .post("/raw-bodies/form", raw_form)
         .post("/raw-bodies/multipart", multipart)
@@ -165,7 +164,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get("/request/version", version)
         .get("/request/matched", matched)
         .nest("/request/nested", inner)
-        .try_finish(())?;
+        .try_finish(())?)
+}
+
+#[tokio::main]
+#[allow(clippy::print_stdout)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app = app()?;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3008").await?;
     println!("docs page: http://127.0.0.1:3008/openapi");

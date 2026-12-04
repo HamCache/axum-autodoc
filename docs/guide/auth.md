@@ -28,7 +28,7 @@ impl FromRef<AppState> for JwtKeys {
 }
 ```
 
-`JwtKeys::hs256(secret)` builds HMAC keys and `jwt.sign(&claims)` issues a token. `JwtKeys::hmac(secret, algorithm)` picks HS384 or HS512.
+`JwtKeys::hs256(secret)` builds HMAC keys and `jwt.sign(&claims)` issues a token. `JwtKeys::hmac(secret, algorithm)` picks HS384 or HS512. An empty secret is refused with `InvalidJwtSecret`, and a real one is at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2); the short secrets in the examples are there to keep them short.
 
 ## Asymmetric keys
 
@@ -62,7 +62,11 @@ cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
 
 ## Check who the token is for
 
-The default `Validation` checks the signature and `exp`, but not who the token is for. Set the audience and issuer you expect:
+A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).
+
+A token whose `nbf` is in the future is refused. Before 0.3.5 it was accepted, and a malformed `nbf` claim is refused now too; both answer the usual `401` with `invalid token`. A token signed with another algorithm than the key's and one with no `exp` are refused as well, and so is one whose `aud` or `iss` does not match what you set.
+
+The default `Validation` does not know who the token is for, and it checks `aud` anyway: with no audience set, a token that carries an `aud` claim (the usual token of an identity provider) is refused with `401` and `invalid token`. Set the audience and issuer you expect with `with_validation` and `validation.set_audience(..)`; if you do not want `aud` checked at all, set `validation.validate_aud = false` there instead:
 
 ```rust
 let state = AppState {
@@ -96,7 +100,7 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
 | valid bearer token                           | claims    | `Some(claims)`    |
 | no `Authorization` header                    | `401`     | `None`            |
 | a scheme other than `Bearer`                 | `401`     | `None`            |
-| invalid or expired bearer token              | `401`     | `401`             |
+| invalid, expired or not yet valid bearer token | `401`   | `401`             |
 
 ## What gets documented
 
@@ -104,7 +108,7 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
 - `security: [{ bearerAuth: [] }]` on routes with `Auth<C>`,
 - `security: [{}, { bearerAuth: [] }]` on routes with `Option<Auth<C>>` and nothing that requires security (a route that also takes `Auth<C>`, in either order, gets `[{ bearerAuth: [] }]`),
 - an explicit `security: []` on every public route once any route needs auth,
-- the `401` response.
+- the `401` response, with the [`RequestRejection`](/guide/error-responses#the-400-and-401-body) body.
 
 ## How security requirements combine
 
@@ -136,8 +140,12 @@ async fn me_keyed(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
 
 A public route keeps `security: []`.
 
-::: info Nothing leaks
-Missing and invalid tokens get `401` with `WWW-Authenticate: Bearer` and the same body whatever the reason, so the response never says why a token was refused.
+::: info What the `401` says
+Every refusal is `401` with `WWW-Authenticate: Bearer` and a [`RequestRejection`](/guide/error-responses#the-400-and-401-body) body whose `error` is `unauthorized`. The one issue's `message` tells a missing token from a bad one: `missing credentials` when there is no usable `Authorization: Bearer ..` header, and `invalid token` for any other failure (bad signature, expired, not yet valid, wrong audience, malformed claims). The verifier's own reason is never sent, so the response does not say why a token was refused. The full body is in [Error format](/guide/error-format).
+
+```json
+{ "error": "unauthorized", "issues": [{ "path": "", "message": "invalid token" }] }
+```
 :::
 
 ## Security schemes
