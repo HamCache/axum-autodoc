@@ -106,7 +106,10 @@
           ],
           "dependsOn": [],
           "tests": "R14",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1,
+          "reason": "no code: none of the eight types is reachable through the enabled axum-extra features (Q2); coverage rows in build/r14-coverage.md"
         },
         "compat-ports": {
           "files": [
@@ -351,6 +354,11 @@
           "tag": "builder · extra-impls · try 1",
           "event": "start",
           "at": "2026-12-04T01:28:34.724Z"
+        },
+        {
+          "tag": "builder · extra-impls · try 1",
+          "event": "end",
+          "at": "2026-12-04T01:30:48.441Z"
         }
       ],
       "rounds": {},
