@@ -1,0 +1,16 @@
+Fix the own-property revivers' __proto__ and byte-identity gaps
+
+A oneOf variant told apart by a required key __proto__ used
+reviveVariants, and "__proto__" in value is true for every object, so
+the variant matched a response without the key. Such a variant now
+uses reviveOwnVariants.
+
+runtime_own.ts was appended whenever the client text contained
+"reviveOwn", so an operation description with that word changed the
+client's bytes. The renderer now reports whether it chose an
+own-property helper, and only that appends the file. An object is
+checked for inherited names among its revived fields only.
+
+Every router document the tests pin now also renders its TypeScript
+client and checks that a client without an inherited name ends its
+runtime with runtime.ts and calls no own-property helper.
