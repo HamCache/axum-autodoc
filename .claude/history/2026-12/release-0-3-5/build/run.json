@@ -324,6 +324,16 @@
           "tag": "builder · publish-once · try 1",
           "event": "end",
           "at": "2026-12-04T01:22:52.338Z"
+        },
+        {
+          "tag": "builder · generic-registration · try 1",
+          "event": "end",
+          "at": "2026-12-04T01:24:36.490Z"
+        },
+        {
+          "tag": "builder · ts-client · try 2",
+          "event": "end",
+          "at": "2026-12-04T01:25:22.037Z"
         }
       ],
       "rounds": {},
@@ -357,6 +367,11 @@
           "q": "Load over twice the CPUs at the ts-client try 2 start (lead's choice)",
           "recommend": "Hold new builders",
           "answer": "Started ts-client try 2 and schema-registry anyway: 4 builders is the CPU count, the load figure was taken right after a merge suite ended and lags, and ts-client and schema-registry are what the startup bench waits on."
+        },
+        {
+          "q": "Lead's choice: ts-client found that runtime.ts reviveObject tests 'key in value', true for an inherited __proto__. Change runtime.ts?",
+          "recommend": "No in this release: changing runtime.ts changes every generated client's bytes (D2), and the path is reached only by a date field named __proto__, which the emitted reviver keys now guard. Listed in implemented.html Still open.",
+          "answer": "lead: not changed; recorded as still open"
         }
       ]
     }
