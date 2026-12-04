@@ -1,0 +1,2047 @@
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+new file mode 100644
+index 0000000..c7ecf5e
+--- /dev/null
++++ b/.github/dependabot.yml
+@@ -0,0 +1,10 @@
++version: 2
++updates:
++  - package-ecosystem: cargo
++    directory: /
++    schedule:
++      interval: weekly
++  - package-ecosystem: github-actions
++    directory: /
++    schedule:
++      interval: weekly
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a7ae67e..9cbf58b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -5,6 +5,9 @@ on:
+     branches: [main]
+   pull_request:
+ 
++permissions:
++  contents: read
++
+ env:
+   CARGO_TERM_COLOR: always
+   RUSTFLAGS: -D warnings
+@@ -96,6 +99,15 @@ jobs:
+         env:
+           JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
+           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
++      - name: hello serves the docs page and the document
++        run: |
++          cargo build -p axum-autodoc --example hello
++          target/debug/examples/hello &
++          server=$!
++          for i in $(seq 1 50); do curl -sf http://localhost:3000/openapi > /dev/null && break; sleep 0.2; done
++          curl -sf http://localhost:3000/openapi > /dev/null
++          curl -sf http://localhost:3000/openapi/json | grep -q '"/users/{id}"'
++          kill "$server"
+       - name: Examples build under their required features alone
+         run: |
+           cargo check -p axum-autodoc --example event_stream --no-default-features --features macros,sse
+@@ -243,3 +255,32 @@ jobs:
+             exit 1
+           fi
+       - run: cargo publish --workspace --dry-run
++
++  minimal-versions:
++    runs-on: ubuntu-latest
++    env:
++      RUSTUP_TOOLCHAIN: "1.89"
++    steps:
++      - uses: actions/checkout@v5
++      - uses: dtolnay/rust-toolchain@nightly
++      - uses: dtolnay/rust-toolchain@1.89
++      - uses: Swatinem/rust-cache@v2
++      - name: Resolve every direct dependency to its declared minimum
++        run: cargo +nightly update -Z direct-minimal-versions
++      - run: cargo check --workspace --all-features --all-targets
++
++  deny:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v5
++      - uses: EmbarkStudios/cargo-deny-action@v2
++
++  semver:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v5
++      - uses: dtolnay/rust-toolchain@1.100
++      - uses: obi1kenobi/cargo-semver-checks-action@v2
++        with:
++          baseline-version: 0.3.4
++          feature-group: all-features
+diff --git a/.github/workflows/perf.yml b/.github/workflows/perf.yml
+new file mode 100644
+index 0000000..bfd1711
+--- /dev/null
++++ b/.github/workflows/perf.yml
+@@ -0,0 +1,29 @@
++name: Perf
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: perf-${{ github.ref }}
++  cancel-in-progress: true
++
++env:
++  CARGO_TERM_COLOR: always
++
++jobs:
++  startup:
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    steps:
++      - uses: actions/checkout@v5
++      - uses: dtolnay/rust-toolchain@1.100
++      - uses: Swatinem/rust-cache@v2
++        with:
++          workspaces: bench
++      - name: finish() at 1,000 routes stays under 2 s in a release build
++        run: cargo run --release --manifest-path bench/Cargo.toml -- --max-finish-ms 2000
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index f01671e..b976b58 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -15,7 +15,26 @@ permissions:
+   contents: write
+ 
+ jobs:
++  ci-passed:
++    runs-on: ubuntu-latest
++    permissions:
++      actions: read
++      contents: read
++    steps:
++      - name: CI succeeded for the commit being released
++        env:
++          GH_TOKEN: ${{ github.token }}
++          REF: ${{ inputs.ref }}
++        run: |
++          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)"
++          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
++          if [ "$passed" -eq 0 ]; then
++            echo "::error::no successful CI run for $sha; wait for CI to pass on $REF before releasing"
++            exit 1
++          fi
++
+   release:
++    needs: ci-passed
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v5
+diff --git a/.github/workflows/sri.yml b/.github/workflows/sri.yml
+new file mode 100644
+index 0000000..1f7baf1
+--- /dev/null
++++ b/.github/workflows/sri.yml
+@@ -0,0 +1,32 @@
++name: SRI
++
++on:
++  push:
++    branches: [main]
++    paths:
++      - axum-autodoc/src/adapters/outbound/docs_page.rs
++      - bench/check-sri.sh
++      - .github/workflows/sri.yml
++  pull_request:
++    paths:
++      - axum-autodoc/src/adapters/outbound/docs_page.rs
++      - bench/check-sri.sh
++      - .github/workflows/sri.yml
++  schedule:
++    - cron: "17 5 * * 1"
++
++permissions:
++  contents: read
++
++concurrency:
++  group: sri-${{ github.ref }}
++  cancel-in-progress: true
++
++jobs:
++  hashes:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@v5
++      - name: Pinned CDN files match the integrity hashes in docs_page.rs
++        run: bench/check-sri.sh
+diff --git a/README.md b/README.md
+index dec90aa..4c1d804 100644
+--- a/README.md
++++ b/README.md
+@@ -15,14 +15,54 @@ axum counterpart of Elysia's OpenAPI plugin and Eden Treaty. Handlers stay plain
+ functions. The docs, the validation errors, the security requirements and the client
+ are all inferred from their signatures.
+ 
+-> Status: `0.3`. The API may still change before `1.0`. Upgrading from 0.2? The
+-> [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) lists every breaking change with its fix.
++> Stability: from `0.3` on, a breaking change comes with a deprecation cycle first, and
++> releases are less frequent. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
++> lists every change, and the breaking ones of 0.3 with their fix for anyone upgrading from 0.2.
+ 
+ **[Documentation](https://axum-autodoc.hamcache.work/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
+ 
+-The snippet below is taken from the examples in
+-[`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
+-which CI compiles.
++A complete program. Plain handlers, no annotations:
++
++```rust
++use axum::{Json, extract::Path};
++use axum_autodoc::ApiRouter;
++use schemars::JsonSchema;
++use serde::Serialize;
++
++#[derive(Serialize, JsonSchema)]
++struct User {
++    id: u32,
++    name: &'static str,
++}
++
++async fn list_users() -> Json<Vec<User>> {
++    Json(vec![User { id: 1, name: "Ann" }])
++}
++
++async fn get_user(Path(id): Path<u32>) -> Json<User> {
++    Json(User { id, name: "Ann" })
++}
++
++#[tokio::main]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = ApiRouter::new()
++        .get("/users", list_users)
++        .get("/users/{id}", get_user)
++        .finish(());
++    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
++    axum::serve(listener, app).await?;
++    Ok(())
++}
++```
++
++Run it and open <http://localhost:3000/openapi>. The page lists both routes, with their
++parameters and response shapes read from the handler signatures. The program is
++[`examples/hello.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/hello.rs),
++which CI runs.
++
++`#[api]` is optional polish for summaries, descriptions and tags. This snippet comes from
++the [examples](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples),
++which CI compiles:
+ 
+ ```rust
+ #[api(summary = "Find a user")]
+@@ -58,17 +98,25 @@ let app = ApiRouter::new()
+ 
+ ## Install
+ 
+-```toml
+-[dependencies]
+-axum-autodoc = { version = "0.3", features = ["garde", "jwt"] }
+-schemars = "1"
+-garde = { version = "0.23", features = ["derive", "email"] }
++```sh
++cargo add axum-autodoc schemars
++cargo add axum
++cargo add tokio --features full
++cargo add serde --features derive
+ ```
+ 
+-`schemars` derives the schemas and `garde` the validation rules in your own crate; enable
+-the `garde` features your rules use (`email`, `url`, `pattern`, …). Types from other crates
+-need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff02`, `uuid1`,
+-`url2`, `rust_decimal1` or `bytes1`.
++`schemars` derives the schemas in your own crate. Add `garde` when you want validation
++rules, and the `garde` and `jwt` features of `axum-autodoc` when you use `Body<T>`,
++`Query<T>`, `Params<T>` or `Auth<C>`:
++
++```sh
++cargo add axum-autodoc --features garde,jwt
++cargo add garde --features derive,email
++```
++
++Types from other crates need the matching `schemars` feature in your own `Cargo.toml`:
++`chrono04`, `jiff02`, `uuid1`, `url2`, `rust_decimal1` or `bytes1`. Enable the `garde`
++features your rules use (`email`, `url`, `pattern`, …).
+ 
+ | Feature  | Default | Adds                                                |
+ | -------- | :-----: | --------------------------------------------------- |
+@@ -86,7 +134,7 @@ need the matching `schemars` feature in your own `Cargo.toml`: `chrono04`, `jiff
+ 
+ | Needs                | Supported                                                         |
+ | -------------------- | ----------------------------------------------------------------- |
+-| axum                 | 0.8 (`axum = "0.8"`, so any 0.8.x)                                |
++| axum                 | 0.8.4 or later 0.8 (`Router::reset_fallback` first appears in 0.8.4) |
+ | axum-extra           | 0.12, behind the `extra` feature                                  |
+ | Rust                 | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
+ | OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead, each a valid document (3.0 gets its own Schema Object) |
+@@ -119,6 +167,16 @@ and [`examples/users`](https://github.com/HamCache/axum-autodoc/tree/main/axum-a
+ is a complete service. The docs site's [compatibility page](https://axum-autodoc.hamcache.work/guide/compatibility) lists every
+ supported version.
+ 
++## How it is built and proven
++
++Every change passes `cargo fmt`, `cargo clippy -D warnings`, the tests in each feature
++combination on its own and in the build with the documentation switched off, a
++warning-free `cargo doc`, a minimal-versions build, the MSRV (1.89), `cargo-deny` and
++`cargo-semver-checks` against the last release. Wire tests check the real HTTP behavior
++against the generated document, and fixtures pin every example's document and client
++byte for byte. A startup benchmark (`perf.yml`) fails when `finish()` at 1,000 routes reaches
++2 s, and a check (`sri.yml`) keeps the pinned CDN integrity hashes honest.
++
+ ## Minimum supported Rust version
+ 
+ Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog.
+diff --git a/axum-autodoc/examples/api_surface.rs b/axum-autodoc/examples/api_surface.rs
+index 30ef888..ca2ef5e 100644
+--- a/axum-autodoc/examples/api_surface.rs
++++ b/axum-autodoc/examples/api_surface.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example api_surface --all-features`; it checks the document and exits, serving nothing
+ use axum::Json;
+ use axum::body::Body as HttpBody;
+ use axum::extract::{Path, Request};
+diff --git a/axum-autodoc/examples/errors.rs b/axum-autodoc/examples/errors.rs
+index 8978b94..bff616e 100644
+--- a/axum-autodoc/examples/errors.rs
++++ b/axum-autodoc/examples/errors.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example errors`, then open http://127.0.0.1:3007/openapi
+ use axum::body::Bytes;
+ use axum::extract::rejection::{
+     BytesRejection, ExtensionRejection, FormRejection, JsonRejection, MatchedPathRejection,
+@@ -297,9 +298,7 @@ async fn cancel(Path(id): Path<u32>) -> Result<Json<User>, OrderError> {
+     }
+ }
+ 
+-#[tokio::main]
+-#[allow(clippy::print_stdout)]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+     let app = ApiRouter::new()
+         .openapi(OpenApi::new().title("Errors").version("1.0.0"))
+         .get("/axum/{id}", axum_result)
+@@ -339,7 +338,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         .get("/extra/optional-query", optional_query_rejection)
+         .post("/extra/form", extra_form_rejection);
+ 
+-    let app = app.try_finish(())?;
++    Ok(app.try_finish(())?)
++}
++
++#[tokio::main]
++#[allow(clippy::print_stdout)]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3007").await?;
+     println!("docs page: http://127.0.0.1:3007/openapi");
+diff --git a/axum-autodoc/examples/event_stream.rs b/axum-autodoc/examples/event_stream.rs
+index 403c3a9..eab86be 100644
+--- a/axum-autodoc/examples/event_stream.rs
++++ b/axum-autodoc/examples/event_stream.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example event_stream --features sse`, then open http://127.0.0.1:3002/openapi
+ use axum::extract::State;
+ use axum::response::Sse;
+ use axum::response::sse::{Event, KeepAlive};
+@@ -70,17 +71,21 @@ async fn publish_forever(events: Sender<UserEvent>) {
+     }
+ }
+ 
+-#[tokio::main]
+-#[allow(clippy::print_stdout)]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+     let (events, _) = broadcast::channel(64);
+     tokio::spawn(publish_forever(events.clone()));
+ 
+-    let app = ApiRouter::new()
++    Ok(ApiRouter::new()
+         .openapi(OpenApi::new().title("Event stream API").version("1.0.0"))
+         .get("/events", user_events)
+         .get("/raw-events", raw_user_events)
+-        .try_finish(AppState { events })?;
++        .try_finish(AppState { events })?)
++}
++
++#[tokio::main]
++#[allow(clippy::print_stdout)]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3002").await?;
+     println!("docs page: http://127.0.0.1:3002/openapi");
+diff --git a/axum-autodoc/examples/hello.rs b/axum-autodoc/examples/hello.rs
+new file mode 100644
+index 0000000..e925659
+--- /dev/null
++++ b/axum-autodoc/examples/hello.rs
+@@ -0,0 +1,30 @@
++// Run: `cargo run -p axum-autodoc --example hello`, then open http://localhost:3000/openapi
++use axum::{Json, extract::Path};
++use axum_autodoc::ApiRouter;
++use schemars::JsonSchema;
++use serde::Serialize;
++
++#[derive(Serialize, JsonSchema)]
++struct User {
++    id: u32,
++    name: &'static str,
++}
++
++async fn list_users() -> Json<Vec<User>> {
++    Json(vec![User { id: 1, name: "Ann" }])
++}
++
++async fn get_user(Path(id): Path<u32>) -> Json<User> {
++    Json(User { id, name: "Ann" })
++}
++
++#[tokio::main]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = ApiRouter::new()
++        .get("/users", list_users)
++        .get("/users/{id}", get_user)
++        .finish(());
++    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
++    axum::serve(listener, app).await?;
++    Ok(())
++}
+diff --git a/axum-autodoc/examples/inputs.rs b/axum-autodoc/examples/inputs.rs
+index 1a4cb3b..f9143d1 100644
+--- a/axum-autodoc/examples/inputs.rs
++++ b/axum-autodoc/examples/inputs.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example inputs --features extra,multipart`, then open http://127.0.0.1:3008/openapi
+ use axum::Json;
+ use axum::extract::multipart::Multipart;
+ use axum::extract::rejection::{JsonRejection, PathRejection};
+@@ -142,11 +143,9 @@ async fn nested(prefix: NestedPath) -> String {
+     prefix.as_str().to_string()
+ }
+ 
+-#[tokio::main]
+-#[allow(clippy::print_stdout)]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+     let inner = ApiRouter::new().get("/prefix", nested);
+-    let app = ApiRouter::new()
++    Ok(ApiRouter::new()
+         .openapi(OpenApi::new().title("Inputs").version("1.0.0"))
+         .post("/raw-bodies/form", raw_form)
+         .post("/raw-bodies/multipart", multipart)
+@@ -165,7 +164,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         .get("/request/version", version)
+         .get("/request/matched", matched)
+         .nest("/request/nested", inner)
+-        .try_finish(())?;
++        .try_finish(())?)
++}
++
++#[tokio::main]
++#[allow(clippy::print_stdout)]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3008").await?;
+     println!("docs page: http://127.0.0.1:3008/openapi");
+diff --git a/axum-autodoc/examples/jwt_keys.rs b/axum-autodoc/examples/jwt_keys.rs
+index 5827e3f..94c5fa6 100644
+--- a/axum-autodoc/examples/jwt_keys.rs
++++ b/axum-autodoc/examples/jwt_keys.rs
+@@ -1,3 +1,4 @@
++// Run: `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client`; it issues and verifies a token, serving nothing
+ use axum::Json;
+ use axum::extract::FromRef;
+ use axum::http::StatusCode;
+diff --git a/axum-autodoc/examples/readme.rs b/axum-autodoc/examples/readme.rs
+index d4c8dcc..e9e5598 100644
+--- a/axum-autodoc/examples/readme.rs
++++ b/axum-autodoc/examples/readme.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example readme --features garde,jwt`, then open http://127.0.0.1:3001/openapi
+ use axum::Json;
+ use axum::extract::{FromRef, FromRequestParts, Path};
+ use axum::http::StatusCode;
+@@ -513,8 +514,7 @@ fn openapi() -> OpenApi {
+         .export_ts("web/api.ts")
+ }
+ 
+-#[tokio::main]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
+     let state = AppState {
+         jwt: JwtKeys::hs256(b"change-me")?.with_validation(|validation| {
+             validation.set_audience(&["user-api"]);
+@@ -525,7 +525,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         ),
+     };
+ 
+-    let app = ApiRouter::new()
++    Ok(ApiRouter::new()
+         .openapi(openapi())
+         .get("/health", health)
+         .get("/me", me)
+@@ -550,7 +550,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         })
+         .get("/profile", profile)
+         .get("/profile/settings", profile_settings)
+-        .try_finish(state)?;
++        .try_finish(state)?)
++}
++
++#[tokio::main]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3001").await?;
+     axum::serve(listener, app).await?;
+diff --git a/axum-autodoc/examples/responses.rs b/axum-autodoc/examples/responses.rs
+index 0167fce..53e91fd 100644
+--- a/axum-autodoc/examples/responses.rs
++++ b/axum-autodoc/examples/responses.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example responses --features extra`, then open http://127.0.0.1:3006/openapi
+ use axum::Form;
+ use axum::Json;
+ use axum::body::Bytes;
+@@ -343,10 +344,8 @@ async fn maintenance() -> Maintenance {
+     }
+ }
+ 
+-#[tokio::main]
+-#[allow(clippy::print_stdout)]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+-    let app = ApiRouter::new()
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    Ok(ApiRouter::new()
+         .openapi(OpenApi::new().title("Responses").version("1.0.0"))
+         .get("/parts/optional-header", optional_header)
+         .get("/parts/extension", with_extension)
+@@ -389,7 +388,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         .get("/by-hand/accepted", accepted)
+         .get("/by-hand/served-by", served_by)
+         .get("/by-hand/maintenance", maintenance)
+-        .try_finish(())?;
++        .try_finish(())?)
++}
++
++#[tokio::main]
++#[allow(clippy::print_stdout)]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3006").await?;
+     println!("docs page: http://127.0.0.1:3006/openapi");
+diff --git a/axum-autodoc/examples/typed_paths.rs b/axum-autodoc/examples/typed_paths.rs
+index a71ba8c..ac60339 100644
+--- a/axum-autodoc/examples/typed_paths.rs
++++ b/axum-autodoc/examples/typed_paths.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example typed_paths --features extra`, then open http://127.0.0.1:3005/openapi
+ use axum::Json;
+ use axum_autodoc::{ApiRouter, OpenApi, api};
+ use axum_extra::routing::TypedPath;
+@@ -43,14 +44,18 @@ async fn show_in_shop(ShopItem { shop, id }: ShopItem) -> Json<Item> {
+     })
+ }
+ 
+-#[tokio::main]
+-#[allow(clippy::print_stdout)]
+-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+-    let app = ApiRouter::new()
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    Ok(ApiRouter::new()
+         .openapi(OpenApi::new().title("Typed paths").version("1.0.0"))
+         .typed_get(show)
+         .typed_get(show_in_shop)
+-        .try_finish(())?;
++        .try_finish(())?)
++}
++
++#[tokio::main]
++#[allow(clippy::print_stdout)]
++async fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3005").await?;
+     println!("docs page: http://127.0.0.1:3005/openapi");
+diff --git a/axum-autodoc/examples/upload.rs b/axum-autodoc/examples/upload.rs
+index 50e1245..5a3d23b 100644
+--- a/axum-autodoc/examples/upload.rs
++++ b/axum-autodoc/examples/upload.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example upload --features multipart`, then open http://127.0.0.1:3004/openapi
+ use axum::Json;
+ use axum_autodoc::{ApiRouter, File, OpenApi, Status, Upload, api};
+ use garde::Validate;
+@@ -31,13 +32,17 @@ pub async fn upload_avatar(Upload(form): Upload<NewAvatar>) -> Status<201, Json<
+     }))
+ }
+ 
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    Ok(ApiRouter::new()
++        .openapi(OpenApi::new().title("Upload API").version("1.0.0"))
++        .post("/avatar", upload_avatar)
++        .try_finish(())?)
++}
++
+ #[tokio::main]
+ #[allow(clippy::print_stdout)]
+ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+-    let app = ApiRouter::new()
+-        .openapi(OpenApi::new().title("Upload API").version("1.0.0"))
+-        .post("/avatar", upload_avatar)
+-        .try_finish(())?;
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3004").await?;
+     println!("docs page: http://127.0.0.1:3004/openapi");
+diff --git a/axum-autodoc/examples/users/main.rs b/axum-autodoc/examples/users/main.rs
+index 51da131..afb895f 100644
+--- a/axum-autodoc/examples/users/main.rs
++++ b/axum-autodoc/examples/users/main.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example users --all-features`, then open http://localhost:3000/openapi (the environment variables PORT, JWT_SECRET and EXPORT_TS set the port, the secret and where the TypeScript client is written)
+ mod adapters;
+ mod application;
+ mod domain;
+diff --git a/axum-autodoc/examples/websocket.rs b/axum-autodoc/examples/websocket.rs
+index 1be31ce..66f108d 100644
+--- a/axum-autodoc/examples/websocket.rs
++++ b/axum-autodoc/examples/websocket.rs
+@@ -1,3 +1,4 @@
++// Run: `cargo run -p axum-autodoc --example websocket --features ws`, then open http://127.0.0.1:3003/openapi
+ use axum_autodoc::error::SocketError;
+ use axum_autodoc::{ApiRouter, OpenApi, Socket, SocketConnection, SocketUpgrade, api};
+ use schemars::JsonSchema;
+@@ -41,13 +42,17 @@ async fn converse(mut connection: SocketConnection<ChatIn, ChatOut>) {
+     }
+ }
+ 
++fn app() -> Result<axum::Router, Box<dyn std::error::Error>> {
++    Ok(ApiRouter::new()
++        .openapi(OpenApi::new().title("Chat API").version("1.0.0"))
++        .get("/chat", chat)
++        .try_finish(())?)
++}
++
+ #[tokio::main]
+ #[allow(clippy::print_stdout)]
+ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+-    let app = ApiRouter::new()
+-        .openapi(OpenApi::new().title("Chat API").version("1.0.0"))
+-        .get("/chat", chat)
+-        .try_finish(())?;
++    let app = app()?;
+ 
+     let listener = tokio::net::TcpListener::bind("127.0.0.1:3003").await?;
+     println!("docs page: http://127.0.0.1:3003/openapi");
+diff --git a/axum-autodoc/tests/allocations.rs b/axum-autodoc/tests/allocations.rs
+new file mode 100644
+index 0000000..1d181c2
+--- /dev/null
++++ b/axum-autodoc/tests/allocations.rs
+@@ -0,0 +1,162 @@
++#![allow(clippy::unwrap_used, clippy::panic)]
++
++use std::future::Future;
++use std::pin::pin;
++use std::task::{Context, Poll, Waker};
++
++#[global_allocator]
++static ALLOC: dhat::Alloc = dhat::Alloc;
++
++fn poll_ready<F: Future>(future: F) -> F::Output {
++    let mut future = pin!(future);
++    let mut cx = Context::from_waker(Waker::noop());
++    match future.as_mut().poll(&mut cx) {
++        Poll::Ready(output) => output,
++        Poll::Pending => panic!("the future was not ready on its first poll"),
++    }
++}
++
++fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
++    let before = dhat::HeapStats::get().total_blocks;
++    let output = call();
++    let after = dhat::HeapStats::get().total_blocks;
++    (after - before, output)
++}
++
++#[cfg(feature = "garde")]
++mod extractors {
++    use super::{blocks, poll_ready};
++    use axum::extract::FromRequestParts;
++    use axum::http::Request;
++    use axum::http::request::Parts;
++    use axum_autodoc::{Cookies, Headers};
++    use garde::Validate;
++    use schemars::JsonSchema;
++    use serde::Deserialize;
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Client {
++        #[serde(rename = "x-request-id")]
++        #[garde(length(min = 3))]
++        request_id: String,
++        #[serde(rename = "x-tenant")]
++        #[garde(length(min = 2))]
++        tenant: String,
++    }
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Session {
++        #[garde(length(min = 2))]
++        sid: String,
++        #[garde(range(min = 1))]
++        theme: Option<u32>,
++    }
++
++    fn parts(header: &str, value: &str) -> Parts {
++        Request::get("/")
++            .header(header, value)
++            .header("x-tenant", "acme")
++            .body(())
++            .unwrap()
++            .into_parts()
++            .0
++    }
++
++    pub fn headers() -> u64 {
++        let mut warm = parts("x-request-id", "abc");
++        drop(poll_ready(Headers::<Client>::from_request_parts(&mut warm, &())).unwrap());
++        let mut parts = parts("x-request-id", "abc");
++        let (count, result) =
++            blocks(|| poll_ready(Headers::<Client>::from_request_parts(&mut parts, &())));
++        drop(result.unwrap());
++        count
++    }
++
++    pub fn cookies() -> u64 {
++        let mut warm = parts("cookie", "sid=ab; theme=2");
++        drop(poll_ready(Cookies::<Session>::from_request_parts(&mut warm, &())).unwrap());
++        let mut parts = parts("cookie", "sid=ab; theme=2");
++        let (count, result) =
++            blocks(|| poll_ready(Cookies::<Session>::from_request_parts(&mut parts, &())));
++        drop(result.unwrap());
++        count
++    }
++}
++
++#[cfg(feature = "jwt")]
++mod auth {
++    use super::{blocks, poll_ready};
++    use axum::extract::FromRequestParts;
++    use axum::http::Request;
++    use axum_autodoc::{Auth, JwtKeys};
++    use serde::{Deserialize, Serialize};
++
++    #[derive(Serialize, Deserialize)]
++    struct Claims {
++        sub: String,
++        exp: u64,
++    }
++
++    pub fn auth() -> u64 {
++        let keys = JwtKeys::hs256(b"test-secret").unwrap();
++        let token = keys
++            .sign(&Claims {
++                sub: "ann".into(),
++                exp: 4_102_444_800,
++            })
++            .unwrap();
++        let prepare = || {
++            Request::get("/")
++                .header("authorization", format!("Bearer {token}"))
++                .body(())
++                .unwrap()
++                .into_parts()
++                .0
++        };
++        let mut warm = prepare();
++        drop(poll_ready(Auth::<Claims>::from_request_parts(&mut warm, &keys)).unwrap());
++        let mut parts = prepare();
++        let (count, result) =
++            blocks(|| poll_ready(Auth::<Claims>::from_request_parts(&mut parts, &keys)));
++        drop(result.unwrap());
++        count
++    }
++}
++
++#[cfg(not(autodoc_disabled))]
++mod docs {
++    use super::{blocks, poll_ready};
++    use axum::body::Body;
++    use axum::http::{Request, StatusCode};
++    use axum_autodoc::ApiRouter;
++    use tower::ServiceExt;
++
++    async fn ping() -> &'static str {
++        "ok"
++    }
++
++    pub fn spec_route() -> u64 {
++        let app = ApiRouter::new().get("/ping", ping).finish(());
++        let request = || Request::get("/openapi/json").body(Body::empty()).unwrap();
++        let warm = poll_ready(app.clone().oneshot(request())).unwrap();
++        assert_eq!(warm.status(), StatusCode::OK);
++        let prepared = request();
++        let (count, response) = blocks(|| poll_ready(app.clone().oneshot(prepared)));
++        assert_eq!(response.unwrap().status(), StatusCode::OK);
++        count
++    }
++}
++
++#[test]
++fn allocation_counts_hold() {
++    let _profiler = dhat::Profiler::builder().testing().build();
++    #[cfg(feature = "garde")]
++    {
++        assert_eq!(extractors::headers(), 7, "Headers<T> with two fields");
++        assert_eq!(extractors::cookies(), 6, "Cookies<T> with two fields");
++    }
++    #[cfg(feature = "jwt")]
++    assert_eq!(auth::auth(), 7, "Auth<Claims>");
++    #[cfg(not(autodoc_disabled))]
++    assert_eq!(docs::spec_route(), 13, "a request to the spec route");
++}
+diff --git a/axum-autodoc/tests/docs_routes_cache.rs b/axum-autodoc/tests/docs_routes_cache.rs
+new file mode 100644
+index 0000000..c16ec99
+--- /dev/null
++++ b/axum-autodoc/tests/docs_routes_cache.rs
+@@ -0,0 +1,160 @@
++#![cfg(not(autodoc_disabled))]
++#![allow(clippy::unwrap_used)]
++
++use axum::Router;
++use axum::body::Body;
++use axum::http::header::{CACHE_CONTROL, ETAG, IF_NONE_MATCH};
++use axum::http::{HeaderMap, Method, Request, StatusCode};
++use axum_autodoc::ApiRouter;
++use http_body_util::BodyExt;
++use tower::ServiceExt;
++
++async fn ping() -> &'static str {
++    "pong"
++}
++
++fn app() -> Router {
++    ApiRouter::new().get("/ping", ping).finish(())
++}
++
++struct Reply {
++    status: StatusCode,
++    headers: HeaderMap,
++    body: String,
++}
++
++async fn send(app: &Router, request: Request<Body>) -> Reply {
++    let response = app.clone().oneshot(request).await.unwrap();
++    let status = response.status();
++    let headers = response.headers().clone();
++    let bytes = response.into_body().collect().await.unwrap().to_bytes();
++    Reply {
++        status,
++        headers,
++        body: String::from_utf8(bytes.to_vec()).unwrap(),
++    }
++}
++
++async fn conditional(app: &Router, uri: &str, method: Method, none_match: Option<&str>) -> Reply {
++    let mut request = Request::builder().method(method).uri(uri);
++    if let Some(value) = none_match {
++        request = request.header(IF_NONE_MATCH, value);
++    }
++    send(app, request.body(Body::empty()).unwrap()).await
++}
++
++#[cfg(feature = "ts")]
++const DOCS_ROUTES: &[&str] = &["/openapi/json", "/openapi", "/client.ts"];
++#[cfg(not(feature = "ts"))]
++const DOCS_ROUTES: &[&str] = &["/openapi/json", "/openapi"];
++
++#[tokio::test]
++async fn first_get_carries_a_quoted_etag_and_no_cache() {
++    let app = app();
++    for uri in DOCS_ROUTES.iter().copied() {
++        let reply = conditional(&app, uri, Method::GET, None).await;
++        assert_eq!(reply.status, StatusCode::OK, "{uri}");
++        let etag = reply.headers.get(ETAG).unwrap().to_str().unwrap();
++        assert!(
++            etag.len() > 2 && etag.starts_with('"') && etag.ends_with('"'),
++            "{uri}: {etag}"
++        );
++        assert_eq!(
++            reply.headers.get(CACHE_CONTROL).unwrap(),
++            "no-cache",
++            "{uri}"
++        );
++        assert!(!reply.body.is_empty(), "{uri}");
++    }
++}
++
++#[tokio::test]
++async fn matching_if_none_match_answers_304_without_a_body() {
++    let app = app();
++    for uri in DOCS_ROUTES.iter().copied() {
++        let first = conditional(&app, uri, Method::GET, None).await;
++        let etag = first
++            .headers
++            .get(ETAG)
++            .unwrap()
++            .to_str()
++            .unwrap()
++            .to_string();
++        let reply = conditional(&app, uri, Method::GET, Some(&etag)).await;
++        assert_eq!(reply.status, StatusCode::NOT_MODIFIED, "{uri}");
++        assert_eq!(reply.body, "", "{uri}");
++        assert_eq!(
++            reply.headers.get(ETAG).unwrap().to_str().unwrap(),
++            etag,
++            "{uri}"
++        );
++        assert_eq!(
++            reply.headers.get(CACHE_CONTROL).unwrap(),
++            "no-cache",
++            "{uri}"
++        );
++    }
++}
++
++#[tokio::test]
++async fn list_weak_and_star_validators_match() {
++    let app = app();
++    let first = conditional(&app, "/openapi/json", Method::GET, None).await;
++    let etag = first
++        .headers
++        .get(ETAG)
++        .unwrap()
++        .to_str()
++        .unwrap()
++        .to_string();
++    for value in [
++        format!("\"other\", {etag}"),
++        format!("W/{etag}"),
++        "*".to_string(),
++    ] {
++        let reply = conditional(&app, "/openapi/json", Method::GET, Some(&value)).await;
++        assert_eq!(reply.status, StatusCode::NOT_MODIFIED, "{value}");
++    }
++}
++
++#[tokio::test]
++async fn a_different_etag_answers_200_with_the_body() {
++    let app = app();
++    for uri in DOCS_ROUTES.iter().copied() {
++        let first = conditional(&app, uri, Method::GET, None).await;
++        let reply = conditional(&app, uri, Method::GET, Some("\"stale\"")).await;
++        assert_eq!(reply.status, StatusCode::OK, "{uri}");
++        assert_eq!(reply.body, first.body, "{uri}");
++        assert_eq!(reply.headers.get(ETAG), first.headers.get(ETAG), "{uri}");
++    }
++}
++
++#[tokio::test]
++async fn etag_changes_with_the_content_and_is_stable_across_builds() {
++    let other = ApiRouter::new().get("/other", ping).finish(());
++    let a = conditional(&app(), "/openapi/json", Method::GET, None).await;
++    let b = conditional(&app(), "/openapi/json", Method::GET, None).await;
++    let c = conditional(&other, "/openapi/json", Method::GET, None).await;
++    assert_eq!(a.headers.get(ETAG), b.headers.get(ETAG));
++    assert_ne!(a.headers.get(ETAG), c.headers.get(ETAG));
++}
++
++#[tokio::test]
++async fn head_keeps_working() {
++    let app = app();
++    for uri in DOCS_ROUTES.iter().copied() {
++        let get = conditional(&app, uri, Method::GET, None).await;
++        let head = conditional(&app, uri, Method::HEAD, None).await;
++        assert_eq!(head.status, StatusCode::OK, "{uri}");
++        assert_eq!(head.body, "", "{uri}");
++        assert_eq!(head.headers.get(ETAG), get.headers.get(ETAG), "{uri}");
++        let head = conditional(
++            &app,
++            uri,
++            Method::HEAD,
++            get.headers.get(ETAG).and_then(|v| v.to_str().ok()),
++        )
++        .await;
++        assert_eq!(head.status, StatusCode::NOT_MODIFIED, "{uri}");
++    }
++}
+diff --git a/axum-autodoc/tests/document_compat.rs b/axum-autodoc/tests/document_compat.rs
+index 414b884..b01837f 100644
+--- a/axum-autodoc/tests/document_compat.rs
++++ b/axum-autodoc/tests/document_compat.rs
+@@ -45,35 +45,48 @@ mod application;
+ #[path = "../examples/users/domain/mod.rs"]
+ mod domain;
+ 
++use std::future::Future;
+ use std::io::{Read, Write};
+-use std::net::TcpStream;
+-use std::time::{Duration, Instant};
+-
+-fn serve_and_fetch(port: u16, serve: fn()) -> String {
+-    std::thread::spawn(serve);
+-    let deadline = Instant::now() + Duration::from_secs(120);
+-    loop {
+-        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
+-            let request =
+-                "GET /openapi/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+-            stream.write_all(request.as_bytes()).unwrap();
+-            let mut raw = String::new();
+-            stream.read_to_string(&mut raw).unwrap();
+-            let (head, body) = raw.split_once("\r\n\r\n").unwrap();
+-            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+-            assert!(!head.to_ascii_lowercase().contains("chunked"), "{head}");
+-            return body.to_string();
+-        }
+-        assert!(
+-            Instant::now() < deadline,
+-            "the example did not listen on port {port}"
+-        );
+-        std::thread::sleep(Duration::from_millis(50));
++use std::net::{SocketAddr, TcpListener, TcpStream};
++
++type Built = Result<axum::Router, Box<dyn std::error::Error>>;
++
++fn serve_and_fetch(app: impl Future<Output = Built> + Send + 'static) -> String {
++    let runtime = tokio::runtime::Builder::new_multi_thread()
++        .worker_threads(1)
++        .enable_all()
++        .build()
++        .unwrap();
++    let listener = runtime
++        .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
++        .unwrap();
++    let address = listener.local_addr().unwrap();
++    let server = runtime.spawn(async move {
++        let app = app.await.unwrap();
++        axum::serve(
++            listener,
++            app.into_make_service_with_connect_info::<SocketAddr>(),
++        )
++        .await
++        .unwrap();
++    });
++    let mut stream = TcpStream::connect(address).unwrap();
++    let request = "GET /openapi/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
++    stream.write_all(request.as_bytes()).unwrap();
++    let mut raw = String::new();
++    let read = stream.read_to_string(&mut raw);
++    if server.is_finished() {
++        runtime.block_on(server).unwrap();
+     }
++    read.unwrap();
++    let (head, body) = raw.split_once("\r\n\r\n").unwrap();
++    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
++    assert!(!head.to_ascii_lowercase().contains("chunked"), "{head}");
++    body.to_string()
+ }
+ 
+ macro_rules! served_example {
+-    ($name:ident, $file:literal, $port:literal) => {
++    ($name:ident, $file:literal, $app:expr) => {
+         mod $name {
+             #![allow(
+                 dead_code,
+@@ -85,38 +98,62 @@ macro_rules! served_example {
+             )]
+             include!(concat!("../examples/", $file));
+ 
+-            pub fn serve() {
+-                let _ = main();
++            pub async fn build() -> super::Built {
++                $app
+             }
+         }
+ 
+         #[test]
+         fn $name() {
+-            common::pin_text(&serve_and_fetch($port, $name::serve));
++            common::pin_text(&serve_and_fetch($name::build()));
+         }
+     };
+ }
+ 
+ #[cfg(all(feature = "macros", feature = "sse"))]
+-served_example!(event_stream_example, "event_stream.rs", 3002);
++served_example!(event_stream_example, "event_stream.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "ws"))]
+-served_example!(websocket_example, "websocket.rs", 3003);
++served_example!(websocket_example, "websocket.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "multipart"))]
+-served_example!(upload_example, "upload.rs", 3004);
++served_example!(upload_example, "upload.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "extra"))]
+-served_example!(typed_paths_example, "typed_paths.rs", 3005);
++served_example!(typed_paths_example, "typed_paths.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "extra"))]
+-served_example!(responses_example, "responses.rs", 3006);
++served_example!(responses_example, "responses.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
+-served_example!(errors_example, "errors.rs", 3007);
++served_example!(errors_example, "errors.rs", app());
+ 
+ #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
+-served_example!(inputs_example, "inputs.rs", 3008);
++served_example!(inputs_example, "inputs.rs", app());
++
++#[cfg(all(feature = "macros", feature = "sse"))]
++#[test]
++fn a_busy_old_port_is_not_the_servers_port() {
++    if let Ok(decoy) = TcpListener::bind("127.0.0.1:3002") {
++        std::thread::spawn(move || {
++            for stream in decoy.incoming() {
++                let mut stream = stream.unwrap();
++                let mut seen = [0u8; 1024];
++                let _ = stream.read(&mut seen);
++                let body = "{\"decoy\":true}";
++                let reply = format!(
++                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
++                    body.len()
++                );
++                stream.write_all(reply.as_bytes()).unwrap();
++            }
++        });
++    }
++
++    let served = serve_and_fetch(event_stream_example::build());
++
++    assert!(served.contains("Event stream API"), "{served}");
++}
+ 
+ #[cfg(all(feature = "macros", feature = "garde", feature = "jwt", feature = "ts"))]
+ mod readme {
+@@ -130,8 +167,8 @@ mod readme {
+     )]
+     include!("../examples/readme.rs");
+ 
+-    pub fn serve() {
+-        let _ = main();
++    pub async fn build() -> super::Built {
++        app()
+     }
+ }
+ 
+@@ -139,7 +176,7 @@ mod readme {
+ #[test]
+ fn readme_example() {
+     if std::env::var_os("API_KEY").is_some() {
+-        common::pin_text(&serve_and_fetch(3001, readme::serve));
++        common::pin_text(&serve_and_fetch(readme::build()));
+         return;
+     }
+     let scratch = std::env::temp_dir().join(format!("axum-autodoc-compat-{}", std::process::id()));
+diff --git a/axum-autodoc/tests/properties.rs b/axum-autodoc/tests/properties.rs
+new file mode 100644
+index 0000000..13e9519
+--- /dev/null
++++ b/axum-autodoc/tests/properties.rs
+@@ -0,0 +1,481 @@
++#![allow(clippy::unwrap_used, clippy::panic)]
++
++use axum::http::HeaderValue;
++use proptest::prelude::*;
++
++fn runtime() -> tokio::runtime::Runtime {
++    tokio::runtime::Builder::new_current_thread()
++        .build()
++        .unwrap()
++}
++
++fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
++    prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
++        HeaderValue::from_bytes(bytes).is_ok()
++    })
++}
++
++#[cfg(feature = "jwt")]
++mod bearer {
++    use super::{header_bytes, runtime};
++    use axum::Json;
++    use axum::body::Body;
++    use axum::extract::FromRef;
++    use axum::http::{HeaderValue, Request, StatusCode};
++    use axum_autodoc::{ApiRouter, Auth, JwtKeys};
++    use proptest::prelude::*;
++    use serde::{Deserialize, Serialize};
++    use tower::ServiceExt;
++
++    #[derive(Serialize, Deserialize)]
++    struct Claims {
++        sub: String,
++        exp: u64,
++    }
++
++    #[derive(Clone)]
++    struct AppState {
++        jwt: JwtKeys,
++    }
++
++    impl FromRef<AppState> for JwtKeys {
++        fn from_ref(state: &AppState) -> Self {
++            state.jwt.clone()
++        }
++    }
++
++    async fn me(Auth(claims): Auth<Claims>) -> Json<String> {
++        Json(claims.sub)
++    }
++
++    fn keys() -> JwtKeys {
++        JwtKeys::hs256(b"property-secret").unwrap()
++    }
++
++    fn token() -> String {
++        keys()
++            .sign(&Claims {
++                sub: "ann".into(),
++                exp: 4_102_444_800,
++            })
++            .unwrap()
++    }
++
++    fn app() -> axum::Router {
++        ApiRouter::new()
++            .get("/me", me)
++            .finish(AppState { jwt: keys() })
++    }
++
++    fn status_of(value: &HeaderValue) -> StatusCode {
++        let request = Request::get("/me")
++            .header("authorization", value)
++            .body(Body::empty())
++            .unwrap();
++        runtime().block_on(async { app().oneshot(request).await.unwrap().status() })
++    }
++
++    fn scheme_in_any_case() -> impl Strategy<Value = String> {
++        prop::collection::vec(any::<bool>(), 6).prop_map(|upper| {
++            "bearer"
++                .chars()
++                .zip(upper)
++                .map(|(c, up)| if up { c.to_ascii_uppercase() } else { c })
++                .collect()
++        })
++    }
++
++    fn is_bearer(scheme: &str) -> bool {
++        scheme.eq_ignore_ascii_case("bearer")
++    }
++
++    proptest! {
++        #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(48) })]
++
++        #[test]
++        fn a_bearer_scheme_in_any_case_with_spaces_around_a_valid_token_is_accepted(
++            scheme in scheme_in_any_case(),
++            before in 1usize..5,
++            after in 0usize..5,
++        ) {
++            let header = format!("{scheme}{}{}{}", " ".repeat(before), token(), " ".repeat(after));
++            let status = status_of(&HeaderValue::from_str(&header).unwrap());
++            prop_assert_eq!(status, StatusCode::OK, "{:?}", header);
++        }
++
++        #[test]
++        fn a_valid_token_under_another_scheme_is_rejected(
++            scheme in "[A-Za-z]{1,8}",
++            spaces in 1usize..4,
++        ) {
++            prop_assume!(!is_bearer(&scheme));
++            let header = format!("{scheme}{}{}", " ".repeat(spaces), token());
++            let status = status_of(&HeaderValue::from_str(&header).unwrap());
++            prop_assert_eq!(status, StatusCode::UNAUTHORIZED, "{:?}", header);
++        }
++
++        #[test]
++        fn a_bare_token_or_an_empty_credential_is_rejected(
++            scheme in scheme_in_any_case(),
++            spaces in 0usize..5,
++        ) {
++            for header in [token(), format!("{scheme}{}", " ".repeat(spaces))] {
++                let status = status_of(&HeaderValue::from_str(&header).unwrap());
++                prop_assert_eq!(status, StatusCode::UNAUTHORIZED, "{:?}", header);
++            }
++        }
++
++        #[test]
++        fn arbitrary_header_bytes_are_rejected_without_a_panic(bytes in header_bytes()) {
++            let value = HeaderValue::from_bytes(&bytes).unwrap();
++            prop_assert_eq!(status_of(&value), StatusCode::UNAUTHORIZED);
++        }
++
++        #[test]
++        fn bytes_after_the_scheme_are_rejected_without_a_panic(
++            scheme in scheme_in_any_case(),
++            bytes in header_bytes(),
++        ) {
++            let mut raw = format!("{scheme} ").into_bytes();
++            raw.extend(bytes);
++            let value = HeaderValue::from_bytes(&raw).unwrap();
++            prop_assert_eq!(status_of(&value), StatusCode::UNAUTHORIZED);
++        }
++    }
++}
++
++#[cfg(feature = "garde")]
++mod inputs {
++    use super::{header_bytes, runtime};
++    use axum::extract::FromRequestParts;
++    use axum::http::HeaderValue;
++    use axum::http::request::Parts;
++    use axum_autodoc::{Cookies, Headers};
++    use garde::Validate;
++    use proptest::prelude::*;
++    use schemars::JsonSchema;
++    use serde::Deserialize;
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Mixed {
++        #[serde(rename = "X-Request-Id")]
++        #[garde(length(min = 1))]
++        request_id: String,
++        #[serde(rename = "x-Tenant")]
++        #[garde(length(min = 1))]
++        tenant: String,
++    }
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Clash {
++        #[serde(rename = "X-Id", default)]
++        #[garde(skip)]
++        upper: Option<String>,
++        #[serde(rename = "x-id", default)]
++        #[garde(skip)]
++        lower: Option<String>,
++    }
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Flat {
++        #[serde(rename = "x-tenant")]
++        #[garde(length(min = 1))]
++        tenant: String,
++        #[serde(flatten)]
++        #[garde(skip)]
++        #[allow(dead_code)]
++        rest: std::collections::HashMap<String, String>,
++    }
++
++    #[derive(Deserialize, Validate, JsonSchema)]
++    struct Session {
++        #[serde(default)]
++        #[garde(skip)]
++        session: Option<String>,
++    }
++
++    fn parts(headers: &[(String, Vec<u8>)]) -> Parts {
++        let mut builder = axum::http::Request::get("/");
++        for (name, value) in headers {
++            builder = builder.header(name.as_str(), HeaderValue::from_bytes(value).unwrap());
++        }
++        builder.body(()).unwrap().into_parts().0
++    }
++
++    fn headers_of<T>(headers: &[(String, Vec<u8>)]) -> Result<T, ()>
++    where
++        T: serde::de::DeserializeOwned + Validate + JsonSchema + Send + 'static,
++        T::Context: Default,
++    {
++        let mut parts = parts(headers);
++        runtime().block_on(async {
++            Headers::<T>::from_request_parts(&mut parts, &())
++                .await
++                .map(|Headers(value)| value)
++                .map_err(|_| ())
++        })
++    }
++
++    fn cookies_of(raw: &[u8]) -> Result<Session, ()> {
++        let mut parts = parts(&[("cookie".to_string(), raw.to_vec())]);
++        runtime().block_on(async {
++            Cookies::<Session>::from_request_parts(&mut parts, &())
++                .await
++                .map(|Cookies(value)| value)
++                .map_err(|_| ())
++        })
++    }
++
++    fn in_any_case(name: &'static str) -> impl Strategy<Value = String> {
++        prop::collection::vec(any::<bool>(), name.len()).prop_map(move |upper| {
++            name.chars()
++                .zip(upper)
++                .map(|(c, up)| if up { c.to_ascii_uppercase() } else { c })
++                .collect()
++        })
++    }
++
++    fn value() -> impl Strategy<Value = String> {
++        "[!-~]{1,16}"
++    }
++
++    proptest! {
++        #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(64) })]
++
++        #[test]
++        fn a_header_name_in_any_case_reaches_its_field(
++            id_name in in_any_case("x-request-id"),
++            tenant_name in in_any_case("x-tenant"),
++            id in value(),
++            tenant in value(),
++        ) {
++            let found = headers_of::<Mixed>(&[
++                (id_name, id.clone().into_bytes()),
++                (tenant_name, tenant.clone().into_bytes()),
++            ]);
++            let found = found.map_err(|()| TestCaseError::fail("rejected"))?;
++            prop_assert_eq!(found.request_id, id);
++            prop_assert_eq!(found.tenant, tenant);
++        }
++
++        #[test]
++        fn the_last_field_wins_when_names_differ_only_in_case(
++            name in in_any_case("x-id"),
++            text in value(),
++        ) {
++            let found = headers_of::<Clash>(&[(name, text.clone().into_bytes())]);
++            let found = found.map_err(|()| TestCaseError::fail("rejected"))?;
++            prop_assert_eq!(found.upper, None);
++            prop_assert_eq!(found.lower, Some(text));
++        }
++
++        #[test]
++        fn bytes_in_an_undeclared_header_never_reject(
++            other in "x-[a-z]{1,8}",
++            bytes in header_bytes(),
++        ) {
++            prop_assume!(other != "x-request-id" && other != "x-tenant");
++            let found = headers_of::<Mixed>(&[
++                ("x-request-id".to_string(), b"r1".to_vec()),
++                ("x-tenant".to_string(), b"acme".to_vec()),
++                (other, bytes),
++            ]);
++            prop_assert!(found.is_ok());
++        }
++
++        #[test]
++        fn bytes_in_an_undeclared_header_never_reject_a_flattened_map(
++            other in "x-[a-z]{1,8}",
++            bytes in header_bytes(),
++        ) {
++            prop_assume!(other != "x-tenant");
++            let found = headers_of::<Flat>(&[
++                ("x-tenant".to_string(), b"acme".to_vec()),
++                (other, bytes),
++            ]);
++            let found = found.map_err(|()| TestCaseError::fail("rejected"))?;
++            prop_assert_eq!(found.tenant, "acme");
++        }
++
++        #[test]
++        fn arbitrary_cookie_bytes_never_panic(bytes in header_bytes()) {
++            let _ = cookies_of(&bytes);
++        }
++
++        #[test]
++        fn cookie_strings_made_of_separators_never_panic(raw in "[a-c=; \"]{0,24}") {
++            let _ = cookies_of(raw.as_bytes());
++        }
++
++        #[test]
++        fn a_declared_cookie_is_found_among_others(
++            before in "([a-z]{1,5}=[a-z0-9]{0,5}; ){0,3}",
++            session in "[A-Za-z0-9]{1,12}",
++            after in "(; [a-z]{1,5}=[a-z0-9]{0,5}){0,3}",
++        ) {
++            prop_assume!(!before.contains("session=") && !after.contains("session="));
++            let raw = format!("{before}session={session}{after}");
++            let found = cookies_of(raw.as_bytes()).map_err(|()| TestCaseError::fail("rejected"))?;
++            prop_assert_eq!(found.session, Some(session));
++        }
++    }
++}
++
++#[cfg(all(feature = "ts", not(autodoc_disabled)))]
++mod typescript {
++    use axum_autodoc::openapi::{Document, Info, Json, Method, Operation, Response};
++    use axum_autodoc::typescript_client;
++    use proptest::prelude::*;
++    use std::path::PathBuf;
++    use std::process::Command;
++
++    fn tsc() -> Option<PathBuf> {
++        let local = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../e2e/node_modules/.bin/tsc");
++        let candidates = [local, PathBuf::from("tsc")];
++        candidates.into_iter().find(|candidate| {
++            Command::new(candidate)
++                .arg("--version")
++                .output()
++                .is_ok_and(|out| out.status.success())
++        })
++    }
++
++    fn word() -> impl Strategy<Value = String> {
++        prop_oneof![
++            Just("class".to_string()),
++            Just("delete".to_string()),
++            Just("default".to_string()),
++            Just("__proto__".to_string()),
++            Just("constructor".to_string()),
++            Just("prototype".to_string()),
++            Just("toString".to_string()),
++            Just("Client".to_string()),
++            Just("Ok".to_string()),
++            Just("Date".to_string()),
++            Just("string".to_string()),
++            Just("1st".to_string()),
++            Just("it's".to_string()),
++            Just("say \"hi\"".to_string()),
++            Just("back\\slash".to_string()),
++            Just("ünï-çødé".to_string()),
++            Just("a b".to_string()),
++            Just(String::new()),
++            "\\PC{1,8}",
++            "[A-Za-z0-9_$.-]{1,8}",
++        ]
++    }
++
++    fn segment() -> impl Strategy<Value = String> {
++        word().prop_map(|text| text.replace(['{', '}', '/'], "_"))
++    }
++
++    fn schema_of(properties: &[String]) -> Json {
++        let entries: Vec<(String, Json)> = properties
++            .iter()
++            .enumerate()
++            .map(|(index, name)| {
++                let kind = match index % 3 {
++                    0 => Json::object([("type", Json::string("string"))]),
++                    1 => Json::object([("type", Json::string("integer"))]),
++                    _ => Json::object([
++                        ("type", Json::string("string")),
++                        ("format", Json::string("date-time")),
++                    ]),
++                };
++                (name.clone(), kind)
++            })
++            .collect();
++        Json::object([
++            ("type", Json::string("object")),
++            ("properties", Json::object(entries)),
++        ])
++    }
++
++    fn document_of(types: &[(String, Vec<String>)], segments: &[String]) -> Document {
++        let mut document = Document::new(Info::default());
++        for (name, properties) in types {
++            document
++                .components
++                .schemas
++                .insert(name.clone(), schema_of(properties));
++        }
++        for (index, (name, _)) in types.iter().enumerate() {
++            let segment = segments.get(index).cloned().unwrap_or_default();
++            let schema =
++                Json::object([("$ref", Json::string(format!("#/components/schemas/{name}")))]);
++            let mut operation = Operation::default();
++            operation.add_response(
++                200,
++                Response::with_content("ok", "application/json", schema),
++            );
++            document
++                .paths
++                .entry(format!("/{segment}"))
++                .or_default()
++                .insert(Method::Get, operation);
++        }
++        document
++    }
++
++    fn check(client: &str, tsc: &PathBuf) -> Result<(), String> {
++        let dir = std::env::temp_dir().join(format!(
++            "axum-autodoc-properties-{}-{:?}",
++            std::process::id(),
++            std::thread::current().id()
++        ));
++        std::fs::create_dir_all(&dir).unwrap();
++        std::fs::write(dir.join("api.ts"), client).unwrap();
++        let out = Command::new(tsc)
++            .args([
++                "--strict",
++                "--noEmit",
++                "--target",
++                "ESNext",
++                "--lib",
++                "ESNext,DOM",
++                "api.ts",
++            ])
++            .current_dir(&dir)
++            .output()
++            .unwrap();
++        let _ = std::fs::remove_dir_all(&dir);
++        if out.status.success() {
++            Ok(())
++        } else {
++            Err(String::from_utf8_lossy(&out.stdout).into_owned())
++        }
++    }
++
++    proptest! {
++        #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(12) })]
++
++        #[test]
++        fn a_client_for_any_type_property_and_route_names_passes_tsc_strict(
++            types in prop::collection::vec(
++                (word(), prop::collection::vec(word(), 0..4)),
++                1..4,
++            ),
++            segments in prop::collection::vec(segment(), 3),
++        ) {
++            let Some(tsc) = tsc() else {
++                eprintln!("properties: tsc is not on the PATH or in e2e/node_modules, skipping the TypeScript property");
++                return Ok(());
++            };
++            let mut seen = std::collections::HashSet::new();
++            let types: Vec<(String, Vec<String>)> = types
++                .into_iter()
++                .filter(|(name, _)| seen.insert(name.clone()))
++                .map(|(name, properties)| {
++                    let mut props = std::collections::HashSet::new();
++                    let properties = properties.into_iter().filter(|p| props.insert(p.clone())).collect();
++                    (name, properties)
++                })
++                .collect();
++            let document = document_of(&types, &segments);
++            let client = typescript_client(&document);
++            if let Err(report) = check(&client, &tsc) {
++                return Err(TestCaseError::fail(format!("{report}\n{client}")));
++            }
++        }
++    }
++}
+diff --git a/axum-autodoc/tests/readme_hello.rs b/axum-autodoc/tests/readme_hello.rs
+new file mode 100644
+index 0000000..1854964
+--- /dev/null
++++ b/axum-autodoc/tests/readme_hello.rs
+@@ -0,0 +1,31 @@
++#![allow(clippy::expect_used)]
++
++use std::fs;
++use std::path::Path;
++
++fn first_rust_block(readme: &str) -> String {
++    let start = readme.find("```rust\n").expect("README has no rust block") + "```rust\n".len();
++    let end = start
++        + readme[start..]
++            .find("```")
++            .expect("rust block is not closed");
++    readme[start..end].to_string()
++}
++
++fn without_run_line(source: &str) -> String {
++    source
++        .lines()
++        .skip_while(|line| line.starts_with("//"))
++        .collect::<Vec<_>>()
++        .join("\n")
++        + "\n"
++}
++
++#[test]
++fn readme_first_block_is_the_hello_example() {
++    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
++    let readme = fs::read_to_string(root.join("../README.md")).expect("README.md");
++    let example = fs::read_to_string(root.join("examples/hello.rs")).expect("examples/hello.rs");
++
++    assert_eq!(first_rust_block(&readme), without_run_line(&example));
++}
+diff --git a/bench/Cargo.toml b/bench/Cargo.toml
+new file mode 100644
+index 0000000..379363f
+--- /dev/null
++++ b/bench/Cargo.toml
+@@ -0,0 +1,18 @@
++[package]
++name = "autodoc-startup-bench"
++version = "0.0.0"
++edition = "2024"
++publish = false
++
++[workspace]
++
++[dependencies]
++axum = "0.8"
++axum-autodoc = { path = "../axum-autodoc", features = ["macros", "ts"] }
++chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
++schemars = { version = "1", features = ["chrono04"] }
++serde = { version = "1", features = ["derive"] }
++
++[profile.release.package.autodoc-startup-bench]
++opt-level = 1
++codegen-units = 16
+diff --git a/bench/build.rs b/bench/build.rs
+new file mode 100644
+index 0000000..d544be7
+--- /dev/null
++++ b/bench/build.rs
+@@ -0,0 +1,107 @@
++use std::fmt::Write;
++use std::path::PathBuf;
++
++const ROUTES: usize = 1000;
++const SHARED_TYPES: usize = 50;
++const PART: usize = 100;
++const GROUP: usize = 10;
++
++fn main() {
++    println!("cargo::rerun-if-changed=build.rs");
++    let mut out = String::new();
++    out.push_str(PRELUDE);
++    for j in 0..SHARED_TYPES {
++        let _ = writeln!(
++            out,
++            "#[derive(Serialize, Deserialize, JsonSchema)]\npub struct Inner{j} {{ pub a: i32, pub b: Option<String>, pub c: Vec<u8> }}\n#[derive(Serialize, Deserialize, JsonSchema)]\npub struct Item{j} {{ pub x: Vec<Inner{j}>, pub at: DateTime<Utc>, pub label: String }}"
++        );
++    }
++    for i in 0..ROUTES {
++        let j = i % SHARED_TYPES;
++        let _ = writeln!(
++            out,
++            "#[derive(Deserialize, JsonSchema)]\npub struct Req{i} {{ pub name: String, pub note: Option<String>, pub tags: Vec<String>, pub inner: Inner{j}, pub when: DateTime<Utc> }}\n#[derive(Serialize, JsonSchema)]\npub struct Resp{i} {{ pub id: u64, pub item: Item{j}, pub created: DateTime<Utc>, pub list: Vec<Inner{j}>, pub state: State{i} }}\n#[derive(Serialize, JsonSchema)]\npub enum State{i} {{ Active, Inactive, Pending {{ since: DateTime<Utc> }} }}\n#[derive(Deserialize, JsonSchema)]\npub struct Q{i} {{ pub page: Option<u32>, pub size: Option<u32>, pub q: Option<String> }}"
++        );
++        let handler = match i % 4 {
++            0 => format!(
++                "pub async fn h{i}(Path(_id): Path<u32>, Query(_q): Query<Q{i}>) -> Result<Json<Resp{i}>, AppError> {{ Err(AppError::NotFound) }}"
++            ),
++            1 => format!(
++                "pub async fn h{i}(Json(_b): Json<Req{i}>) -> Result<Json<Resp{i}>, AppError> {{ Err(AppError::Conflict) }}"
++            ),
++            2 => format!(
++                "pub async fn h{i}(Path(_id): Path<u32>, Json(_b): Json<Req{i}>) -> Json<Resp{i}> {{ unimplemented!() }}"
++            ),
++            _ => format!("pub async fn h{i}(Path(_id): Path<u32>) -> NoContent {{ NoContent }}"),
++        };
++        let _ = writeln!(out, "{handler}");
++    }
++    for part in 0..ROUTES / PART {
++        let _ = writeln!(
++            out,
++            "fn part{part}(mut r: ApiRouter, n: usize) -> ApiRouter {{"
++        );
++        for group in 0..PART / GROUP {
++            let base = part * PART + group * GROUP;
++            let _ = writeln!(
++                out,
++                "    if {base} < n {{ r = r.group(\"/g{group}\", |g| {{ let mut g = g.tag(\"T{part}_{group}\");"
++            );
++            for i in base..base + GROUP {
++                let (method, path) = match i % 4 {
++                    0 => ("get", format!("/r{i}/{{id}}")),
++                    1 => ("post", format!("/r{i}")),
++                    2 => ("put", format!("/r{i}/{{id}}")),
++                    _ => ("delete", format!("/r{i}/{{id}}")),
++                };
++                let _ = writeln!(
++                    out,
++                    "        if {i} < n {{ g = g.{method}(\"{path}\", h{i}); }}"
++                );
++            }
++            out.push_str("        g }); }\n");
++        }
++        out.push_str("    r\n}\n");
++    }
++    out.push_str(
++        "pub fn build(n: usize, nested: bool) -> ApiRouter {\n    let mut r = ApiRouter::new();\n",
++    );
++    for part in 0..ROUTES / PART {
++        let base = part * PART;
++        let _ = writeln!(
++            out,
++            "    if {base} < n {{ r = if nested {{ r.nest(\"/v{part}\", part{part}(ApiRouter::new(), n)) }} else {{ part{part}(r, n) }}; }}"
++        );
++    }
++    out.push_str("    r\n}\n");
++    let dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
++    std::fs::write(dir.join("routes.rs"), out).expect("write routes.rs");
++}
++
++const PRELUDE: &str = r#"use axum::Json;
++use axum::extract::{Path, Query};
++use axum::http::StatusCode;
++use axum::response::{IntoResponse, Response};
++use axum_autodoc::{ApiRouter, DocError, NoContent};
++use chrono::{DateTime, Utc};
++use schemars::JsonSchema;
++use serde::{Deserialize, Serialize};
++
++#[derive(Serialize, JsonSchema)]
++pub struct ErrorBody { pub message: String, pub code: Option<u32> }
++
++#[derive(DocError)]
++#[doc_error(body = ErrorBody)]
++pub enum AppError {
++    /// Not found
++    #[doc_error(status = 404)]
++    NotFound,
++    /// Conflict
++    #[doc_error(status = 409)]
++    Conflict,
++}
++
++impl IntoResponse for AppError {
++    fn into_response(self) -> Response { StatusCode::NOT_FOUND.into_response() }
++}
++"#;
+diff --git a/bench/check-sri.sh b/bench/check-sri.sh
+new file mode 100755
+index 0000000..1bc2876
+--- /dev/null
++++ b/bench/check-sri.sh
+@@ -0,0 +1,44 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++source_file="${1:-axum-autodoc/src/adapters/outbound/docs_page.rs}"
++fetch="${SRI_FETCH:-curl --fail --silent --show-error --location --max-time 60}"
++
++constant() {
++  tr -d '\n' < "$source_file" | grep -o "const $1: &str =[[:space:]]*\"[^\"]*\"" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/'
++}
++
++scalar_version=$(constant SCALAR_VERSION)
++swagger_version=$(constant SWAGGER_VERSION)
++scalar_url=$(grep -o 'https://cdn\.jsdelivr\.net/npm/@scalar/api-reference@{}/[^"]*' "$source_file" | head -n 1)
++swagger_base=$(grep -o 'https://unpkg\.com/swagger-ui-dist@{}' "$source_file" | head -n 1)
++swagger_css=$(grep -o '{base}/swagger-ui\.css' "$source_file" | head -n 1)
++swagger_js=$(grep -o '{base}/swagger-ui-bundle\.js' "$source_file" | head -n 1)
++
++status=0
++check() {
++  local name=$1 url=$2 expected actual
++  expected=$(constant "$name")
++  if [ -z "$url" ] || [ -z "$expected" ]; then
++    echo "::error::could not read $name or its URL from $source_file"
++    status=1
++    return
++  fi
++  if ! actual=$($fetch "$url" | openssl dgst -sha384 -binary | openssl base64 -A); then
++    echo "::error::could not fetch $url"
++    status=1
++    return
++  fi
++  if [ "sha384-$actual" = "$expected" ]; then
++    echo "ok   $name  $url"
++  else
++    echo "::error::$name is $expected but $url hashes to sha384-$actual"
++    status=1
++  fi
++}
++
++check SCALAR_SRI "${scalar_url//\{\}/$scalar_version}"
++swagger_root="${swagger_base//\{\}/$swagger_version}"
++check SWAGGER_CSS_SRI "${swagger_css//\{base\}/$swagger_root}"
++check SWAGGER_JS_SRI "${swagger_js//\{base\}/$swagger_root}"
++exit "$status"
+diff --git a/bench/src/main.rs b/bench/src/main.rs
+new file mode 100644
+index 0000000..218326a
+--- /dev/null
++++ b/bench/src/main.rs
+@@ -0,0 +1,133 @@
++#[allow(dead_code, clippy::all)]
++mod routes {
++    include!(concat!(env!("OUT_DIR"), "/routes.rs"));
++}
++
++use std::process::ExitCode;
++use std::time::{Duration, Instant};
++
++const DEFAULT_SIZES: [usize; 3] = [10, 100, 1000];
++const DEFAULT_RUNS: usize = 7;
++const GATED_SIZE: usize = 1000;
++
++struct Options {
++    sizes: Vec<usize>,
++    runs: usize,
++    max_finish_ms: Option<f64>,
++}
++
++struct Row {
++    shape: &'static str,
++    routes: usize,
++    finish_ms: f64,
++    document_ms: f64,
++}
++
++fn parse() -> Result<Options, String> {
++    let mut options = Options {
++        sizes: DEFAULT_SIZES.to_vec(),
++        runs: DEFAULT_RUNS,
++        max_finish_ms: None,
++    };
++    let mut args = std::env::args().skip(1);
++    while let Some(flag) = args.next() {
++        let value = args.next().ok_or(format!("{flag} needs a value"))?;
++        match flag.as_str() {
++            "--sizes" => {
++                options.sizes = value
++                    .split(',')
++                    .map(|size| size.parse::<usize>().map_err(|e| format!("{size}: {e}")))
++                    .collect::<Result<_, _>>()?;
++            }
++            "--runs" => options.runs = value.parse().map_err(|e| format!("{value}: {e}"))?,
++            "--max-finish-ms" => {
++                options.max_finish_ms = Some(value.parse().map_err(|e| format!("{value}: {e}"))?);
++            }
++            _ => return Err(format!("unknown flag {flag}")),
++        }
++    }
++    if options.runs == 0
++        || options
++            .sizes
++            .iter()
++            .any(|&size| size == 0 || size > GATED_SIZE)
++    {
++        return Err(format!(
++            "--runs must be at least 1 and each size 1 to {GATED_SIZE}"
++        ));
++    }
++    Ok(options)
++}
++
++fn millis(duration: Duration) -> f64 {
++    duration.as_secs_f64() * 1e3
++}
++
++fn median(mut samples: Vec<f64>) -> f64 {
++    samples.sort_by(f64::total_cmp);
++    samples[samples.len() / 2]
++}
++
++fn measure(routes: usize, nested: bool, runs: usize) -> Row {
++    let mut finish = Vec::with_capacity(runs);
++    let mut document = Vec::with_capacity(runs);
++    for _ in 0..runs {
++        let api = routes::build(routes, nested);
++        let started = Instant::now();
++        let doc = api.document();
++        document.push(millis(started.elapsed()));
++        drop(doc);
++        drop(api);
++        let api = routes::build(routes, nested);
++        let started = Instant::now();
++        let router = api.finish(());
++        finish.push(millis(started.elapsed()));
++        drop(router);
++    }
++    Row {
++        shape: if nested { "nested" } else { "flat" },
++        routes,
++        finish_ms: median(finish),
++        document_ms: median(document),
++    }
++}
++
++fn main() -> ExitCode {
++    let options = match parse() {
++        Ok(options) => options,
++        Err(message) => {
++            eprintln!("{message}");
++            return ExitCode::from(2);
++        }
++    };
++    println!("shape  routes  finish_ms  document_ms");
++    let mut rows = Vec::new();
++    for nested in [false, true] {
++        for &routes in &options.sizes {
++            let row = measure(routes, nested, options.runs);
++            println!(
++                "{:<6} {:>6} {:>10.2} {:>12.2}",
++                row.shape, row.routes, row.finish_ms, row.document_ms
++            );
++            rows.push(row);
++        }
++    }
++    let Some(limit) = options.max_finish_ms else {
++        return ExitCode::SUCCESS;
++    };
++    let over: Vec<&Row> = rows
++        .iter()
++        .filter(|row| row.routes == GATED_SIZE && row.finish_ms >= limit)
++        .collect();
++    for row in &over {
++        eprintln!(
++            "FAIL: finish() at {} {} routes took {:.0} ms, limit {limit:.0} ms",
++            row.routes, row.shape, row.finish_ms
++        );
++    }
++    if over.is_empty() {
++        ExitCode::SUCCESS
++    } else {
++        ExitCode::FAILURE
++    }
++}
+diff --git a/deny.toml b/deny.toml
+new file mode 100644
+index 0000000..a30e610
+--- /dev/null
++++ b/deny.toml
+@@ -0,0 +1,33 @@
++[graph]
++all-features = true
++
++[advisories]
++version = 2
++yanked = "deny"
++ignore = [
++    { id = "RUSTSEC-2026-0543", reason = "chrono is a dev-dependency only, used by tests and by schemars feature chrono04; no safe upgrade exists" },
++]
++
++[licenses]
++version = 2
++allow = [
++    "MIT",
++    "Apache-2.0",
++    "Apache-2.0 WITH LLVM-exception",
++    "BSD-3-Clause",
++    "BSL-1.0",
++    "ISC",
++    "Unicode-3.0",
++    "Unlicense",
++]
++confidence-threshold = 0.9
++
++[bans]
++multiple-versions = "warn"
++wildcards = "deny"
++allow-wildcard-paths = true
++
++[sources]
++unknown-registry = "deny"
++unknown-git = "deny"
++allow-registry = ["https://github.com/rust-lang/crates.io-index"]

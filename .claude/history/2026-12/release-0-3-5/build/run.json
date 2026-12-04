@@ -512,6 +512,11 @@
           "tag": "builder · property-tests · try 1",
           "event": "end",
           "at": "2026-12-04T02:46:06.552Z"
+        },
+        {
+          "tag": "reviewer · round-1c · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:48:35.587Z"
         }
       ],
       "rounds": {},
