@@ -47,7 +47,7 @@ mod domain;
 
 use std::future::Future;
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 
 type Built = Result<axum::Router, Box<dyn std::error::Error>>;
 
@@ -134,7 +134,7 @@ served_example!(inputs_example, "inputs.rs", app());
 #[cfg(all(feature = "macros", feature = "sse"))]
 #[test]
 fn a_busy_old_port_is_not_the_servers_port() {
-    if let Ok(decoy) = TcpListener::bind("127.0.0.1:3002") {
+    if let Ok(decoy) = std::net::TcpListener::bind("127.0.0.1:3002") {
         std::thread::spawn(move || {
             for stream in decoy.incoming() {
                 let mut stream = stream.unwrap();

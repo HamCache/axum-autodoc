@@ -1,14 +1,18 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+#[cfg(any(feature = "jwt", feature = "garde"))]
 use axum::http::HeaderValue;
+#[cfg(any(feature = "jwt", feature = "garde"))]
 use proptest::prelude::*;
 
+#[cfg(any(feature = "jwt", feature = "garde"))]
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap()
 }
 
+#[cfg(any(feature = "jwt", feature = "garde"))]
 fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
     prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
         HeaderValue::from_bytes(bytes).is_ok()

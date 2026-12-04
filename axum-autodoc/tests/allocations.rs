@@ -1,12 +1,16 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
 use std::future::Future;
+#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
 use std::pin::pin;
+#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
 use std::task::{Context, Poll, Waker};
 
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
+#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
 fn poll_ready<F: Future>(future: F) -> F::Output {
     let mut future = pin!(future);
     let mut cx = Context::from_waker(Waker::noop());
@@ -16,6 +20,7 @@ fn poll_ready<F: Future>(future: F) -> F::Output {
     }
 }
 
+#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
 fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
     let before = dhat::HeapStats::get().total_blocks;
     let output = call();

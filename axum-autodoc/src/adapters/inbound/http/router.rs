@@ -1097,7 +1097,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// assert!(document.paths["/users"].contains_key(&Method::Get));
     /// ```
     pub fn document(&self) -> Document {
-        #[cfg(test)]
+        #[cfg(all(test, feature = "ts"))]
         counters::DOCUMENTS.with(|count| count.set(count.get() + 1));
         let own = (
             &self.schemas,
@@ -1361,7 +1361,13 @@ fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
     Some(Arc::new(counters::CountedClient))
 }
 
-#[cfg(test)]
+#[cfg(not(feature = "ts"))]
+#[allow(clippy::unnecessary_wraps)]
+fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+    None
+}
+
+#[cfg(all(test, feature = "ts"))]
 mod counters {
     use crate::domain::{ClientRenderer, Document};
     use std::cell::Cell;
@@ -1371,10 +1377,8 @@ mod counters {
         pub(super) static CLIENT_RENDERS: Cell<usize> = const { Cell::new(0) };
     }
 
-    #[cfg(feature = "ts")]
     pub(super) struct CountedClient;
 
-    #[cfg(feature = "ts")]
     impl ClientRenderer for CountedClient {
         fn render(&self, document: &Document) -> String {
             CLIENT_RENDERS.with(|count| count.set(count.get() + 1));
@@ -1387,6 +1391,7 @@ mod counters {
         CLIENT_RENDERS.with(|count| count.set(0));
     }
 
+    #[cfg(feature = "test-client")]
     pub(super) fn documents() -> usize {
         DOCUMENTS.with(Cell::get)
     }
@@ -1394,12 +1399,6 @@ mod counters {
     pub(super) fn client_renders() -> usize {
         CLIENT_RENDERS.with(Cell::get)
     }
-}
-
-#[cfg(not(feature = "ts"))]
-#[allow(clippy::unnecessary_wraps)]
-fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
-    None
 }
 
 #[cfg(all(test, feature = "ts"))]

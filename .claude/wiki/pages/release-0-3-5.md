@@ -13,6 +13,7 @@ axum-autodoc 0.3.5 is a performance, diagnostics and documentation release. No p
 - Per-request allocation counts are held in a test through `dhat`, which keeps `unsafe_code = "forbid"`.
 - The default docs page pins its CDN scripts with subresource integrity. The hashes were computed from the npm package files because the CDNs were unreachable during the build, and a CI workflow checks them against the real CDN.
 - The macros build on syn 3, and dependency floors are the first versions that resolve and compile; CI gates minimal versions, cargo-deny, semver checks and the MSRV (1.89).
+- CI runs clippy with warnings denied and cargo test under each feature set it checks, 14 configurations (jobs `check` and `disabled`). A check with only `--all-features` misses code that is unused under a smaller set, so a local check must run the same matrix before a push. Test-only helpers are gated on the features of the tests that call them (2026-12-04).
 - The release workflow tags the sha the CI gate checked, not a later one.
 - Compat examples serve on a port the test picks: each is split into `fn app()` and `main`, not given an environment variable or flag.
 - axum-extra types get a documentation table and tested workarounds and no trait impls, since none is reachable through the enabled features.
