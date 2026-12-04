@@ -47,7 +47,9 @@
           ],
           "dependsOn": [],
           "tests": "the workflow also fails unless each pinned CDN file answers with access-control-allow-origin; actionlint or a YAML parse",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "perf-page": {
           "files": [
@@ -130,6 +132,16 @@
           "tag": "builder · export-client-cleanup · try 1",
           "event": "end",
           "at": "2026-12-04T08:37:58.416Z"
+        },
+        {
+          "tag": "builder · auth-non-ascii · try 1",
+          "event": "end",
+          "at": "2026-12-04T08:38:16.602Z"
+        },
+        {
+          "tag": "builder · ts-proto-revive · try 2",
+          "event": "start",
+          "at": "2026-12-04T08:53:00.144Z"
         }
       ],
       "rounds": {},

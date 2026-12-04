@@ -1,1 +1,2 @@
 - sri-cors-ci (repository only): CI: the SRI workflow now also checks that the pinned Scalar and Swagger UI files on jsDelivr and unpkg answer with `access-control-allow-origin`, which the `integrity` and `crossorigin` attributes need.
+- auth-non-ascii (Security): `Option<Auth<C>>` now refuses an `Authorization` header that begins with `Bearer ` and holds bytes that are not ASCII text, with the same 401 `Auth<C>` gives it. It was treated as anonymous before. A non-ASCII header without the `Bearer` scheme is still anonymous.
