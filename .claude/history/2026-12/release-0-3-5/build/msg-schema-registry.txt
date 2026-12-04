@@ -1,9 +1,0 @@
-Resolve schema refs through an index and stop cloning the registry
-
-Every ref was resolved by scanning and re-encoding all schema names,
-union composition cloned the whole component map, and the claimed-name
-check rescanned the mapping on each name. The registry now keeps a
-name-to-ref index, components are moved out instead of cloned, schemas
-are cloned only when a ref moves, and claims are counted as the mapping
-changes. document() at 1,000 routes drops from about 190 ms to 67 ms
-with the same bytes.

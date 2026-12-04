@@ -1,9 +1,0 @@
-Add property tests for token, header, cookie and client-name handling
-
-Thirteen proptest properties: any case and spacing of a Bearer header
-around a valid token is accepted and any other credential is rejected
-without a panic; header names reach their fields in any case, the last
-declared clashing name wins, and arbitrary bytes in undeclared headers
-or cookies never reject or panic; and a TypeScript client generated from
-reserved words, __proto__, digit-first, quoted and non-ASCII names
-compiles under tsc --strict, skipped when tsc is not installed.

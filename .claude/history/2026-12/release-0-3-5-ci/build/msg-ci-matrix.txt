@@ -1,8 +1,0 @@
-Gate test helpers on the features whose tests use them
-
-CI runs clippy with -D warnings for each feature on its own, and the
-test-only counters in router.rs, the TcpListener import of
-document_compat.rs and the shared helpers of properties.rs and
-allocations.rs were unused under some of those sets. Each is now gated
-on the features of the tests that call it, and the non-ts
-client_renderer moves above the test modules.

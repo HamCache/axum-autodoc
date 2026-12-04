@@ -1,4 +1,0 @@
-[
-{"id":"3-1","severity":"correctness","where":"axum-autodoc/src/domain/errors.rs:165","what":"came back from 2b-1 (cause build: in-process scaffold skipped hyper's parser); over HTTP/1.1 a bare Bearer gives None, not 401","route":"fix piece","became":"fix-round-3"},
-{"id":"3-2","severity":"cleanup","where":"getting-started.md:205, index.md:238","what":"ExpectedApiKey link points at AppState's lines","route":"fix piece","became":"fix-round-3"}
-]

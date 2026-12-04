@@ -1,8 +1,0 @@
-merged docs-final on team/release-0-3-5-finish: f90cb8b10388f35d9b40c9d09cf1a1b078ab3c84. Files:
-  CHANGELOG.md
-  docs/guide/performance.md
-suite: green
-piece: docs-final merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-docs-final and team/release-0-3-5-finish--docs-final
-landed
-exit 0

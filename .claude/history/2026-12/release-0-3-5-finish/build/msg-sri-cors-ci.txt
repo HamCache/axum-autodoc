@@ -1,7 +1,0 @@
-Check that the pinned CDN files allow cross-origin loads
-
-The docs page loads the default Scalar and Swagger UI files with
-integrity and crossorigin, which the browser refuses unless the CDN
-answers with Access-Control-Allow-Origin. The SRI workflow now requests
-each pinned file with an Origin header and fails unless the response
-allows it.

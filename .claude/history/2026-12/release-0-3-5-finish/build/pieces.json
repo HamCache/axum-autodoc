@@ -1,9 +1,0 @@
-[
-{"piece":"ts-proto-revive","files":["axum-autodoc/src/adapters/outbound/typescript/runtime.ts","axum-autodoc/src/adapters/outbound/typescript/client.rs","axum-autodoc/src/adapters/outbound/typescript/types.rs","axum-autodoc/src/adapters/outbound/typescript/mod.rs"],"dependsOn":[],"tests":"a client whose type has a __proto__ field revives it as an own property and leaves the prototype alone (tsc + node run); every other client byte-identical (compat fixtures)"},
-{"piece":"auth-non-ascii","files":["axum-autodoc/src/adapters/inbound/http/auth.rs","axum-autodoc/src/domain/errors.rs","docs/guide/auth.md"],"dependsOn":[],"tests":"Option<Auth<C>> refuses a Bearer header whose token is not ASCII with the 401 Auth<C> gives; other non-ASCII values without the Bearer scheme stay None; rustdoc and auth.md say so"},
-{"piece":"export-client-cleanup","files":["axum-autodoc/src/application/publish_service.rs","axum-autodoc/src/adapters/inbound/http/router.rs"],"dependsOn":[],"tests":"export_ts behaviour and errors unchanged (existing tests)"},
-{"piece":"test-support","files":["axum-autodoc/tests/allocations.rs","axum-autodoc/tests/properties.rs"],"dependsOn":[],"tests":"same test counts under every matrix configuration; the cfg predicate written once per file"},
-{"piece":"sri-cors-ci","files":[".github/workflows/sri.yml"],"dependsOn":[],"tests":"the workflow also fails unless each pinned CDN file answers with access-control-allow-origin; actionlint or a YAML parse"},
-{"piece":"perf-page","files":["docs/guide/performance.md"],"dependsOn":[],"tests":"bench numbers from the CI runner, binary size measured; docs snippets check"},
-{"piece":"changelog","files":["CHANGELOG.md"],"dependsOn":["ts-proto-revive","auth-non-ascii","sri-cors-ci","perf-page"],"tests":"0.3.5 section names each user-visible change"}
-]

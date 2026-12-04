@@ -1,9 +1,0 @@
-team-git: waiting up to 7200 s for land --piece sri-cors-ci (pid 4787, since 2026-12-04T08:27:50.939Z)
-merged export-client-cleanup on team/release-0-3-5-finish: 6fdf5d0a481b0fcff5e85c52e044dcdabece040d. Files:
-  axum-autodoc/src/adapters/inbound/http/router.rs
-  axum-autodoc/src/application/publish_service.rs
-suite: green
-piece: export-client-cleanup merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-export-client-cleanup and team/release-0-3-5-finish--export-client-cleanup
-landed
-exit 0

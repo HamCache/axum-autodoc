@@ -1,8 +1,0 @@
-merged fix-review-2b on team/release-0-3-5-finish: 32654f098213e9d7a3f51bd1a6407ddee54bb5af. Files:
-  CHANGELOG.md
-  axum-autodoc/tests/features.rs
-suite: green
-piece: fix-review-2b merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-fix-review-2b and team/release-0-3-5-finish--fix-review-2b-try-2
-landed
-exit 0

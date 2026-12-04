@@ -1,8 +1,0 @@
-merged ts-client on team/release-0-3-5: b147c167f3a0885439e2233af0b291050ecc0289. Files:
-  axum-autodoc/src/adapters/outbound/typescript/client.rs
-  axum-autodoc/src/adapters/outbound/typescript/types.rs
-suite: green
-piece: ts-client merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-ts-client and team/release-0-3-5--ts-client-try-2
-landed
-ts-client exit 0

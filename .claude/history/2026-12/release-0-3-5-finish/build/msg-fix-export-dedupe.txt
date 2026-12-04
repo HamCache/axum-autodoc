@@ -1,6 +1,0 @@
-Use one export method in the publish service
-
-export_spec and export_rendered_client had the same body, a write of
-the text to the target. PublishService now has one export method, and
-the router calls it for the spec and for the client. Behaviour is
-unchanged.

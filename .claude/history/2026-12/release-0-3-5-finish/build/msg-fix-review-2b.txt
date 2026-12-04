@@ -1,9 +1,0 @@
-Pin the Scalar palette by value and narrow the changelog summary
-
-The escaping test passed even when nothing was escaped, since the
-palette holds no <, > or &. The test now parses the configuration the
-page hands to Scalar and checks that customCss equals
-scalar-theme.css and theme is "none"; the gradient test reads the
-same parsed value. The 0.3.5 summary now says only a revived field or
-a oneOf variant key named like an Object.prototype member changes a
-client, and that the default Scalar page's HTML changes.

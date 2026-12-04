@@ -1,3 +1,0 @@
-cd /home/user/axum-autodoc
-until node /home/user/Claude-AI/plugins/hamcache/skills/autopilot/scripts/team-git.mjs land --slug release-0-3-5 --piece fix-round-1d --checks /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/checks.json --build /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build --message-file /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/msg-fix-round-1d.txt > /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-fix-round-1d.log 2>&1; do grep -q "lock" /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-fix-round-1d.log || break; sleep 20; done
-echo "exit $?" >> /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-fix-round-1d.log

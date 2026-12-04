@@ -1,8 +1,0 @@
-Serve the compat examples on a port the test picks
-
-document_compat served each example on a fixed port from 3001 to 3008
-and dropped the bind error, so a busy port could make the test read
-another server's document and pass. Each served example now builds its
-router in app() and main binds the same port as before, so cargo run
---example is unchanged; the test binds port 0 itself and fails loudly on
-a bind or serve error.

@@ -1,7 +1,0 @@
-Hold the per-request allocation counts in a test
-
-A new test counts heap blocks with dhat's allocator in testing mode,
-which needs no unsafe code, so the workspace keeps forbidding it. It
-pins exact counts after a warm-up call: Headers<T> of two fields 7,
-Cookies<T> 6, Auth<Claims> 7 and a request for the spec route 13, so a
-change that adds an allocation on these paths fails CI.

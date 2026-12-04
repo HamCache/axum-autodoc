@@ -1,2 +1,0 @@
-[{"id":"r5-c1","severity":"cleanup","where":"CHANGELOG.md:11","what":"exception says a union that revives a field; a union whose only reviving variant is a date also gets reviveOwnVariants","route":"fix","became":"docs-wording"},
-{"id":"r5-nr1","severity":"cleanup","where":"docs/guide/performance.md:134","what":"not reached: the table says all three binary rows were measured at 50d329a, only the docs-on row is recorded there","route":"fix","became":"docs-wording"}]

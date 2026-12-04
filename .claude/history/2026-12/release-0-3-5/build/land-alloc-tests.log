@@ -1,8 +1,0 @@
-merged alloc-tests on team/release-0-3-5: 46d2a4f86a13d9d71eb2b4eee25c315359fa25f9. Files:
-  axum-autodoc/Cargo.toml
-  axum-autodoc/tests/allocations.rs
-suite: green
-piece: alloc-tests merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-alloc-tests and team/release-0-3-5--alloc-tests
-landed
-exit 0

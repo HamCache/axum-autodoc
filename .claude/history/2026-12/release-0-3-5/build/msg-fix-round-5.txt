@@ -1,5 +1,0 @@
-MissingCredentials: say when a bare Bearer is refused
-
-A bare Bearer from an HTTP client reaches Option<Auth<C>> as None, while
-a header built in a test as "Bearer " with its trailing space is refused
-with MissingCredentials. The rustdoc now states both.

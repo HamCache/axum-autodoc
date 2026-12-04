@@ -1,8 +1,0 @@
-Move route registration's work out of the generic functions
-
-ApiMethodRouter::on, describe_moved, path_params_from,
-query_params_from and describe_with_headers were generic over the
-handler or input type, so each route compiled its own copy of the whole
-body. Each is now a thin generic head over a non-generic tail, which
-cuts the LLVM lines of a 50-route crate by about a tenth with the same
-documents.

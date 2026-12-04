@@ -1,9 +1,0 @@
-Fix round 1c: release gate, readme run line, CI and bench checks
-
-The release job now tags the exact commit the CI gate checked, not a
-ref resolved again later. The readme example's run line sets API_KEY,
-the semver check compares against the latest release, CI installs the
-e2e TypeScript compiler so the client type-check property runs, the
-README states the feature matrix and the validated extractors exactly,
-and the startup bench rejects a finish limit without the 1000-route
-size.

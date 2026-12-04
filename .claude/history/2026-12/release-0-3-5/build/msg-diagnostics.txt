@@ -1,9 +1,0 @@
-Explain in plain words why a handler or type cannot be documented
-
-A handler whose argument or return type had no documentation failed with
-a bare "the trait bound ... is not satisfied" naming crate traits the
-user never wrote. DocInput, DocOutput, DocHandler and DocTypedHandler
-now carry diagnostic::on_unimplemented messages, in the disabled build
-too: they name the type or say which part of the handler is at fault,
-list the usual fixes, and link the troubleshooting page. The trybuild
-snapshots change on purpose; documents and clients do not.

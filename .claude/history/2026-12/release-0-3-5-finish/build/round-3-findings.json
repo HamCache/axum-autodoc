@@ -1,1 +1,0 @@
-[{"id":"r3a-1","severity":"correctness","where":"typescript/client.rs:173-249","what":"own-helper flag still set by sub-revivers computed then dropped (shadowed oneOf variants, socket path), so runtime_own.ts is appended to a client that calls no own helper; same class as r2a-1, came back after its fix (build)","route":"fix","became":"fix-ts-own-bits"}]

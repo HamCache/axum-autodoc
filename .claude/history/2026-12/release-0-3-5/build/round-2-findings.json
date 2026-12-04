@@ -1,7 +1,0 @@
-[
-{"id":"2a-1","severity":"cleanup","where":"bench/src/main.rs:144, perf.yml","what":"bench unit tests run by no CI job","route":"fix piece","became":"fix-round-2"},
-{"id":"2b-1","severity":"correctness","where":"axum-autodoc/src/domain/errors.rs:170","what":"Option<Auth<C>> does see MissingCredentials for an empty bearer token","route":"fix piece","became":"fix-round-2"},
-{"id":"2b-2","severity":"cleanup","where":"getting-started.md:182-209, index.md:193-201","what":"AppState and ExpectedApiKey undefined on the pages","route":"fix piece","became":"fix-round-2"},
-{"id":"2b-3","severity":"cleanup","where":"publish_service.rs:12, :28","what":"export_ts failure condition missing in rustdoc","route":"fix piece","became":"fix-round-2"},
-{"id":"2-nr","severity":"not reached","where":"inference.md:441-450, why.md:40-43","what":"axum-extra workarounds compile; competitor cells","route":"fix piece","became":"fix-round-2 settles both"}
-]

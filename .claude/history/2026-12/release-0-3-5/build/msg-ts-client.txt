@@ -1,8 +1,0 @@
-Render the TypeScript client revivers in linear time
-
-The reviver loop rescanned every pending reviver over the whole growing
-client text on each pass, so a large API took tens of seconds to finish.
-Scan the body once and each reviver once as it is reached, keeping the
-same revivers in the same order. A __proto__ property or route segment
-is now a computed key in object literals, so it sets a field instead of
-the prototype; every other key keeps its bytes.

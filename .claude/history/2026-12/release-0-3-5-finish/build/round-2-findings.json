@@ -1,5 +1,0 @@
-[{"id":"r2a-1","severity":"correctness","where":"typescript/client.rs:248","what":"own-helper flag set by revivers that are computed but not written, so runtime_own.ts is appended to a client that calls no own helper","route":"fix","became":"fix-ts-own-flag"},
-{"id":"r2b-1","severity":"spec-gap","where":"docs/guide/performance.md:91","what":"/openapi page size 491 B measured before the palette (3,140 B at 099469d); ETag and 50-route tables name no commit","route":"fix","became":"perf-page-final"},
-{"id":"r2b-2","severity":"spec-gap","where":"docs/guide/performance.md:80","what":"binary sizes stale after the palette (2,582,296 B at 099469d)","route":"fix","became":"perf-page-final"},
-{"id":"r2b-c1","severity":"cleanup","where":"tests/features.rs:208","what":"escaping test is vacuous; assert customCss equals the CSS file","route":"fix","became":"fix-review-2b"},
-{"id":"r2b-c2","severity":"cleanup","where":"CHANGELOG.md:10","what":"summary's byte-identity exception too broad and misses the Scalar page HTML","route":"fix","became":"fix-review-2b"}]

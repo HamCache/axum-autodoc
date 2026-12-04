@@ -1,7 +1,0 @@
-Rustdoc: tested examples on every exported error type
-
-Each error a user can meet now shows where it comes from and how to
-read it: the body and validation rejections, the auth errors, the
-finish and export errors, and the JWT key and signing errors. JwtKeys
-says that a token carrying aud is refused until the expected audience
-is set, with a test showing both ways to accept it.

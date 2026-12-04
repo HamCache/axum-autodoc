@@ -1,9 +1,0 @@
-merged scalar-gradient on team/release-0-3-5-finish: 6f07c498fca6640c46c64b45e5c47c82cb132350. Files:
-  CHANGELOG.md
-  axum-autodoc/src/adapters/outbound/scalar-theme.css
-  axum-autodoc/tests/features.rs
-suite: green
-piece: scalar-gradient merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-scalar-gradient and team/release-0-3-5-finish--scalar-gradient
-landed
-exit 0

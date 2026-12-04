@@ -1,8 +1,0 @@
-Word the changelog exception and binary-size provenance exactly
-
-The client exception covers a union that revives anything, a date
-variant included, since variants_reviver emits reviveOwnVariants
-whenever any variant revives. The binary-size table names where each
-row was measured: the docs-on row at 50d329a, the disabled row again
-at f90cb8b (same code, same 1,343,704 B), and plain axum, which does
-not depend on this repository's commit.

@@ -1,9 +1,0 @@
-Put every 0.3.5 performance measurement on the performance page
-
-The performance guide now carries the per-request micro and router
-benches against by-hand axum baselines, the allocation counts the
-tests pin, the 50-route crate's compile times and binary sizes, the
-served sizes behind the ETag and 304 answers, and the 0.3.4 reviver
-loop that took 42,154 of 42,170 ms at start-up. Each table names its
-commit, machine load and runs; the start-up table links its CI run,
-and the binary sizes are re-measured on a33e873.

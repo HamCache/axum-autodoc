@@ -1,7 +1,0 @@
-Rustdoc: one crate page for docs.rs and tests, examples on the router
-
-The crate page is the same on docs.rs and locally: what the crate does,
-the hello program, a document built without a server, where to go next
-and the features. ApiRouter's guard, group, map_router, nest, merge,
-document and finish, and the socket's error, recv and send gain tested
-examples.

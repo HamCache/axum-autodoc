@@ -1,7 +1,0 @@
-[{"id":"r1a-1","severity":"correctness","where":"typescript/client.rs:202","what":"a variant told apart by a required key __proto__ matches a response without it","route":"fix","became":"fix-ts-own"},
-{"id":"r1a-2","severity":"correctness","where":"typescript/mod.rs:28","what":"runtime_own.ts appended when any client text contains reviveOwn","route":"fix","became":"fix-ts-own"},
-{"id":"r1a-3","severity":"spec-gap","where":"tests/fixtures/compat","what":"no test pins generated clients byte for byte","route":"fix","became":"fix-ts-own"},
-{"id":"r1a-c1","severity":"cleanup","where":"typescript/client.rs:283","what":"object_helper checks every property, not only revived ones","route":"fix","became":"fix-ts-own"},
-{"id":"r1b-c1","severity":"cleanup","where":"docs/guide/performance.md:72","what":"binary size measured before ts-proto-revive merged; run id not cited","route":"fix","became":"perf-page-all"},
-{"id":"r1b-c2","severity":"cleanup","where":".github/workflows/sri.yml:33","what":"second URL parser; ACAO read across redirect hops","route":"fix","became":"fix-sri-cors"},
-{"id":"r1b-c3","severity":"cleanup","where":"application/publish_service.rs:115","what":"export_rendered_client duplicates export_spec","route":"fix","became":"fix-export-dedupe"}]

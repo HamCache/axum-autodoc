@@ -1,4 +1,0 @@
-cd /home/user/axum-autodoc
-until grep -q '^exit' /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-guide-new-pages.log 2>/dev/null; do sleep 20; done
-until node /home/user/Claude-AI/plugins/hamcache/skills/autopilot/scripts/team-git.mjs land --slug release-0-3-5 --piece guide-fixes --checks /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/checks.json --build /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build --message-file /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/msg-guide-fixes.txt > /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-guide-fixes.log 2>&1; do grep -q "lock" /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-guide-fixes.log || break; sleep 20; done
-echo "exit $?" >> /home/user/axum-autodoc/.claude/history/2026-12/release-0-3-5/build/land-guide-fixes.log

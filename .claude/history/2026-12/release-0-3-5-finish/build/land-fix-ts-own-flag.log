@@ -1,9 +1,0 @@
-team-git: waiting up to 7200 s for land --piece scalar-gradient (pid 18108, since 2026-12-04T10:54:45.868Z)
-merged fix-ts-own-flag on team/release-0-3-5-finish: ad85b39c2b0cb6dd5b4a68a248b9e3723e5d712f. Files:
-  axum-autodoc/src/adapters/outbound/typescript/client.rs
-  axum-autodoc/tests/typescript_runtime.rs
-suite: green
-piece: fix-ts-own-flag merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-fix-ts-own-flag and team/release-0-3-5-finish--fix-ts-own-flag
-landed
-exit 0

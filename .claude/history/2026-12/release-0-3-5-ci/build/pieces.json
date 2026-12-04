@@ -1,1 +1,0 @@
-[{"piece":"ci-matrix","files":["axum-autodoc/src/adapters/inbound/http/router.rs","axum-autodoc/tests/document_compat.rs","axum-autodoc/tests/properties.rs"],"dependsOn":[],"tests":"the clippy and test matrix of CI (build/clippy-matrix.sh) clean in all 14 configurations; the existing counter tests still pass under ts and all features"}]

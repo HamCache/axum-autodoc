@@ -1,9 +1,0 @@
-merged rustdoc on team/release-0-3-5: 995be5ba82c955e9523647b12f11ba3b04440f7f. Files:
-  axum-autodoc/src/adapters/inbound/http/router.rs
-  axum-autodoc/src/adapters/inbound/http/ws.rs
-  axum-autodoc/src/lib.rs
-suite: green
-piece: rustdoc merged
-dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-rustdoc and team/release-0-3-5--rustdoc
-landed
-exit 0

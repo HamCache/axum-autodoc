@@ -1,8 +1,0 @@
-Release 0.3.5: version, changelog and contributor notes
-
-The workspace moves to 0.3.5 with the macros pinned at =0.3.5, the
-crate description now leads with what it does for an axum user,
-proc-macro2's floor rises to 1.0.91 to match syn 3, and the changelog
-records the release's security, added, changed and fixed items.
-CONTRIBUTING names the fixture capture variables, the example shape
-and the new bench, allocation and property tests.

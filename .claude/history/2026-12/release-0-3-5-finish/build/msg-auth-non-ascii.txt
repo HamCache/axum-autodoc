@@ -1,9 +1,0 @@
-Refuse a non-ASCII Bearer header under Option<Auth<C>>
-
-Option<Auth<C>> read the scheme through to_str, so a header that was not
-ASCII text counted as no token and the handler ran anonymously, while
-Auth<C> refused the same header with 401. The optional extractor now
-reads the scheme from the raw bytes: a header that starts with
-"Bearer " goes on to authentication and gets the same 401. A non-ASCII
-header without that scheme is still anonymous. The MissingCredentials
-rustdoc and the auth guide's table say so.

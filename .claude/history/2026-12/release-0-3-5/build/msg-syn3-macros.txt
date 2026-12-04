@@ -1,7 +1,0 @@
-Build the macros on syn 3
-
-axum-autodoc-macros was the only crate in the default build that still
-pulled syn 2, while serde_derive, schemars_derive and others pull syn 3,
-so every default build compiled both. The port is two edits; the
-generated code and every trybuild snapshot are unchanged, and syn 2
-leaves the default dependency tree.

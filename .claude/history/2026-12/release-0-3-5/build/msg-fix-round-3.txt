@@ -1,6 +1,0 @@
-Fix round 3: what Option<Auth<C>> sees, and where ExpectedApiKey lives
-
-Over HTTP a bare Bearer header reaches the handler as None, since the
-parser trims its trailing space; MissingCredentials now says so instead
-of claiming a refusal. The getting-started and home pages link
-ExpectedApiKey's own line.

@@ -1,8 +1,0 @@
-Re-measure the performance page's sizes on the final code
-
-The default docs page grew from 491 B to 3,476 B with the Scalar
-palette and gradient, and the binaries grew with the embedded
-stylesheet. The served sizes, the router bench and the binary sizes
-are re-measured at ad85b39, and every table names the commit it was
-measured at. The router bench ran at a higher machine load than
-before, and the page says so.

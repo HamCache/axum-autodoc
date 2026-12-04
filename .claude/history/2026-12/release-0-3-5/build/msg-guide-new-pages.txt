@@ -1,6 +1,0 @@
-Add nine guide pages and regroup the docs sidebar
-
-Troubleshooting (the page every compile-time note links), Production,
-Performance, Add to an existing app, Migrating, Upgrading, Error format,
-Examples and Glossary. The sidebar gains Production, Switching and
-Reference groups; the nav links Examples and Troubleshooting.

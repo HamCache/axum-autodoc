@@ -1,1 +1,0 @@
-[{"piece":"fix-ts-own-bits","files":["axum-autodoc/src/adapters/outbound/typescript/client.rs","axum-autodoc/tests/typescript_runtime.rs"],"dependsOn":["fix-ts-own-flag"],"tests":"round 3a: revivers carry their own-helper bit with their text, so a dropped part drops its bit; scaffold zz-r3a-own-shadow red then green"}]

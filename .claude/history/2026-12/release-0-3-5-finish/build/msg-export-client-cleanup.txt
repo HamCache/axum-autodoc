@@ -1,7 +1,0 @@
-Pass export_rendered_client the rendered text, not a Result
-
-The method took a Result<&str, ClientDisabled> so that each caller
-built one with as_deref and map_err. It now takes the text and writes
-it, like export_spec, and try_finish turns a missing renderer into
-ExportClientError::Disabled itself. A test covers that path in a build
-without the ts feature, which the unit test no longer reaches.
