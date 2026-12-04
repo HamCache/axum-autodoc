@@ -1,0 +1,10 @@
+Fix round 2: optional auth, export condition, workarounds, comparison
+
+MissingCredentials says an empty bearer token is still refused when the
+handler takes Option<Auth<C>>. The export errors name when export_ts
+runs. The getting-started and home snippets say where AppState and
+ExpectedApiKey come from. The axum-extra workarounds were compiled: the
+InternalServerError one now implements DocError::responses, a status
+tuple is documented as default, and MultipartForm names its real path.
+The comparison table says a "no" means the crate's documentation does
+not mention it. perf.yml runs the bench's own tests.

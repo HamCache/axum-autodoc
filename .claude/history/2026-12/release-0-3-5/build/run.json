@@ -764,6 +764,11 @@
           "tag": "builder · fix-round-2 · try 1",
           "event": "start",
           "at": "2026-12-04T03:39:55.488Z"
+        },
+        {
+          "tag": "builder · fix-round-2 · try 1",
+          "event": "end",
+          "at": "2026-12-04T03:50:43.055Z"
         }
       ],
       "rounds": {
