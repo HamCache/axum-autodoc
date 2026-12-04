@@ -318,6 +318,11 @@
           "tag": "builder · perf-page-all · try 1",
           "event": "end",
           "at": "2026-12-04T10:18:21.843Z"
+        },
+        {
+          "tag": "builder · scalar-theme · try 1",
+          "event": "start",
+          "at": "2026-12-04T10:22:01.438Z"
         }
       ],
       "rounds": {
@@ -433,6 +438,11 @@
           "q": "The maintainer asked for a soft Scalar palette in light and dark, like Elysia's openapi page. Default or opt-in?",
           "recommend": "Default: the Scalar page ships a soft palette for light and dark through customCss with theme none, applied only when the user sets neither theme nor customCss; nothing new to learn (D2); the OpenAPI document and the client keep their bytes, only the docs page HTML changes",
           "answer": "Default, as recommended (lead's call; the maintainer said not to ask)"
+        },
+        {
+          "q": "The maintainer asked for softer backgrounds in the Scalar palette.",
+          "recommend": "Tint the light surfaces (warm mist or a faint indigo hint), lift the dark surfaces off near-black, smaller steps between levels, every text colour still 4.5:1 or more",
+          "answer": "As recommended; the builder revises scalar-theme.css before the piece lands"
         }
       ]
     }
