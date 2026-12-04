@@ -63,7 +63,9 @@
           ],
           "dependsOn": [],
           "tests": "bench numbers from the CI runner, binary size measured; docs snippets check",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "changelog": {
           "files": [

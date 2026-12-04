@@ -1,1 +1,7 @@
 team-git: waiting up to 7200 s for land --piece auth-non-ascii (pid 9724, since 2026-12-04T09:07:01.790Z)
+merged ts-proto-revive on team/release-0-3-5-finish: a97d92833c96a7f9cbfab0ffd5627732014b5e90. Files:
+  axum-autodoc/src/adapters/outbound/typescript/client.rs
+  axum-autodoc/src/adapters/outbound/typescript/mod.rs
+  axum-autodoc/src/adapters/outbound/typescript/runtime_own.ts
+  axum-autodoc/src/adapters/outbound/typescript/types.rs
+  axum-autodoc/tests/typescript_runtime.rs
