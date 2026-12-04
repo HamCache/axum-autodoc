@@ -2,3 +2,8 @@ team-git: waiting up to 7200 s for land --piece fix-review-2b (pid 31483, since 
 merged fix-ts-own-bits on team/release-0-3-5-finish: 50d329ad7ddbd97f7caef92de741b31f17c48f69. Files:
   axum-autodoc/src/adapters/outbound/typescript/client.rs
   axum-autodoc/tests/typescript_runtime.rs
+suite: green
+piece: fix-ts-own-bits merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-fix-ts-own-bits and team/release-0-3-5-finish--fix-ts-own-bits
+landed
+exit 0

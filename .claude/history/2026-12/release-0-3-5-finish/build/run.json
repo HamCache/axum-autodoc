@@ -232,7 +232,9 @@
           ],
           "tests": "round 3a: revivers carry their own-helper bit with their text, so a dropped part drops its bit; scaffold zz-r3a-own-shadow red then green",
           "late": true,
-          "wave": 4
+          "wave": 4,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -514,6 +516,16 @@
           "tag": "builder · fix-ts-own-bits · try 1",
           "event": "end",
           "at": "2026-12-04T11:37:04.347Z"
+        },
+        {
+          "tag": "reviewer · round-4a · try 1",
+          "event": "start",
+          "at": "2026-12-04T11:54:30.970Z"
+        },
+        {
+          "tag": "reviewer · round-4b · try 1",
+          "event": "start",
+          "at": "2026-12-04T11:54:30.997Z"
         }
       ],
       "rounds": {
