@@ -1,0 +1,62 @@
+diff --git a/axum-autodoc/tests/typescript_runtime.rs b/axum-autodoc/tests/typescript_runtime.rs
+index f85a385..a350c3b 100644
+--- a/axum-autodoc/tests/typescript_runtime.rs
++++ b/axum-autodoc/tests/typescript_runtime.rs
+@@ -1841,3 +1841,57 @@ if (parsed !== "json:name taken") throw new Error(parsed);
+         );
+     }
+ }
++
++#[test]
++#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
++fn proto_date_field_is_revived_as_an_own_property() {
++    let mut doc = Document::new(Info::default());
++    doc.components.schemas.insert(
++        "Holder".into(),
++        Value::object([
++            ("type", Value::string("object")),
++            (
++                "properties",
++                Value::object([("__proto__", timestamp()), ("at", timestamp())]),
++            ),
++            ("required", required(&["__proto__", "at"])),
++        ]),
++    );
++    let mut get = Operation::default();
++    get.add_response(
++        200,
++        Response::with_content("OK", "application/json", reference("Holder")),
++    );
++    doc.paths
++        .entry("/holder".into())
++        .or_default()
++        .insert(Method::Get, get);
++    let d = dir("proto-revive");
++    let script = r#"import { createClient } from "./api.ts";
++const body = '{"__proto__":"2026-11-30T03:00:00Z","at":"2026-12-01T00:00:00Z"}';
++const fetcher = async () => new Response(body, { headers: { "content-type": "application/json" } });
++const api = createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch });
++const result = await api.holder.get();
++if (result.error !== null) throw new Error("expected data");
++const value: object = result.data;
++const own = Object.getOwnPropertyDescriptor(value, "__proto__");
++if (!(own?.value instanceof Date)) throw new Error("__proto__ field is not an own Date");
++if (Object.getPrototypeOf(value) !== Object.prototype) throw new Error("the prototype was replaced");
++if (!(result.data.at instanceof Date)) throw new Error("at is not revived");
++const plain = await createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch, parseDate: false }).holder.get();
++if (plain.error !== null) throw new Error("expected data");
++if (Object.getOwnPropertyDescriptor(plain.data as object, "__proto__")?.value !== "2026-11-30T03:00:00Z") throw new Error("parseDate false changed the field");
++"#;
++    let (ok, out) = bun(&d, &typescript_client(&doc), script);
++    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
++    let typed = Command::new(tsc).args(STRICT).current_dir(&d).output();
++    std::fs::remove_dir_all(d).unwrap();
++    assert!(ok, "bun: {out}");
++    if let Ok(typed) = typed {
++        assert!(
++            typed.status.success(),
++            "tsc: {}",
++            String::from_utf8_lossy(&typed.stdout)
++        );
++    }
++}

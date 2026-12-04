@@ -46,6 +46,7 @@
   <tr><td>R35 outreach</td><td>the lead drafts the awesome-axum entry, the users.rust-lang.org post and the r/rust post; posting is the maintainer's, a message to people outside the session</td><td>lead: drafts in build/outreach.md</td></tr>
   <tr><td>Performance page numbers</td><td>take the startup bench from CI's startup job on a GitHub ubuntu-latest runner (c89da75) and measure binary size here</td><td>lead: as recommended</td></tr>
   <tr><td>.claude/history in the PR</td><td>keep it, the maintainer can drop it</td><td>lead: kept, said in the PR body</td></tr>
+  <tr><td>ts-proto-revive try 1 measured that a __proto__ field already revives as an own property (JSON.parse makes it an own data property, so the assignment never reaches the prototype setter). Drop the item?</td><td>close the __proto__ item as not a bug (measured), and take the wider case it found: reviveObject and reviveVariants test 'key in value', which is true for any name inherited from Object.prototype (constructor, toString, __proto__ ...), so a variant requiring such a key can match without it and an absent field of that name gets an own property; fix it byte-safely, a helper emitted only when a field or variant key collides with an Object.prototype name</td><td>lead: as recommended, try 2 verifies the wider case first and fixes it only if it reproduces</td></tr>
 </table>
 <!-- /team-record:questions -->
   <h2 id="pieces">Pieces</h2>

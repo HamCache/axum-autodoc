@@ -115,6 +115,11 @@
           "tag": "builder · sri-cors-ci · try 1",
           "event": "end",
           "at": "2026-12-04T08:27:42.256Z"
+        },
+        {
+          "tag": "builder · ts-proto-revive · try 1",
+          "event": "end",
+          "at": "2026-12-04T08:30:13.049Z"
         }
       ],
       "rounds": {},
@@ -153,6 +158,11 @@
           "q": ".claude/history in the PR",
           "recommend": "keep it, the maintainer can drop it",
           "answer": "lead: kept, said in the PR body"
+        },
+        {
+          "q": "ts-proto-revive try 1 measured that a __proto__ field already revives as an own property (JSON.parse makes it an own data property, so the assignment never reaches the prototype setter). Drop the item?",
+          "recommend": "close the __proto__ item as not a bug (measured), and take the wider case it found: reviveObject and reviveVariants test 'key in value', which is true for any name inherited from Object.prototype (constructor, toString, __proto__ ...), so a variant requiring such a key can match without it and an absent field of that name gets an own property; fix it byte-safely, a helper emitted only when a field or variant key collides with an Object.prototype name",
+          "answer": "lead: as recommended, try 2 verifies the wider case first and fixes it only if it reproduces"
         }
       ]
     }
