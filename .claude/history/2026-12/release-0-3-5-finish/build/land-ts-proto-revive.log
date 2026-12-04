@@ -5,3 +5,8 @@ merged ts-proto-revive on team/release-0-3-5-finish: a97d92833c96a7f9cbfab0ffd56
   axum-autodoc/src/adapters/outbound/typescript/runtime_own.ts
   axum-autodoc/src/adapters/outbound/typescript/types.rs
   axum-autodoc/tests/typescript_runtime.rs
+suite: green
+piece: ts-proto-revive merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-ts-proto-revive and team/release-0-3-5-finish--ts-proto-revive-try-2
+landed
+exit 0

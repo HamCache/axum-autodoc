@@ -1,0 +1,1 @@
+[{"piece":"perf-page-all","files":["docs/guide/performance.md"],"dependsOn":[],"tests":"every performance number measured in 0.3.5 on the page, each with its source, machine and runs; check:snippets"}]

@@ -1,0 +1,868 @@
+diff --git a/.github/workflows/sri.yml b/.github/workflows/sri.yml
+index 1f7baf1..dbf344a 100644
+--- a/.github/workflows/sri.yml
++++ b/.github/workflows/sri.yml
+@@ -30,3 +30,43 @@ jobs:
+       - uses: actions/checkout@v5
+       - name: Pinned CDN files match the integrity hashes in docs_page.rs
+         run: bench/check-sri.sh
++      - name: Pinned CDN files answer cross-origin requests (integrity needs CORS)
++        run: |
++          set -euo pipefail
++          source_file=axum-autodoc/src/adapters/outbound/docs_page.rs
++          origin=https://example.com
++          constant() {
++            tr -d '\n' < "$source_file" | grep -o "const $1: &str =[[:space:]]*\"[^\"]*\"" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/'
++          }
++          scalar_version=$(constant SCALAR_VERSION)
++          swagger_version=$(constant SWAGGER_VERSION)
++          scalar_url=$(grep -o 'https://cdn\.jsdelivr\.net/npm/@scalar/api-reference@{}/[^"]*' "$source_file" | head -n 1)
++          swagger_base=$(grep -o 'https://unpkg\.com/swagger-ui-dist@{}' "$source_file" | head -n 1)
++          swagger_css=$(grep -o '{base}/swagger-ui\.css' "$source_file" | head -n 1)
++          swagger_js=$(grep -o '{base}/swagger-ui-bundle\.js' "$source_file" | head -n 1)
++          swagger_root="${swagger_base//\{\}/$swagger_version}"
++          status=0
++          check() {
++            local name=$1 url=$2 headers allow
++            if [ -z "$url" ]; then
++              echo "::error::could not read the URL of $name from $source_file"
++              status=1
++              return
++            fi
++            if ! headers=$(curl --fail --silent --show-error --location --max-time 60 --header "Origin: $origin" --dump-header - --output /dev/null "$url"); then
++              echo "::error::could not fetch $url"
++              status=1
++              return
++            fi
++            allow=$(printf '%s\n' "$headers" | tr -d '\r' | awk 'tolower($0) ~ /^access-control-allow-origin:/ { sub(/^[^:]*:[ \t]*/, ""); v = $0 } END { print v }')
++            if [ "$allow" = "*" ] || [ "$allow" = "$origin" ]; then
++              echo "ok   $name  $url  access-control-allow-origin: $allow"
++            else
++              echo "::error::$name at $url answers a request with Origin $origin with access-control-allow-origin: '${allow:-<missing>}', so the browser blocks its integrity check"
++              status=1
++            fi
++          }
++          check SCALAR_SRI "${scalar_url//\{\}/$scalar_version}"
++          check SWAGGER_CSS_SRI "${swagger_css//\{base\}/$swagger_root}"
++          check SWAGGER_JS_SRI "${swagger_js//\{base\}/$swagger_root}"
++          exit "$status"
+diff --git a/axum-autodoc/src/adapters/inbound/http/auth.rs b/axum-autodoc/src/adapters/inbound/http/auth.rs
+index 9bcb3ae..5f10584 100644
+--- a/axum-autodoc/src/adapters/inbound/http/auth.rs
++++ b/axum-autodoc/src/adapters/inbound/http/auth.rs
+@@ -115,12 +115,10 @@ where
+         parts: &mut Parts,
+         state: &S,
+     ) -> impl Future<Output = Result<Option<Self>, Self::Rejection>> + Send {
+-        let bearer = parts
+-            .headers
+-            .get(AUTHORIZATION)
+-            .and_then(|value| value.to_str().ok())
+-            .and_then(|header| header.split_once(' '))
+-            .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"));
++        let bearer = parts.headers.get(AUTHORIZATION).is_some_and(|value| {
++            let bytes = value.as_bytes();
++            bytes.len() > 6 && bytes[..6].eq_ignore_ascii_case(b"bearer") && bytes[6] == b' '
++        });
+         let result = if bearer {
+             authenticate(parts, state).map(Some)
+         } else {
+diff --git a/axum-autodoc/src/adapters/inbound/http/router.rs b/axum-autodoc/src/adapters/inbound/http/router.rs
+index 255fdeb..bd75f8c 100644
+--- a/axum-autodoc/src/adapters/inbound/http/router.rs
++++ b/axum-autodoc/src/adapters/inbound/http/router.rs
+@@ -1274,8 +1274,14 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+         let router = self.router.merge(docs_router);
+ 
+         let client_export = match (&self.openapi.export_ts, &client) {
+-            (Some(target), Some(rendered)) if exports => publish
+-                .export_rendered_client(rendered.as_deref().map_err(Clone::clone), target)
++            (Some(target), Some(rendered)) if exports => rendered
++                .as_deref()
++                .map_err(|disabled| ExportClientError::from(disabled.clone()))
++                .and_then(|source| {
++                    publish
++                        .export_rendered_client(source, target)
++                        .map_err(ExportClientError::from)
++                })
+                 .map_err(FinishError::from),
+             _ => Ok(()),
+         };
+@@ -1478,3 +1484,24 @@ mod tests {
+         assert_eq!(counters::documents(), 1);
+     }
+ }
++
++#[cfg(all(test, not(feature = "ts")))]
++mod tests_without_client {
++    use super::*;
++
++    #[test]
++    fn export_without_a_client_renderer_reports_disabled() {
++        let target = std::env::temp_dir()
++            .join(format!("axum-autodoc-disabled-{}.ts", std::process::id()))
++            .display()
++            .to_string();
++        let result = ApiRouter::<()>::new()
++            .openapi(OpenApi::new().export_ts(&target).export_in_release(true))
++            .try_finish(());
++        assert!(matches!(
++            result,
++            Err(FinishError::Export(ExportClientError::Disabled(_)))
++        ));
++        assert!(!std::path::Path::new(&target).exists());
++    }
++}
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/client.rs b/axum-autodoc/src/adapters/outbound/typescript/client.rs
+index 80fa46b..9b514ce 100644
+--- a/axum-autodoc/src/adapters/outbound/typescript/client.rs
++++ b/axum-autodoc/src/adapters/outbound/typescript/client.rs
+@@ -1,5 +1,6 @@
+ use super::types::{
+-    doc_comment, is_date_format, literal_key, property_key, render, string_literal, type_name,
++    doc_comment, is_date_format, is_inherited_name, literal_key, property_key, render,
++    string_literal, type_name,
+ };
+ use crate::domain::{
+     Document, Json, MediaType, Method, Operation, ParameterLocation, Response, component_name,
+@@ -173,6 +174,7 @@ impl<'a> Dates<'a> {
+         let mut entries = Vec::new();
+         let mut fields: Vec<BTreeMap<String, String>> = Vec::new();
+         let mut scalars: Vec<Scalar> = Vec::new();
++        let mut own_keys = false;
+         for (variant, revive) in variants.iter().zip(revivers) {
+             if !self.is_object_variant(variant) {
+                 scalars.push(Scalar {
+@@ -191,13 +193,14 @@ impl<'a> Dates<'a> {
+                     constant(prop).map(|value| format!("{}: {value}", literal_key(name)))
+                 })
+                 .collect();
+-            let keys: Vec<String> = layers
++            let required: Vec<&str> = layers
+                 .iter()
+                 .filter_map(|layer| layer.get("required").and_then(Json::as_array))
+                 .flatten()
+                 .filter_map(Json::as_str)
+-                .map(string_literal)
+                 .collect();
++            own_keys |= required.iter().any(|name| is_inherited_name(name));
++            let keys: Vec<String> = required.into_iter().map(string_literal).collect();
+             entries.push(format!(
+                 "{{ consts: {{ {} }}, keys: [{}], revive: {} }}",
+                 consts.join(", "),
+@@ -238,7 +241,12 @@ impl<'a> Dates<'a> {
+             return others;
+         }
+         Some(format!(
+-            "reviveVariants([{}], {}, {})",
++            "{}([{}], {}, {})",
++            if own_keys {
++                "reviveOwnVariants"
++            } else {
++                "reviveVariants"
++            },
+             entries.join(", "),
+             shared.unwrap_or_else(|| "undefined".to_string()),
+             others.unwrap_or_else(|| "undefined".to_string())
+@@ -272,7 +280,11 @@ impl<'a> Dates<'a> {
+                 if fields.is_empty() {
+                     None
+                 } else {
+-                    Some(format!("reviveObject({{ {} }})", fields.join(", ")))
++                    Some(format!(
++                        "{}({{ {} }})",
++                        object_helper(props.keys()),
++                        fields.join(", ")
++                    ))
+                 }
+             }
+             (_, Some(value)) => self
+@@ -485,18 +497,32 @@ fn shadowed(types: &BTreeSet<&str>, scalars: &[Scalar]) -> bool {
+     })
+ }
+ 
++fn object_helper<'a>(mut names: impl Iterator<Item = &'a String>) -> &'static str {
++    if names.any(|name| is_inherited_name(name)) {
++        "reviveOwnObject"
++    } else {
++        "reviveObject"
++    }
++}
++
+ fn shared_fields(variants: &[BTreeMap<String, String>]) -> Option<String> {
+     let (first, rest) = variants.split_first()?;
+-    let shared: Vec<String> = first
++    let common: Vec<(&String, &String)> = first
+         .iter()
+         .filter(|(name, revive)| rest.iter().all(|other| other.get(*name) == Some(*revive)))
+-        .map(|(name, revive)| format!("{}: {revive}", literal_key(name)))
+         .collect();
+-    if shared.is_empty() {
+-        None
+-    } else {
+-        Some(format!("reviveObject({{ {} }})", shared.join(", ")))
++    if common.is_empty() {
++        return None;
+     }
++    let shared: Vec<String> = common
++        .iter()
++        .map(|(name, revive)| format!("{}: {revive}", literal_key(name)))
++        .collect();
++    Some(format!(
++        "{}({{ {} }})",
++        object_helper(common.iter().map(|(name, _)| *name)),
++        shared.join(", ")
++    ))
+ }
+ 
+ fn combine(parts: impl Iterator<Item = String>) -> Option<String> {
+@@ -1216,6 +1242,25 @@ mod tests {
+         assert!(elapsed.as_secs() < 5, "{elapsed:?}");
+     }
+ 
++    #[test]
++    fn inherited_names_choose_own_property_helpers_and_others_keep_the_plain_ones() {
++        let render_with = |field: &str| {
++            let mut doc = Document::new(Info::default());
++            doc.components.schemas.insert(
++                "Holder".into(),
++                object(vec![(field, timestamp()), ("at", timestamp())]),
++            );
++            post_returning(&mut doc, "/holder", reference("Holder"));
++            TypeScriptRenderer.render(&doc)
++        };
++        let plain = render_with("when");
++        assert!(plain.contains("reviveObject({ at: reviveDate, when: reviveDate })"));
++        assert!(!plain.contains("reviveOwn"));
++        let inherited = render_with("toString");
++        assert!(inherited.contains("reviveOwnObject({ at: reviveDate, toString: reviveDate })"));
++        assert!(inherited.contains("export const reviveOwnVariants"));
++    }
++
+     #[test]
+     fn proto_property_is_a_computed_key_in_revivers_and_route_segments() {
+         let mut doc = Document::new(Info::default());
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/mod.rs b/axum-autodoc/src/adapters/outbound/typescript/mod.rs
+index 43eca5c..e9a03c9 100644
+--- a/axum-autodoc/src/adapters/outbound/typescript/mod.rs
++++ b/axum-autodoc/src/adapters/outbound/typescript/mod.rs
+@@ -5,6 +5,7 @@ use crate::domain::{ClientRenderer, Document};
+ use std::fmt::Write;
+ 
+ const RUNTIME: &str = include_str!("runtime.ts");
++const RUNTIME_OWN: &str = include_str!("runtime_own.ts");
+ 
+ #[derive(Debug, Clone, Copy, Default)]
+ pub struct TypeScriptRenderer;
+@@ -23,8 +24,13 @@ impl ClientRenderer for TypeScriptRenderer {
+             );
+         }
+         out.push_str(RUNTIME);
++        let client = client::render_client(document);
++        if client.contains("reviveOwn") {
++            out.push('\n');
++            out.push_str(RUNTIME_OWN);
++        }
+         out.push('\n');
+-        out.push_str(&client::render_client(document));
++        out.push_str(&client);
+         out
+     }
+ }
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/runtime_own.ts b/axum-autodoc/src/adapters/outbound/typescript/runtime_own.ts
+new file mode 100644
+index 0000000..9132c2d
+--- /dev/null
++++ b/axum-autodoc/src/adapters/outbound/typescript/runtime_own.ts
+@@ -0,0 +1,23 @@
++export const reviveOwnObject =
++  (fields: Record<string, Reviver>): Reviver =>
++  (value) => {
++    if (!isRecord(value)) return value;
++    for (const [key, revive] of Object.entries(fields)) {
++      if (Object.prototype.hasOwnProperty.call(value, key)) value[key] = revive(value[key]);
++    }
++    return value;
++  };
++
++export const reviveOwnVariants =
++  (variants: Variant[], shared: Reviver | undefined, others: Reviver | undefined): Reviver =>
++  (value) => {
++    if (!isRecord(value)) return others === undefined ? value : others(value);
++    const matches = variants.filter(
++      (variant) =>
++        variant.keys.every((key) => Object.prototype.hasOwnProperty.call(value, key)) &&
++        Object.entries(variant.consts).every(([key, expected]) => value[key] === expected),
++    );
++    const [only, ...rest] = matches;
++    const revive = only !== undefined && rest.length === 0 ? only.revive : shared;
++    return revive === undefined ? value : revive(value);
++  };
+diff --git a/axum-autodoc/src/adapters/outbound/typescript/types.rs b/axum-autodoc/src/adapters/outbound/typescript/types.rs
+index fb83fde..47a3706 100644
+--- a/axum-autodoc/src/adapters/outbound/typescript/types.rs
++++ b/axum-autodoc/src/adapters/outbound/typescript/types.rs
+@@ -30,6 +30,8 @@ const RESERVED: &[&str] = &[
+     "reviveTuple",
+     "reviveAll",
+     "reviveVariants",
++    "reviveOwnObject",
++    "reviveOwnVariants",
+     "Variant",
+     "resolveBaseUrl",
+     "createClient",
+@@ -164,6 +166,24 @@ pub fn literal_key(name: &str) -> String {
+     }
+ }
+ 
++const INHERITED_NAMES: &[&str] = &[
++    "constructor",
++    "hasOwnProperty",
++    "isPrototypeOf",
++    "propertyIsEnumerable",
++    "toLocaleString",
++    "toString",
++    "valueOf",
++    "__defineGetter__",
++    "__defineSetter__",
++    "__lookupGetter__",
++    "__lookupSetter__",
++];
++
++pub fn is_inherited_name(name: &str) -> bool {
++    INHERITED_NAMES.contains(&name)
++}
++
+ pub fn string_literal(text: &str) -> String {
+     serde_json::Value::String(text.to_string()).to_string()
+ }
+diff --git a/axum-autodoc/src/application/publish_service.rs b/axum-autodoc/src/application/publish_service.rs
+index fe8de43..337b995 100644
+--- a/axum-autodoc/src/application/publish_service.rs
++++ b/axum-autodoc/src/application/publish_service.rs
+@@ -114,11 +114,10 @@ impl PublishService {
+ 
+     pub fn export_rendered_client(
+         &self,
+-        rendered: Result<&str, ClientDisabled>,
++        rendered: &str,
+         target: &str,
+-    ) -> Result<(), ExportClientError> {
+-        self.writer.write(target, rendered?)?;
+-        Ok(())
++    ) -> Result<(), ArtifactWriteError> {
++        self.writer.write(target, rendered)
+     }
+ }
+ 
+@@ -237,7 +236,7 @@ mod tests {
+         let s = service(Arc::clone(&writer), true);
+         let source = s.client(&document("API"));
+         assert_eq!(
+-            s.export_rendered_client(source.as_deref().map_err(Clone::clone), "web/api.ts"),
++            s.export_rendered_client(source.as_deref().unwrap_or_default(), "web/api.ts"),
+             Ok(())
+         );
+         let files = writer.files.lock().map(|f| f.clone()).unwrap_or_default();
+@@ -272,18 +271,14 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn export_reports_disabled_and_write_errors() {
+-        assert_eq!(
+-            service(Arc::default(), false).export_rendered_client(Err(ClientDisabled), "a.ts"),
+-            Err(ExportClientError::Disabled(ClientDisabled))
+-        );
++    fn export_reports_write_errors() {
+         let failing = Arc::new(MemoryWriter {
+             fail: true,
+             ..MemoryWriter::default()
+         });
+         assert!(matches!(
+-            service(failing, true).export_rendered_client(Ok("x"), "a.ts"),
+-            Err(ExportClientError::Write(_))
++            service(failing, true).export_rendered_client("x", "a.ts"),
++            Err(ArtifactWriteError { .. })
+         ));
+     }
+ }
+diff --git a/axum-autodoc/src/domain/errors.rs b/axum-autodoc/src/domain/errors.rs
+index 3530522..04220b2 100644
+--- a/axum-autodoc/src/domain/errors.rs
++++ b/axum-autodoc/src/domain/errors.rs
+@@ -162,7 +162,7 @@ pub struct UnsupportedMediaType(pub String);
+ ///
+ /// `Auth` answers it as a request rejection of kind `unauthorized` with status 401.
+ ///
+-/// `Auth` returns it inside `AuthenticateError::Missing`. A handler that wants the token optional takes `Option<Auth<C>>`, which gives `None` when the request carries no bearer token: no `Authorization` header, another scheme, a header value that is not ASCII text, or a bare `Bearer` with nothing after it as an HTTP client sends it (a header built in a test as `Bearer ` with its trailing space is refused with this error instead). A `Bearer` header with an ASCII token is checked, and a wrong token is refused with 401 invalid token. The error converts like this:
++/// `Auth` returns it inside `AuthenticateError::Missing`. A handler that wants the token optional takes `Option<Auth<C>>`, which gives `None` when the request carries no bearer token: no `Authorization` header, another scheme (a value that is not ASCII text included), or a bare `Bearer` with nothing after it as an HTTP client sends it (a header built in a test as `Bearer ` with its trailing space is refused with this error instead). A header that begins with `Bearer` and a space is not anonymous: an ASCII token is checked and a wrong token is refused with 401 invalid token, and a value that is not ASCII text is refused with this error, as `Auth<C>` refuses it. The error converts like this:
+ ///
+ /// ```
+ /// use axum_autodoc::error::{AuthenticateError, MissingCredentials};
+diff --git a/axum-autodoc/tests/allocations.rs b/axum-autodoc/tests/allocations.rs
+index c30057e..9cd74c0 100644
+--- a/axum-autodoc/tests/allocations.rs
++++ b/axum-autodoc/tests/allocations.rs
+@@ -1,36 +1,34 @@
+ #![allow(clippy::unwrap_used, clippy::panic)]
+ 
+-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+-use std::future::Future;
+-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+-use std::pin::pin;
+-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+-use std::task::{Context, Poll, Waker};
+-
+ #[global_allocator]
+ static ALLOC: dhat::Alloc = dhat::Alloc;
+ 
+ #[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+-fn poll_ready<F: Future>(future: F) -> F::Output {
+-    let mut future = pin!(future);
+-    let mut cx = Context::from_waker(Waker::noop());
+-    match future.as_mut().poll(&mut cx) {
+-        Poll::Ready(output) => output,
+-        Poll::Pending => panic!("the future was not ready on its first poll"),
++mod support {
++    use std::future::Future;
++    use std::pin::pin;
++    use std::task::{Context, Poll, Waker};
++
++    pub fn poll_ready<F: Future>(future: F) -> F::Output {
++        let mut future = pin!(future);
++        let mut cx = Context::from_waker(Waker::noop());
++        match future.as_mut().poll(&mut cx) {
++            Poll::Ready(output) => output,
++            Poll::Pending => panic!("the future was not ready on its first poll"),
++        }
+     }
+-}
+ 
+-#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+-fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
+-    let before = dhat::HeapStats::get().total_blocks;
+-    let output = call();
+-    let after = dhat::HeapStats::get().total_blocks;
+-    (after - before, output)
++    pub fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
++        let before = dhat::HeapStats::get().total_blocks;
++        let output = call();
++        let after = dhat::HeapStats::get().total_blocks;
++        (after - before, output)
++    }
+ }
+ 
+ #[cfg(feature = "garde")]
+ mod extractors {
+-    use super::{blocks, poll_ready};
++    use super::support::{blocks, poll_ready};
+     use axum::extract::FromRequestParts;
+     use axum::http::Request;
+     use axum::http::request::Parts;
+@@ -90,7 +88,7 @@ mod extractors {
+ 
+ #[cfg(feature = "jwt")]
+ mod auth {
+-    use super::{blocks, poll_ready};
++    use super::support::{blocks, poll_ready};
+     use axum::extract::FromRequestParts;
+     use axum::http::Request;
+     use axum_autodoc::{Auth, JwtKeys};
+@@ -130,7 +128,7 @@ mod auth {
+ 
+ #[cfg(not(autodoc_disabled))]
+ mod docs {
+-    use super::{blocks, poll_ready};
++    use super::support::{blocks, poll_ready};
+     use axum::body::Body;
+     use axum::http::{Request, StatusCode};
+     use axum_autodoc::ApiRouter;
+diff --git a/axum-autodoc/tests/auth.rs b/axum-autodoc/tests/auth.rs
+index e4ade5f..5641bce 100644
+--- a/axum-autodoc/tests/auth.rs
++++ b/axum-autodoc/tests/auth.rs
+@@ -6,7 +6,7 @@ mod common;
+ use axum::Json;
+ use axum::body::Body;
+ use axum::extract::FromRef;
+-use axum::http::{Request, StatusCode};
++use axum::http::{HeaderValue, Request, StatusCode};
+ use axum_autodoc::{ApiRouter, Auth, JwtKeys};
+ use common::send;
+ #[cfg(not(autodoc_disabled))]
+@@ -137,6 +137,36 @@ async fn optional_auth_accepts_anonymous_and_rejects_bad_tokens() {
+     assert_eq!(send(&app(), basic).await.json(), serde_json::Value::Null);
+ }
+ 
++fn with_raw_authorization(path: &str, value: &[u8]) -> Request<Body> {
++    let mut request = Request::get(path).body(Body::empty()).unwrap();
++    request
++        .headers_mut()
++        .insert("authorization", HeaderValue::from_bytes(value).unwrap());
++    request
++}
++
++#[tokio::test]
++async fn optional_auth_refuses_a_non_ascii_bearer_header() {
++    let request = with_raw_authorization("/maybe", b"Bearer caf\xe9");
++    let reply = send(&app(), request).await;
++    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
++    assert_eq!(reply.headers["www-authenticate"], "Bearer");
++    let request = with_raw_authorization("/maybe", b"bEaReR \xff\xfe");
++    assert_eq!(send(&app(), request).await.status, StatusCode::UNAUTHORIZED);
++    let required = with_raw_authorization("/me", b"Bearer caf\xe9");
++    let required = send(&app(), required).await;
++    assert_eq!(required.status, StatusCode::UNAUTHORIZED);
++}
++
++#[tokio::test]
++async fn optional_auth_keeps_a_non_ascii_header_without_the_bearer_scheme_anonymous() {
++    for value in [&b"Basic caf\xe9"[..], b"\xff\xfe", b"Bearercaf\xe9"] {
++        let reply = send(&app(), with_raw_authorization("/maybe", value)).await;
++        assert_eq!(reply.status, StatusCode::OK);
++        assert_eq!(reply.json(), serde_json::Value::Null);
++    }
++}
++
+ #[cfg(not(autodoc_disabled))]
+ #[tokio::test]
+ async fn documents_optional_security() {
+diff --git a/axum-autodoc/tests/properties.rs b/axum-autodoc/tests/properties.rs
+index 2931725..a3fbf86 100644
+--- a/axum-autodoc/tests/properties.rs
++++ b/axum-autodoc/tests/properties.rs
+@@ -1,27 +1,26 @@
+ #![allow(clippy::unwrap_used, clippy::panic)]
+ 
+ #[cfg(any(feature = "jwt", feature = "garde"))]
+-use axum::http::HeaderValue;
+-#[cfg(any(feature = "jwt", feature = "garde"))]
+-use proptest::prelude::*;
++mod support {
++    use axum::http::HeaderValue;
++    use proptest::prelude::*;
+ 
+-#[cfg(any(feature = "jwt", feature = "garde"))]
+-fn runtime() -> tokio::runtime::Runtime {
+-    tokio::runtime::Builder::new_current_thread()
+-        .build()
+-        .unwrap()
+-}
++    pub fn runtime() -> tokio::runtime::Runtime {
++        tokio::runtime::Builder::new_current_thread()
++            .build()
++            .unwrap()
++    }
+ 
+-#[cfg(any(feature = "jwt", feature = "garde"))]
+-fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
+-    prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
+-        HeaderValue::from_bytes(bytes).is_ok()
+-    })
++    pub fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
++        prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
++            HeaderValue::from_bytes(bytes).is_ok()
++        })
++    }
+ }
+ 
+ #[cfg(feature = "jwt")]
+ mod bearer {
+-    use super::{header_bytes, runtime};
++    use super::support::{header_bytes, runtime};
+     use axum::Json;
+     use axum::body::Body;
+     use axum::extract::FromRef;
+@@ -150,7 +149,7 @@ mod bearer {
+ 
+ #[cfg(feature = "garde")]
+ mod inputs {
+-    use super::{header_bytes, runtime};
++    use super::support::{header_bytes, runtime};
+     use axum::extract::FromRequestParts;
+     use axum::http::HeaderValue;
+     use axum::http::request::Parts;
+diff --git a/axum-autodoc/tests/typescript_runtime.rs b/axum-autodoc/tests/typescript_runtime.rs
+index f85a385..470933c 100644
+--- a/axum-autodoc/tests/typescript_runtime.rs
++++ b/axum-autodoc/tests/typescript_runtime.rs
+@@ -1841,3 +1841,192 @@ if (parsed !== "json:name taken") throw new Error(parsed);
+         );
+     }
+ }
++
++#[test]
++#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
++fn proto_date_field_is_revived_as_an_own_property() {
++    let mut doc = Document::new(Info::default());
++    doc.components.schemas.insert(
++        "Holder".into(),
++        Value::object([
++            ("type", Value::string("object")),
++            (
++                "properties",
++                Value::object([("__proto__", timestamp()), ("at", timestamp())]),
++            ),
++            ("required", required(&["__proto__", "at"])),
++        ]),
++    );
++    let mut get = Operation::default();
++    get.add_response(
++        200,
++        Response::with_content("OK", "application/json", reference("Holder")),
++    );
++    doc.paths
++        .entry("/holder".into())
++        .or_default()
++        .insert(Method::Get, get);
++    let d = dir("proto-revive");
++    let script = r#"import { createClient } from "./api.ts";
++const body = '{"__proto__":"2026-11-30T03:00:00Z","at":"2026-12-01T00:00:00Z"}';
++const fetcher = async () => new Response(body, { headers: { "content-type": "application/json" } });
++const api = createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch });
++const result = await api.holder.get();
++if (result.error !== null) throw new Error("expected data");
++const value: object = result.data;
++const own = Object.getOwnPropertyDescriptor(value, "__proto__");
++if (!(own?.value instanceof Date)) throw new Error("__proto__ field is not an own Date");
++if (Object.getPrototypeOf(value) !== Object.prototype) throw new Error("the prototype was replaced");
++if (!(result.data.at instanceof Date)) throw new Error("at is not revived");
++const plain = await createClient("http://x", { fetcher: fetcher as unknown as typeof globalThis.fetch, parseDate: false }).holder.get();
++if (plain.error !== null) throw new Error("expected data");
++if (Object.getOwnPropertyDescriptor(plain.data as object, "__proto__")?.value !== "2026-11-30T03:00:00Z") throw new Error("parseDate false changed the field");
++"#;
++    let (ok, out) = bun(&d, &typescript_client(&doc), script);
++    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
++    let typed = Command::new(tsc).args(STRICT).current_dir(&d).output();
++    std::fs::remove_dir_all(d).unwrap();
++    assert!(ok, "bun: {out}");
++    if let Ok(typed) = typed {
++        assert!(
++            typed.status.success(),
++            "tsc: {}",
++            String::from_utf8_lossy(&typed.stdout)
++        );
++    }
++}
++
++fn inherited_name_document(name: &str, schemas: [(&str, Value); 1]) -> Document {
++    let mut doc = Document::new(Info::default());
++    for (schema_name, schema) in schemas {
++        doc.components.schemas.insert(schema_name.into(), schema);
++    }
++    let mut get = Operation::default();
++    get.add_response(
++        200,
++        Response::with_content("OK", "application/json", reference(name)),
++    );
++    doc.paths
++        .entry("/item".into())
++        .or_default()
++        .insert(Method::Get, get);
++    doc
++}
++
++fn run_inherited(name: &str, doc: &Document, body: &str, check: &str) {
++    let d = dir(name);
++    let script = format!(
++        r#"import {{ createClient }} from "./api.ts";
++const body = '{body}';
++const fetcher = async () => new Response(body, {{ headers: {{ "content-type": "application/json" }} }});
++const api = createClient("http://x", {{ fetcher: fetcher as unknown as typeof globalThis.fetch }});
++const result = await api.item.get();
++if (result.error !== null) throw new Error("expected data");
++{check}
++"#
++    );
++    let (ok, out) = bun(&d, &typescript_client(doc), &script);
++    let tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/node_modules/.bin/tsc");
++    let typed = Command::new(tsc).args(STRICT).current_dir(&d).output();
++    std::fs::remove_dir_all(d).unwrap();
++    assert!(ok, "bun: {out}");
++    if let Ok(typed) = typed {
++        assert!(
++            typed.status.success(),
++            "tsc: {}",
++            String::from_utf8_lossy(&typed.stdout)
++        );
++    }
++}
++
++#[test]
++#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
++fn absent_optional_field_named_like_an_object_method_is_not_filled_in() {
++    let doc = inherited_name_document(
++        "Item",
++        [(
++            "Item",
++            Value::object([
++                ("type", Value::string("object")),
++                (
++                    "properties",
++                    Value::object([("toString", timestamp()), ("at", timestamp())]),
++                ),
++                ("required", required(&["at"])),
++            ]),
++        )],
++    );
++    run_inherited(
++        "inherited-field",
++        &doc,
++        r#"{"at":"2026-12-01T00:00:00Z"}"#,
++        r#"if (Object.hasOwn(result.data as object, "toString")) throw new Error("toString became an own property");
++if (!(result.data.at instanceof Date)) throw new Error("at is not revived");"#,
++    );
++}
++
++#[test]
++#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
++fn present_field_named_like_an_object_method_is_still_revived() {
++    let doc = inherited_name_document(
++        "Item",
++        [(
++            "Item",
++            Value::object([
++                ("type", Value::string("object")),
++                (
++                    "properties",
++                    Value::object([("toString", timestamp()), ("at", timestamp())]),
++                ),
++                ("required", required(&["at"])),
++            ]),
++        )],
++    );
++    run_inherited(
++        "inherited-field-present",
++        &doc,
++        r#"{"toString":"2026-11-30T03:00:00Z","at":"2026-12-01T00:00:00Z"}"#,
++        r#"if (!(Object.getOwnPropertyDescriptor(result.data as object, "toString")?.value instanceof Date)) throw new Error("toString is not revived");"#,
++    );
++}
++
++#[test]
++#[ignore = "needs bun and e2e/node_modules; CI's e2e job runs it with --ignored"]
++fn variant_told_apart_by_a_key_named_like_an_object_method_is_chosen_by_own_keys() {
++    let variant = |key: &str, at: Value| {
++        Value::object([
++            ("type", Value::string("object")),
++            (
++                "properties",
++                Value::object([
++                    (key, Value::object([("type", Value::string("string"))])),
++                    ("at", at),
++                ]),
++            ),
++            ("required", required(&[key, "at"])),
++        ])
++    };
++    let doc = inherited_name_document(
++        "Item",
++        [(
++            "Item",
++            Value::object([(
++                "oneOf",
++                Value::Array(vec![
++                    variant(
++                        "constructor",
++                        Value::object([("type", Value::string("string"))]),
++                    ),
++                    variant("other", timestamp()),
++                ]),
++            )]),
++        )],
++    );
++    run_inherited(
++        "inherited-variant",
++        &doc,
++        r#"{"other":"x","at":"2026-12-01T00:00:00Z"}"#,
++        r#"const data = result.data as { at: unknown };
++if (!(data.at instanceof Date)) throw new Error("the other variant's reviver did not run");"#,
++    );
++}
+diff --git a/docs/guide/auth.md b/docs/guide/auth.md
+index e001176..0299be8 100644
+--- a/docs/guide/auth.md
++++ b/docs/guide/auth.md
+@@ -101,6 +101,8 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
+ | no `Authorization` header                    | `401`     | `None`            |
+ | a scheme other than `Bearer`                 | `401`     | `None`            |
+ | invalid, expired or not yet valid bearer token | `401`   | `401`             |
++| `Bearer ` followed by bytes that are not ASCII text | `401` | `401`          |
++| a header that is not ASCII text, with no `Bearer ` scheme | `401` | `None`   |
+ 
+ ## What gets documented
+ 
+diff --git a/docs/guide/performance.md b/docs/guide/performance.md
+index 8f9abdb..3dc7790 100644
+--- a/docs/guide/performance.md
++++ b/docs/guide/performance.md
+@@ -7,10 +7,10 @@ description: "Measured start-up time of finish() for 10 to 1,000 routes, per-req
+ 
+ axum-autodoc does its work once, when the router is finished. After that, a request to one of your routes goes through axum as it always did, and a request to a docs route returns text that was already built.
+ 
+-Every number below was measured on a busy machine, so read it as an order of magnitude and run the bench on yours ([Run it yourself](#run-it-yourself)).
++Start-up times below come from one run of CI's `startup` job on a GitHub `ubuntu-latest` runner. The 0.3.4 comparison and the compile-time figures were measured earlier on a busy machine. Read every time as an order of magnitude and run the bench on yours ([Run it yourself](#run-it-yourself)).
+ 
+ ::: warning How these were measured
+-Measured on a 4-CPU machine at a load of 11 to 13, with other builds running at the same time, so the absolute times are inflated. The comparison between two columns of one run is the useful part, and the 0.3.4 figures are one run each. They are not a benchmark of your hardware.
++The main start-up table is one run of the `startup` job in `perf.yml` on a GitHub `ubuntu-latest` runner, at commit `c89da75` (2026-12-04), quoted from the job log. Each cell is the median of the bench's runs. A hosted runner is shared with other jobs, so one run is not a spread and the times are not a benchmark of your hardware. The 0.3.4 table and the compile-time figures are one run each on a 4-CPU machine at a load of 11 to 13, with other builds running, so those times are inflated.
+ :::
+ 
+ ## Start-up
+@@ -19,16 +19,16 @@ Measured on a 4-CPU machine at a load of 11 to 13, with other builds running at
+ 
+ | Routes | Shape  | `finish` (ms) | `document` (ms) |
+ | -----: | ------ | ------------: | --------------: |
+-| 10     | flat   | 1.0           | 0.3             |
+-| 100    | flat   | 11 to 13      | 3 to 4          |
+-| 1,000  | flat   | 122 to 159    | 48 to 56        |
+-| 10     | nested | 1.0 to 1.1    | 0.3             |
+-| 100    | nested | 9             | 3.1             |
+-| 1,000  | nested | 145 to 206    | 61 to 65        |
++| 10     | flat   | 0.92          | 0.29            |
++| 100    | flat   | 7.37          | 2.20            |
++| 1,000  | flat   | 67.14         | 21.58           |
++| 10     | nested | 0.92          | 0.28            |
++| 100    | nested | 7.27          | 2.29            |
++| 1,000  | nested | 87.36         | 34.09           |
+ 
+-Each cell is the range of two runs of the same bench (9 runs a cell, then 15), so a range is the noise of a loaded machine, not a spread across inputs. `finish` includes `document`, the serialization of the document and the client, and the routes.
++Measured: one run on the runner above, each cell the bench's median. `finish` includes `document`, the serialization of the document and the client, and the routes.
+ 
+-For comparison, the same bench on 0.3.4, one run:
++For comparison, the same bench on 0.3.4, one run on the loaded machine described above, so its times are inflated and the ratio to the table above is not exact:
+ 
+ | Routes | Shape  | `finish` (ms) | `document` (ms) |
+ | -----: | ------ | ------------: | --------------: |
+@@ -63,6 +63,22 @@ Measured, one run each:
+ 
+ `AXUM_AUTODOC_ENABLED=false` leaves the engine out of a build altogether ([Compile-time switch](/guide/compile-time-switch)); these two figures were measured with it on.
+ 
++## Binary size
++
++Measured, one build each, stripped (`CARGO_PROFILE_RELEASE_STRIP=true`), with rustc 1.100.1 on `x86_64-unknown-linux-gnu`, the default release profile and the default features:
++
++| Binary | Bytes | MiB |
++| ------ | ----: | --: |
++| `hello` example, docs on | 2,575,096 | 2.46 |
++| `hello` example, `AXUM_AUTODOC_ENABLED=false` | 1,343,656 | 1.28 |
++| the same two routes on plain axum 0.8.9, no axum-autodoc | 1,327,064 | 1.27 |
++
++The `hello` example is two routes returning `Json` with one `Path` extractor, built with `cargo build --release -p axum-autodoc --example hello`. The plain axum binary has the same two handlers and the same tokio features, with `Router::route` in place of `ApiRouter`.
++
++- With docs on, the binary holds the engine: the schema generation, the OpenAPI document and the docs page and client builders. It is 1.19 MiB (1,248,032 B) larger than plain axum.
++- With `AXUM_AUTODOC_ENABLED=false`, the engine is not in the binary: it holds no `openapi` or `schemars` text, and it is 16,592 B (0.016 MiB) larger than plain axum, inferred to be the thin `ApiRouter` layer that remains. The docs routes are not served.
++- The figures are for a two-route example. The generated schemas and handler wrappers grow with your routes and types, so the difference for a real API is larger than the fixed engine cost shown here. That growth was not measured.
++
+ ## Run it yourself
+ 
+ The bench is its own crate in `bench/`, outside the published packages:
+@@ -79,7 +95,7 @@ CI runs it in `perf.yml` on every pull request and push to `main`, with a limit:
+ cargo run --release --manifest-path bench/Cargo.toml -- --max-finish-ms 2000
+ ```
+ 
+-The job fails when `finish` at 1,000 routes reaches 2 seconds. That limit is generous on purpose: about ten times the slowest 1,000-route time above and a twentieth of the 0.3.4 time, so it catches the quadratic loop coming back and not a noisy runner.
++The job fails when `finish` at 1,000 routes reaches 2 seconds. That limit is generous on purpose: about 23 times the slowest 1,000-route time above (87 ms) and about a twenty-third of the 0.3.4 time, so it catches the quadratic loop coming back and not a noisy runner.
+ 
+ ## What to do about a slow start-up
+ 

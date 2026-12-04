@@ -1,0 +1,8 @@
+Record the 0.3.5 follow-ups in the changelog
+
+The 0.3.5 section now lists the Option<Auth<C>> non-ASCII Bearer fix,
+the TypeScript client's revival of keys named like Object.prototype
+members, and the CI check that the pinned CDN files answer CORS. The
+start-up entry quotes the CI runner's numbers from the performance
+guide (finish() at 1,000 routes in 67 ms flat and 87 ms nested) in
+place of the loaded-machine figure.
