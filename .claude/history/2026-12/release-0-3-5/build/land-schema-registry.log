@@ -1,0 +1,4 @@
+merged schema-registry on team/release-0-3-5: e534dfc42e3d674a9c4c3c8001fad42625e242d6. Files:
+  axum-autodoc/src/adapters/outbound/schemas/merge.rs
+  axum-autodoc/src/adapters/outbound/schemas/mod.rs
+  axum-autodoc/src/adapters/outbound/schemas/union.rs
