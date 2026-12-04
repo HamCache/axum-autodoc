@@ -79,7 +79,9 @@
           ],
           "dependsOn": [],
           "tests": "R11",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "ci-and-floors": {
           "files": [
