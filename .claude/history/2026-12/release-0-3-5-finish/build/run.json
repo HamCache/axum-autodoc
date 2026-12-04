@@ -21,7 +21,9 @@
           ],
           "dependsOn": [],
           "tests": "Option<Auth<C>> refuses a Bearer header whose token is not ASCII with the 401 Auth<C> gives; other non-ASCII values without the Bearer scheme stay None; rustdoc and auth.md say so",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "export-client-cleanup": {
           "files": [

@@ -1,1 +1,4 @@
 team-git: waiting up to 7200 s for land --piece export-client-cleanup (pid 5443, since 2026-12-04T08:52:40.011Z)
+merged test-support on team/release-0-3-5-finish: b8c31262704cb6e48b9fde1f1f3056a856ba7b31. Files:
+  axum-autodoc/tests/allocations.rs
+  axum-autodoc/tests/properties.rs

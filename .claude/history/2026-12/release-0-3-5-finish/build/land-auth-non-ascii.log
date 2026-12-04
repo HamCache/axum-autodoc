@@ -4,3 +4,8 @@ merged auth-non-ascii on team/release-0-3-5-finish: 2b2e7c80199fed48f5ad9a90a52b
   axum-autodoc/src/domain/errors.rs
   axum-autodoc/tests/auth.rs
   docs/guide/auth.md
+suite: green
+piece: auth-non-ascii merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-finish-auth-non-ascii and team/release-0-3-5-finish--auth-non-ascii
+landed
+exit 0
