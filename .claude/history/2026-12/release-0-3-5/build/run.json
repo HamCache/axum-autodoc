@@ -505,6 +505,11 @@
           "tag": "builder · rustdoc · try 1",
           "event": "start",
           "at": "2026-12-04T02:45:44.278Z"
+        },
+        {
+          "tag": "builder · property-tests · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:46:06.552Z"
         }
       ],
       "rounds": {},
