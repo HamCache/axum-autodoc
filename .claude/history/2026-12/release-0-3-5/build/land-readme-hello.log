@@ -14,3 +14,8 @@ merged readme-hello on team/release-0-3-5: 3dd016b975853a198720a4c5bc8e0970c39ef
   axum-autodoc/examples/users/main.rs
   axum-autodoc/examples/websocket.rs
   axum-autodoc/tests/readme_hello.rs
+suite: green
+piece: readme-hello merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-readme-hello and team/release-0-3-5--readme-hello
+landed
+exit 0

@@ -210,7 +210,9 @@
             "startup-bench"
           ],
           "tests": "R25, R32, R33",
-          "wave": 3
+          "wave": 3,
+          "outcome": "merged",
+          "tries": 1
         },
         "guide-fixes": {
           "files": [
@@ -488,6 +490,21 @@
           "tag": "builder · readme-hello · try 1",
           "event": "end",
           "at": "2026-12-04T02:42:35.986Z"
+        },
+        {
+          "tag": "builder · guide-fixes · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:45:44.196Z"
+        },
+        {
+          "tag": "builder · guide-new-pages · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:45:44.249Z"
+        },
+        {
+          "tag": "builder · rustdoc · try 1",
+          "event": "start",
+          "at": "2026-12-04T02:45:44.278Z"
         }
       ],
       "rounds": {},
