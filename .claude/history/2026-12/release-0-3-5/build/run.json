@@ -44,7 +44,9 @@
           ],
           "dependsOn": [],
           "tests": "R6, R8",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "jwt-auth": {
           "files": [
@@ -435,6 +437,11 @@
           "q": "Lead's choice: schema-registry left two R5 copies (each generator cloned before take_definitions; endpoints.to_vec in compose) because removing them needs router.rs and a consuming document path. Add a piece?",
           "recommend": "No: document(&self) is public and must keep borrowing, so both copies are needed by contract; document() at 1,000 routes already fell from about 190 to 67 ms (measured, loaded machine), under the 100 ms requirement. Listed in implemented.html.",
           "answer": "lead: kept; recorded"
+        },
+        {
+          "q": "Lead's choice: jwt-auth's borrowed decode leaves AuthService, BearerToken, TokenVerifier and EmptyToken unused (clippy -D warnings). Delete them, or keep a borrowed BearerToken path?",
+          "recommend": "Delete: all four are crate-private (lib.rs re-exports only AuthenticateError, which stays), no public item changes, and no running piece owns application/ or domain/. jwt-auth's file list grows by application/mod.rs and domain/{mod,ports,errors}.rs; it continues as the same try.",
+          "answer": "lead: delete; the jwt-auth builder continues"
         }
       ]
     }
