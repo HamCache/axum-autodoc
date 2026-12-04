@@ -1,0 +1,8 @@
+Give the default Scalar page a soft light and dark palette
+
+The Scalar docs page now passes theme "none" and a custom stylesheet,
+scalar-theme.css, to Scalar: warm neutral surfaces and a muted indigo
+accent in light mode, blue-grey surfaces and a lavender accent in dark
+mode, every text and method colour at 4.5:1 or more. A page that sets
+theme or customCss with .config(..) gets exactly that and no palette.
+The OpenAPI document and the TypeScript client are unchanged.

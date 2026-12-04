@@ -134,7 +134,10 @@
           ],
           "tests": "round 1b cleanup: one parser in check-sri.sh with a --cors mode, final-response ACAO",
           "late": true,
-          "wave": 2
+          "wave": 2,
+          "outcome": "failed",
+          "tries": 1,
+          "reason": "test-matrix: killed by SIGTERM, not by this script"
         },
         "fix-export-dedupe": {
           "files": [
@@ -298,6 +301,11 @@
           "tag": "builder · fix-export-dedupe · try 1",
           "event": "end",
           "at": "2026-12-04T10:03:15.144Z"
+        },
+        {
+          "tag": "builder · scalar-theme · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:07:24.835Z"
         }
       ],
       "rounds": {

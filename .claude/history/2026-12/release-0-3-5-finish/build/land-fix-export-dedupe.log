@@ -1,1 +1,4 @@
 team-git: waiting up to 7200 s for land --piece fix-sri-cors (pid 10173, since 2026-12-04T09:53:39.604Z)
+merged fix-export-dedupe on team/release-0-3-5-finish: 8b594b9b613cde994b7cdd12d3a0c6c0ebd7eef6. Files:
+  axum-autodoc/src/adapters/inbound/http/router.rs
+  axum-autodoc/src/application/publish_service.rs
