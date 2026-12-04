@@ -435,7 +435,9 @@
           ],
           "tests": "round 4 findings 1 and 2",
           "late": true,
-          "wave": 8
+          "wave": 8,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -843,6 +845,16 @@
           "tag": "builder · fix-round-4 · try 1",
           "event": "start",
           "at": "2026-12-04T04:05:59.162Z"
+        },
+        {
+          "tag": "builder · fix-round-4 · try 1",
+          "event": "end",
+          "at": "2026-12-04T04:08:41.670Z"
+        },
+        {
+          "tag": "reviewer · round-5 · try 1",
+          "event": "start",
+          "at": "2026-12-04T04:10:53.391Z"
         }
       ],
       "rounds": {

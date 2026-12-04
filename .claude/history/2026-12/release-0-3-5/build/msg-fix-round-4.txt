@@ -1,0 +1,6 @@
+Fix round 4: list every case Option<Auth<C>> reads as no token
+
+MissingCredentials names each request that reaches Option<Auth<C>> as
+None, a header value that is not ASCII text among them, and says a
+Bearer header with an ASCII token is checked. The AppState link covers
+its FromRef impl.

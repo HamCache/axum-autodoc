@@ -1,0 +1,8 @@
+merged fix-round-4 on team/release-0-3-5: 8a2ea8fd54c7e17e357f6f91bc1875f673c31fc9. Files:
+  axum-autodoc/src/domain/errors.rs
+  docs/guide/getting-started.md
+  docs/index.md
+suite: green
+piece: fix-round-4 merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-fix-round-4 and team/release-0-3-5--fix-round-4
+landed
