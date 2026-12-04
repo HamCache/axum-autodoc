@@ -22,7 +22,9 @@
           ],
           "dependsOn": [],
           "tests": "R2, R4, R9",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "schema-registry": {
           "files": [
@@ -334,6 +336,21 @@
           "tag": "builder · ts-client · try 2",
           "event": "end",
           "at": "2026-12-04T01:25:22.037Z"
+        },
+        {
+          "tag": "builder · extractor-allocs · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:28:34.585Z"
+        },
+        {
+          "tag": "builder · jwt-auth · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:28:34.673Z"
+        },
+        {
+          "tag": "builder · extra-impls · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:28:34.724Z"
         }
       ],
       "rounds": {},
