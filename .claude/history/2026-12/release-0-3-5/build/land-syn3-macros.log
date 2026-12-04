@@ -1,0 +1,3 @@
+merged syn3-macros on team/release-0-3-5: 5334ff29336118dff051c8cc9c3f60f4d99c4960. Files:
+  axum-autodoc-macros/Cargo.toml
+  axum-autodoc-macros/src/lib.rs

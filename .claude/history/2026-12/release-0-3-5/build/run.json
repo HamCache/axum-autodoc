@@ -102,7 +102,9 @@
           ],
           "dependsOn": [],
           "tests": "R15",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         },
         "extra-impls": {
           "files": [
@@ -421,6 +423,11 @@
           "tag": "builder · property-tests · try 1",
           "event": "start",
           "at": "2026-12-04T02:05:39.693Z"
+        },
+        {
+          "tag": "builder · jwt-auth · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:13:45.296Z"
         }
       ],
       "rounds": {},
