@@ -1,0 +1,17 @@
+merged diagnostics on team/release-0-3-5: a360a6f2e830c2ddc037b48acce5b734c2c38a7c. Files:
+  axum-autodoc/src/adapters/inbound/http/disabled/docs.rs
+  axum-autodoc/src/adapters/inbound/http/disabled/typed_routing.rs
+  axum-autodoc/src/adapters/inbound/http/handler.rs
+  axum-autodoc/src/adapters/inbound/http/input.rs
+  axum-autodoc/src/adapters/inbound/http/output.rs
+  axum-autodoc/src/adapters/inbound/http/typed_routing.rs
+  axum-autodoc/tests/ui/fail/handler_with_undocumented_argument.rs
+  axum-autodoc/tests/ui/fail/handler_with_undocumented_argument.stderr
+  axum-autodoc/tests/ui/fail/handler_with_undocumented_response.rs
+  axum-autodoc/tests/ui/fail/handler_with_undocumented_response.stderr
+  axum-autodoc/tests/ui/fail/input_without_doc_input.rs
+  axum-autodoc/tests/ui/fail/input_without_doc_input.stderr
+  axum-autodoc/tests/ui/fail/output_without_doc_output.stderr
+  axum-autodoc/tests/ui/fail/tuple_extractor.stderr
+  axum-autodoc/tests/ui/fail/typed_handler_with_undocumented_response.rs
+  axum-autodoc/tests/ui/fail/typed_handler_with_undocumented_response.stderr
