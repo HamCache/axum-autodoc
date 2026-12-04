@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Pinned CDN files match the integrity hashes in docs_page.rs
         run: bench/check-sri.sh
       - name: Pinned CDN files answer cross-origin requests (integrity needs CORS)

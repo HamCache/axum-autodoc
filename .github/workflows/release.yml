@@ -41,7 +41,7 @@ jobs:
     needs: ci-passed
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.ci-passed.outputs.sha }}
       - name: Check the version matches Cargo.toml
