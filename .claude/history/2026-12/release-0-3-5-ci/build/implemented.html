@@ -26,8 +26,8 @@
 <body>
 <header>
   <h1>axum-autodoc 0.3.5: CI feature matrix</h1>
-  <p><span class="badge">built</span> <span class="badge">athena: {ship or fix-then-ship}</span> <time datetime="2026-12-04">2026-12-04</time></p>
-  <p>{One or two sentences: what a user can do now that they couldn't before, in the source's own terms.}</p>
+  <p><span class="badge">built</span> <span class="badge">athena: ship</span> <time datetime="2026-12-04">2026-12-04</time></p>
+  <p>PR #10's CI passes under every feature set it checks: clippy and cargo test in all 14 configurations of the <code>check</code> and <code>disabled</code> jobs, with nothing changed for a user of the crate.</p>
   <p>Run record: <a href="team.html">team.html</a></p>
 </header>
 <main>
@@ -60,7 +60,7 @@
   <p>No test was added: the matrix itself is the proof, and the regression guard is the <code>clippy-matrix</code> and <code>test-matrix</code> checks. The merge's suite (<a href="suite.md">suite.md</a>): fmt clean; clippy <code>--all-features</code> clean; clippy matrix 14 of 14; test-all 875 passed; test-none 475; test-disabled 305; test matrix 6912 passed in 829 test binaries; doc built. The router's counter tests (<code>no_client_route_and_no_export_renders_no_client</code>, <code>test_client_builds_the_document_once</code>) still run and pass with <code>--all-features</code> (the builder's run, 137 lib tests passed).</p>
   <h2 id="review">Review</h2>
   <ul>
-    REVIEWLINES
+    <li><strong>Round 1</strong>, the whole change against <code>0556749</code>: ship. No gate sits on a test or a module holding tests, so no test was compiled out; the router's counter tests re-run under <code>ts,test-client</code> (6 passed); the non-test build is unchanged. One cleanup left open (Follow-ups): the cfg predicate repeated on each helper in <code>allocations.rs</code> and <code>properties.rs</code>.</li>
   </ul>
   <h2 id="decisions">Decisions during the build</h2>
   <p>Step 2 (investigate) was skipped: the compiler named each cause, measured by the matrix run on <code>0556749</code>. The matrix was added to this run's checks rather than to the repository, since CI already runs it; the lesson for the 0.3.5 run is that its checks held only the <code>--all-features</code> clippy.</p>
@@ -68,11 +68,12 @@
   <p>Push to PR #10 and watch the CI jobs <code>check</code> (12 configurations) and <code>disabled</code> (2) turn green. Rollback: revert the squash commit; nothing ships from it.</p>
   <h2 id="follow-ups">Follow-ups</h2>
   <ul>
+    <li>Put the shared test helpers of <code>tests/allocations.rs</code> and <code>tests/properties.rs</code> in one cfg-gated <code>support</code> module per file (round 1 cleanup).</li>
     <li>Add a local script or <code>cargo xtask</code> that runs CI's feature matrix, so contributors meet it before pushing.</li>
   </ul>
   <h2 id="commits">Commits</h2>
-  <pre>SQUASHSHA COMMITSUBJECT
-  folded: COMMITSFOLDED</pre>
+  <pre>SQUASHSHA Make CI pass under every feature set
+  folded: 8688b9b Gate test helpers on the features whose tests use them</pre>
 </main>
 </body>
 </html>
