@@ -58,6 +58,7 @@
   <tr><td>Lead's choice: start release-notes before the three docs pieces merge?</td><td>Yes: it needs none of their code, only what they add, which their briefs fix (the nine page slugs, the guide fixes, the rustdoc examples); its files are disjoint from theirs. The lead checks its CHANGELOG against the merged docs before the squash.</td><td>lead: started early</td></tr>
   <tr><td>Round 1d finding 2: R29 examples missing on fourteen exported error types: add them, or narrow the CHANGELOG?</td><td>add tested examples to all fourteen (the maintainer asked for complete docs)</td><td>add tested examples to all fourteen, as a fix piece of its own (rustdoc only, no public item changes)</td></tr>
   <tr><td>Round 4 finding 1: a non-ASCII bearer header reaches Option&lt;Auth&lt;C&gt;&gt; as None. Narrow the rustdoc, or change OptionalFromRequestParts to refuse it?</td><td>narrow the rustdoc in 0.3.5; the code change is a follow-up</td><td>lead: narrow the rustdoc. 0.3.5 promises no behaviour change beyond nbf (D2); refusing such a header changes a response; recorded as a follow-up</td></tr>
+  <tr><td>Round 5: the empty-bearer sentence came back a second time (rounds 2b, 3, 5 alternate between the in-process and the over-HTTP case). Another builder try, or the lead writes the sentence?</td><td>the lead writes one sentence that states both cases, each as measured</td><td>lead: wrote it, stating both measured cases (HTTP client: None; in-process 'Bearer ' with the space: refused); round 6 reviews it</td></tr>
 </table>
 <!-- /team-record:questions -->
   <h2 id="pieces">Pieces</h2>
@@ -92,6 +93,7 @@
   <tr><td><code>fix-round-2</code></td><td><code>axum-autodoc/src/domain/errors.rs</code>, <code>axum-autodoc/src/application/publish_service.rs</code>, <code>docs/guide/getting-started.md</code>, <code>docs/index.md</code>, <code>docs/guide/inference.md</code>, <code>docs/guide/why.md</code>, <code>.github/workflows/perf.yml</code></td><td>6</td><td><code>publish-once</code>, <code>startup-bench</code>, <code>guide-fixes</code>, <code>fix-r29-error-docs</code>, <code>fix-round-1e</code></td><td>round 2 findings and the two claims round 2 did not reach</td><td>merged</td><td>1</td></tr>
   <tr><td><code>fix-round-3</code></td><td><code>axum-autodoc/src/domain/errors.rs</code>, <code>docs/guide/getting-started.md</code>, <code>docs/index.md</code></td><td>7</td><td><code>guide-fixes</code>, <code>fix-r29-error-docs</code>, <code>fix-round-1e</code>, <code>fix-round-2</code></td><td>round 3 findings 1 (came back, build) and 2</td><td>merged</td><td>1</td></tr>
   <tr><td><code>fix-round-4</code></td><td><code>axum-autodoc/src/domain/errors.rs</code>, <code>docs/guide/getting-started.md</code>, <code>docs/index.md</code></td><td>8</td><td><code>guide-fixes</code>, <code>fix-r29-error-docs</code>, <code>fix-round-1e</code>, <code>fix-round-2</code>, <code>fix-round-3</code></td><td>round 4 findings 1 and 2</td><td>merged</td><td>1</td></tr>
+  <tr><td><code>fix-round-5</code></td><td><code>axum-autodoc/src/domain/errors.rs</code></td><td>9</td><td><code>fix-r29-error-docs</code>, <code>fix-round-2</code>, <code>fix-round-3</code>, <code>fix-round-4</code></td><td>round 5 finding 1 (came back, build), written by the lead</td><td>merged</td><td>1</td></tr>
 </table>
 <!-- /team-record:pieces -->
   <h2 id="rounds">Review rounds</h2>
@@ -138,6 +140,11 @@
   <tr><th>Finding</th><th>Severity</th><th>Where</th><th>What</th><th>Route</th><th>Became</th></tr>
   <tr><td>4-1</td><td>correctness</td><td>axum-autodoc/src/domain/errors.rs:165</td><td>a non-ASCII bearer header gives None under Option&lt;Auth&lt;C&gt;&gt;, not a refusal</td><td>fix piece</td><td>fix-round-4 (rustdoc narrowed; extractor change a follow-up, Questions 19)</td></tr>
   <tr><td>4-2</td><td>cleanup</td><td>getting-started.md:205, index.md:238</td><td>AppState link stops inside the FromRef impl</td><td>fix piece</td><td>fix-round-4</td></tr>
+</table>
+<h3>Round 5: fix-then-ship</h3>
+<table>
+  <tr><th>Finding</th><th>Severity</th><th>Where</th><th>What</th><th>Route</th><th>Became</th></tr>
+  <tr><td>5-1</td><td>correctness</td><td>axum-autodoc/src/domain/errors.rs:165</td><td>comes back (build): the rustdoc dropped 'as an HTTP client sends it'; an in-process <code>Bearer </code> is refused with MissingCredentials</td><td>fix piece</td><td>fix-round-5 (the lead wrote the sentence with both measured cases, Questions 20)</td></tr>
 </table>
 <!-- /team-record:rounds -->
   <h2 id="set-aside">Set aside</h2>

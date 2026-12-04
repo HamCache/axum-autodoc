@@ -1,0 +1,3 @@
+[
+{"id":"5-1","severity":"correctness","where":"axum-autodoc/src/domain/errors.rs:165","what":"comes back (build): the rustdoc dropped 'as an HTTP client sends it'; an in-process `Bearer ` is refused with MissingCredentials","route":"fix piece","became":"fix-round-5 (the lead wrote the sentence with both measured cases, Questions 20)"}
+]

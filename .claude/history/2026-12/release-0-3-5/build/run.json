@@ -438,6 +438,22 @@
           "wave": 8,
           "outcome": "merged",
           "tries": 1
+        },
+        "fix-round-5": {
+          "files": [
+            "axum-autodoc/src/domain/errors.rs"
+          ],
+          "dependsOn": [
+            "fix-r29-error-docs",
+            "fix-round-2",
+            "fix-round-3",
+            "fix-round-4"
+          ],
+          "tests": "round 5 finding 1 (came back, build), written by the lead",
+          "late": true,
+          "wave": 9,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -468,7 +484,8 @@
         "fix-route-details",
         "fix-round-2",
         "fix-round-3",
-        "fix-round-4"
+        "fix-round-4",
+        "fix-round-5"
       ],
       "agents": [
         {
@@ -855,6 +872,16 @@
           "tag": "reviewer · round-5 · try 1",
           "event": "start",
           "at": "2026-12-04T04:10:53.391Z"
+        },
+        {
+          "tag": "reviewer · round-5 · try 1",
+          "event": "end",
+          "at": "2026-12-04T04:13:14.211Z"
+        },
+        {
+          "tag": "reviewer · round-6 · try 1",
+          "event": "start",
+          "at": "2026-12-04T04:17:57.045Z"
         }
       ],
       "rounds": {
@@ -1093,6 +1120,19 @@
               "became": "fix-round-4"
             }
           ]
+        },
+        "5": {
+          "verdict": "fix-then-ship",
+          "findings": [
+            {
+              "id": "5-1",
+              "severity": "correctness",
+              "where": "axum-autodoc/src/domain/errors.rs:165",
+              "what": "comes back (build): the rustdoc dropped 'as an HTTP client sends it'; an in-process `Bearer ` is refused with MissingCredentials",
+              "route": "fix piece",
+              "became": "fix-round-5 (the lead wrote the sentence with both measured cases, Questions 20)"
+            }
+          ]
         }
       },
       "questions": [
@@ -1190,6 +1230,11 @@
           "q": "Round 4 finding 1: a non-ASCII bearer header reaches Option<Auth<C>> as None. Narrow the rustdoc, or change OptionalFromRequestParts to refuse it?",
           "recommend": "narrow the rustdoc in 0.3.5; the code change is a follow-up",
           "answer": "lead: narrow the rustdoc. 0.3.5 promises no behaviour change beyond nbf (D2); refusing such a header changes a response; recorded as a follow-up"
+        },
+        {
+          "q": "Round 5: the empty-bearer sentence came back a second time (rounds 2b, 3, 5 alternate between the in-process and the over-HTTP case). Another builder try, or the lead writes the sentence?",
+          "recommend": "the lead writes one sentence that states both cases, each as measured",
+          "answer": "lead: wrote it, stating both measured cases (HTTP client: None; in-process 'Bearer ' with the space: refused); round 6 reviews it"
         }
       ]
     }
