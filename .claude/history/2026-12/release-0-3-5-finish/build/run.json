@@ -613,6 +613,11 @@
           "tag": "reviewer · round-6 · try 1",
           "event": "start",
           "at": "2026-12-04T12:22:00.175Z"
+        },
+        {
+          "tag": "reviewer · round-6 · try 1",
+          "event": "end",
+          "at": "2026-12-04T12:23:45.880Z"
         }
       ],
       "rounds": {
@@ -792,6 +797,10 @@
               "became": "docs-wording"
             }
           ]
+        },
+        "6": {
+          "verdict": "ship (6)",
+          "findings": []
         }
       },
       "questions": [
@@ -858,5 +867,5 @@
       ]
     }
   },
-  "badge": null
+  "badge": "done"
 }
