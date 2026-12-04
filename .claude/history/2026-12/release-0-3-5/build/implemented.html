@@ -26,14 +26,14 @@
 <body>
 <header>
   <h1>axum-autodoc 0.3.5</h1>
-  <p><span class="badge">built</span> <span class="badge">athena: ROUND4VERDICT</span> <time datetime="2026-12-04">2026-12-04</time></p>
+  <p><span class="badge">built</span> <span class="badge">athena: ship</span> <time datetime="2026-12-04">2026-12-04</time></p>
   <p>An axum app with 1,000 documented routes now finishes its router in about a fifth of a second instead of about 45 seconds, a type that cannot be documented gets a compile error that names it and links the fix, and the README opens with a 30-line program that builds as pasted. Handlers, routers, documents and generated clients are written and produced exactly as in 0.3.4.</p>
   <p>Built from: <a href="../plan/spec.html">spec.html</a> · Decisions: <a href="../plan/adr.html">adr.html</a> · Team run: <a href="team.html">team.html</a></p>
 </header>
 <main>
   <table>
-    <tr><th>Branch</th><td>BRANCHROW</td></tr>
-    <tr><th>Base → head</th><td><code>1d71e5b</code> → <code>HEADSHA</code></td></tr>
+    <tr><th>Branch</th><td>squashed into <code>claude/hamcache-axum-autodoc-update-buq37v</code> as <code>SQUASHSHA</code> (team worktrees and branches removed)</td></tr>
+    <tr><th>Base → head</th><td><code>1d71e5b</code> → <code>SQUASHSHA</code></td></tr>
     <tr><th>Stack</th><td>Rust workspace (axum-autodoc, axum-autodoc-macros), MSRV 1.89, edition 2024; no stack skill, the repository's rules in <code>build/rules.md</code>; docs on VitePress, e2e client checks on Bun and TypeScript 7.0.2</td></tr>
   </table>
 
@@ -98,7 +98,9 @@ cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000</pre
     <li><strong>Round 1</strong>, the whole change against <code>1d71e5b</code> in five areas: fix-then-ship, 18 findings. Correctness: the readme example's run line, the release job tagging a sha the CI gate never checked, the TypeScript property skipped in CI, the CHANGELOG's missing link, docs claims about <code>map_router</code> collisions, the users example's variables and an unparsed <code>openapi_version</code>; spec gaps: error-type examples (R29) and the <code>aud</code> claim (R18). All fixed in fix-round-1c, 1d, 1e, fix-r29-error-docs and fix-route-details, except two cleanups left open (Follow-ups).</li>
     <li><strong>Round 2</strong>, the fixes: fix-then-ship. <code>MissingCredentials</code> said <code>Option&lt;Auth&lt;C&gt;&gt;</code> never sees it; three cleanups; round 1's unreached claims settled (axum-extra workarounds compiled, the comparison table's note reworded). Fixed in fix-round-2.</li>
     <li><strong>Round 3</strong>, fix-round-2's diff: fix-then-ship. The empty-bearer sentence came back (cause <code>build</code>: round 2's proof built the header in-process and skipped hyper's parser, which trims the trailing space); one link. Fixed in fix-round-3.</li>
-    <li><strong>Round 4</strong>, fix-round-3's diff: ROUND4LINE</li>
+    <li><strong>Round 4</strong>, fix-round-3's diff: fix-then-ship. A header value that is not ASCII text also reaches <code>Option&lt;Auth&lt;C&gt;&gt;</code> as <code>None</code>; the rustdoc was narrowed to say so and the extractor change left as a follow-up (Questions 19); one link. Fixed in fix-round-4.</li>
+    <li><strong>Round 5</strong>, fix-round-4's diff: fix-then-ship. The empty-bearer sentence came back again (cause <code>build</code>: round 4's rewrite dropped "as an HTTP client sends it"). The lead wrote the sentence itself, stating both measured cases: an HTTP client's bare <code>Bearer</code> gives <code>None</code>, and a header built in a test as <code>Bearer </code> is refused with <code>MissingCredentials</code> (Questions 20). Fixed in fix-round-5.</li>
+    <li><strong>Round 6</strong>, fix-round-5's diff: ship, no findings. Every case of the sentence was checked against <code>auth.rs</code> and the runs of rounds 3 and 5; nothing left unreached.</li>
   </ul>
 
   <h2 id="decisions">Decisions during the build</h2>
@@ -134,7 +136,38 @@ cargo run --release --manifest-path bench/Cargo.toml -- --sizes 10,100,1000</pre
   </ul>
 
   <h2 id="commits">Commits</h2>
-  <pre>COMMITSBLOCK</pre>
+  <pre>SQUASHSHA Release axum-autodoc 0.3.5
+  folded, oldest first:
+  661c797 Render the TypeScript client revivers in linear time
+  71670fb Declare the dependency floors the crate builds on, and gate CI
+  67ea1a9 Render the client and spec once, and let browsers cache the docs routes
+  84f85a0 Move route registration&#x27;s work out of the generic functions
+  e12bb3d Render the TypeScript client revivers in linear time
+  1027bb8 Resolve schema refs through an index and stop cloning the registry
+  e66fa9f Read Headers and Cookies without rebuilding a name table per request
+  d1906e8 Explain in plain words why a handler or type cannot be documented
+  9b1bb07 Pin the default docs page scripts with subresource integrity
+  8ee990a Build the macros on syn 3
+  ed39445 Reject JWTs that are not yet valid and decode the borrowed token
+  5175cce Serve the compat examples on a port the test picks
+  d9b973d Add a startup bench and CI checks for startup time and CDN hashes
+  79bb347 Hold the per-request allocation counts in a test
+  53821a2 Open the README with a program that builds as pasted
+  827855d Add property tests for token, header, cookie and client-name handling
+  bec11b6 Add nine guide pages and regroup the docs sidebar
+  fb33130 Correct and complete the existing guide pages
+  41673eb Release 0.3.5: version, changelog and contributor notes
+  ce1d0ca Rustdoc: one crate page for docs.rs and tests, examples on the router
+  148bdf0 Fix round 1c: release gate, readme run line, CI and bench checks
+  2eee6bc Correct and complete the existing guide pages
+  257e18c Fix round 1e: guide facts on aud, versions, export and docs routes
+  5c50c0a Fix round 1d: changelog links and claims, docs-route collisions, README
+  9d14801 Route details: a map_router collision panics only for a GET
+  717cc07 Rustdoc: tested examples on every exported error type
+  56db6cb Fix round 2: optional auth, export condition, workarounds, comparison
+  fac5a52 Fix round 3: what Option&lt;Auth&lt;C&gt;&gt; sees, and where ExpectedApiKey lives
+  a02c48b Fix round 4: list every case Option&lt;Auth&lt;C&gt;&gt; reads as no token
+  6d5b6a5 MissingCredentials: say when a bare Bearer is refused</pre>
 </main>
 </body>
 </html>

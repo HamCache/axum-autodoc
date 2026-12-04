@@ -882,6 +882,11 @@
           "tag": "reviewer · round-6 · try 1",
           "event": "start",
           "at": "2026-12-04T04:17:57.045Z"
+        },
+        {
+          "tag": "reviewer · round-6 · try 1",
+          "event": "end",
+          "at": "2026-12-04T04:18:42.414Z"
         }
       ],
       "rounds": {
@@ -1133,6 +1138,10 @@
               "became": "fix-round-5 (the lead wrote the sentence with both measured cases, Questions 20)"
             }
           ]
+        },
+        "6": {
+          "verdict": "ship",
+          "findings": []
         }
       },
       "questions": [
@@ -1239,5 +1248,5 @@
       ]
     }
   },
-  "badge": null
+  "badge": "done"
 }

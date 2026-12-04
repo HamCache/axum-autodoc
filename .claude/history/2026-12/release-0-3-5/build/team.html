@@ -29,12 +29,12 @@
 <body>
 <header>
   <h1>axum-autodoc 0.3.5: faster, complete, easiest to use</h1>
-  <nav><a href="../plan/spec.html">Spec</a> <a href="team.html">Team run</a> <a href="../prompt.md">Next session</a></nav>
-  <p><span class="badge">running</span> <time datetime="2026-12-04">2026-12-04</time> {one line: the task as the team took it, and the branch team/{slug}}</p>
+  <nav><a href="../plan/spec.html">Spec</a> <a href="team.html">Team run</a> <a href="implemented.html">Implemented</a> <a href="../prompt.md">Next session</a></nav>
+  <p><span class="badge">done</span> <time datetime="2026-12-04">2026-12-04</time> Build the 0.3.5 release from the plan's R1 to R35 on <code>team/release-0-3-5</code>, squashed at the close onto <code>claude/hamcache-axum-autodoc-update-buq37v</code>.</p>
 </header>
 <main>
   <h2 id="task">Task</h2>
-  <p>{the task as the person typed it, then the lead's reading of it in one or two sentences}</p>
+  <p>The maintainer's words: "ลุยทั้งหมดเลย เสร็จแล้วเปิด pr ไว้ ยังไม่ merge" (go ahead with all of it; when done, open a pull request and do not merge). The lead read it as: build every requirement R1 to R35 of <a href="../plan/spec.html">spec.html</a> with the defaults of Q0 to Q4 (adr.html D6), keeping D2 (nothing new for a user to learn, documents and clients byte-identical), commit on the session branch, push it and open a pull request against main without merging. R35, outreach, is the maintainer's to do after the release.</p>
   <h2 id="questions">Questions</h2>
   <!-- team-record:questions -->
 <table>
@@ -146,11 +146,15 @@
   <tr><th>Finding</th><th>Severity</th><th>Where</th><th>What</th><th>Route</th><th>Became</th></tr>
   <tr><td>5-1</td><td>correctness</td><td>axum-autodoc/src/domain/errors.rs:165</td><td>comes back (build): the rustdoc dropped 'as an HTTP client sends it'; an in-process <code>Bearer </code> is refused with MissingCredentials</td><td>fix piece</td><td>fix-round-5 (the lead wrote the sentence with both measured cases, Questions 20)</td></tr>
 </table>
+<h3>Round 6: ship</h3>
+<p>No findings.</p>
 <!-- /team-record:rounds -->
   <h2 id="set-aside">Set aside</h2>
-  <p>{each piece held back, with the reason and the handoff that carries it; or the line that nothing was set aside}</p>
+  <p>Nothing was set aside. guide-fixes failed once (the coverage-table test went red) and merged on try 2; the open items are in <a href="implemented.html">implemented.html</a> → Follow-ups.</p>
   <h2 id="budget">Budget</h2>
-  <p>{agents started, elapsed time, the most working at once}</p>
+  <!-- team-record:budget -->
+<p>Agents started: 40. Elapsed: 3 h 38 min. Most working at once: 5.</p>
+<!-- /team-record:budget -->
 </main>
 </body>
 </html>
