@@ -1,0 +1,8 @@
+Add a gentle background gradient to the default Scalar page
+
+The default palette now paints the page behind the sidebar and the
+content with a soft gradient: a lavender mist into a pale blue-violet
+in light mode, blue-grey into a deep lavender in dark mode, fixed to
+the viewport so scrolling shows no band. Panels, cards, code blocks
+and buttons keep their solid surfaces, and every text and method
+colour stays at 5:1 or more against both ends of the gradient.

@@ -1,0 +1,2 @@
+[{"piece":"fix-review-2b","files":["axum-autodoc/tests/features.rs","CHANGELOG.md"],"dependsOn":["scalar-gradient"],"tests":"round 2b cleanups: customCss equals the CSS file after parsing the page's JSON; CHANGELOG summary exceptions exact"},
+{"piece":"perf-page-final","files":["docs/guide/performance.md"],"dependsOn":["scalar-gradient","fix-ts-own-flag","fix-review-2b"],"tests":"round 2b findings 1 and 2: every size on the page re-measured at the final code commit and named"}]

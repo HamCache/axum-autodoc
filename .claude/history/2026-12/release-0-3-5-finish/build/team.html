@@ -71,6 +71,8 @@
   <tr><td><code>fix-export-dedupe</code></td><td><code>axum-autodoc/src/application/publish_service.rs</code>, <code>axum-autodoc/src/router.rs</code></td><td>2</td><td><code>export-client-cleanup</code></td><td>round 1b cleanup: one export method; publish_service and tests_without_client green</td><td>merged</td><td>1</td></tr>
   <tr><td><code>scalar-gradient</code></td><td><code>axum-autodoc/src/adapters/outbound/scalar-theme.css</code>, <code>axum-autodoc/tests/features.rs</code></td><td>4</td><td><code>scalar-theme</code></td><td>a soft background gradient in light and dark; text and method colours 4.5:1 or more at both ends of the gradient; screenshots in both modes</td><td>pending</td><td></td></tr>
   <tr><td><code>fix-ts-own-flag</code></td><td><code>axum-autodoc/src/adapters/outbound/typescript/client.rs</code>, <code>axum-autodoc/tests/typescript_runtime.rs</code></td><td>3</td><td><code>fix-ts-own</code>, <code>ts-proto-revive</code></td><td>round 2a finding 1: own-helper flag set only by revivers written into the client; scaffold zz-r2a-own-flag red then green</td><td>pending</td><td></td></tr>
+  <tr><td><code>fix-review-2b</code></td><td><code>axum-autodoc/tests/features.rs</code>, <code>CHANGELOG.md</code></td><td>5</td><td><code>scalar-gradient</code>, <code>changelog</code>, <code>scalar-theme</code></td><td>round 2b cleanups: customCss equals the CSS file after parsing the page's JSON; CHANGELOG summary exceptions exact</td><td>pending</td><td></td></tr>
+  <tr><td><code>perf-page-final</code></td><td><code>docs/guide/performance.md</code></td><td>6</td><td><code>scalar-gradient</code>, <code>fix-ts-own-flag</code>, <code>fix-review-2b</code>, <code>perf-page</code>, <code>perf-page-all</code></td><td>round 2b findings 1 and 2: every size on the page re-measured at the final code commit and named</td><td>pending</td><td></td></tr>
 </table>
 <!-- /team-record:pieces -->
   <h2 id="rounds">Review rounds</h2>
@@ -85,6 +87,15 @@
   <tr><td>r1b-c1</td><td>cleanup</td><td>docs/guide/performance.md:72</td><td>binary size measured before ts-proto-revive merged; run id not cited</td><td>fix</td><td>perf-page-all</td></tr>
   <tr><td>r1b-c2</td><td>cleanup</td><td>.github/workflows/sri.yml:33</td><td>second URL parser; ACAO read across redirect hops</td><td>fix</td><td>fix-sri-cors</td></tr>
   <tr><td>r1b-c3</td><td>cleanup</td><td>application/publish_service.rs:115</td><td>export_rendered_client duplicates export_spec</td><td>fix</td><td>fix-export-dedupe</td></tr>
+</table>
+<h3>Round 2: fix-then-ship (2a, 2b)</h3>
+<table>
+  <tr><th>Finding</th><th>Severity</th><th>Where</th><th>What</th><th>Route</th><th>Became</th></tr>
+  <tr><td>r2a-1</td><td>correctness</td><td>typescript/client.rs:248</td><td>own-helper flag set by revivers that are computed but not written, so runtime_own.ts is appended to a client that calls no own helper</td><td>fix</td><td>fix-ts-own-flag</td></tr>
+  <tr><td>r2b-1</td><td>spec-gap</td><td>docs/guide/performance.md:91</td><td>/openapi page size 491 B measured before the palette (3,140 B at 099469d); ETag and 50-route tables name no commit</td><td>fix</td><td>perf-page-final</td></tr>
+  <tr><td>r2b-2</td><td>spec-gap</td><td>docs/guide/performance.md:80</td><td>binary sizes stale after the palette (2,582,296 B at 099469d)</td><td>fix</td><td>perf-page-final</td></tr>
+  <tr><td>r2b-c1</td><td>cleanup</td><td>tests/features.rs:208</td><td>escaping test is vacuous; assert customCss equals the CSS file</td><td>fix</td><td>fix-review-2b</td></tr>
+  <tr><td>r2b-c2</td><td>cleanup</td><td>CHANGELOG.md:10</td><td>summary's byte-identity exception too broad and misses the Scalar page HTML</td><td>fix</td><td>fix-review-2b</td></tr>
 </table>
 <!-- /team-record:rounds -->
   <h2 id="set-aside">Set aside</h2>

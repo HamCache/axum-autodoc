@@ -182,6 +182,35 @@
           "tests": "round 2a finding 1: own-helper flag set only by revivers written into the client; scaffold zz-r2a-own-flag red then green",
           "late": true,
           "wave": 3
+        },
+        "fix-review-2b": {
+          "files": [
+            "axum-autodoc/tests/features.rs",
+            "CHANGELOG.md"
+          ],
+          "dependsOn": [
+            "scalar-gradient",
+            "changelog",
+            "scalar-theme"
+          ],
+          "tests": "round 2b cleanups: customCss equals the CSS file after parsing the page's JSON; CHANGELOG summary exceptions exact",
+          "late": true,
+          "wave": 5
+        },
+        "perf-page-final": {
+          "files": [
+            "docs/guide/performance.md"
+          ],
+          "dependsOn": [
+            "scalar-gradient",
+            "fix-ts-own-flag",
+            "fix-review-2b",
+            "perf-page",
+            "perf-page-all"
+          ],
+          "tests": "round 2b findings 1 and 2: every size on the page re-measured at the final code commit and named",
+          "late": true,
+          "wave": 6
         }
       },
       "order": [
@@ -198,7 +227,9 @@
         "fix-sri-cors",
         "fix-export-dedupe",
         "scalar-gradient",
-        "fix-ts-own-flag"
+        "fix-ts-own-flag",
+        "fix-review-2b",
+        "perf-page-final"
       ],
       "agents": [
         {
@@ -395,6 +426,16 @@
           "tag": "builder · fix-ts-own-flag · try 1",
           "event": "start",
           "at": "2026-12-04T10:54:23.623Z"
+        },
+        {
+          "tag": "builder · scalar-gradient · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:54:44.758Z"
+        },
+        {
+          "tag": "reviewer · round-2b · try 1",
+          "event": "end",
+          "at": "2026-12-04T10:55:20.149Z"
         }
       ],
       "rounds": {
@@ -456,6 +497,51 @@
               "what": "export_rendered_client duplicates export_spec",
               "route": "fix",
               "became": "fix-export-dedupe"
+            }
+          ]
+        },
+        "2": {
+          "verdict": "fix-then-ship (2a, 2b)",
+          "findings": [
+            {
+              "id": "r2a-1",
+              "severity": "correctness",
+              "where": "typescript/client.rs:248",
+              "what": "own-helper flag set by revivers that are computed but not written, so runtime_own.ts is appended to a client that calls no own helper",
+              "route": "fix",
+              "became": "fix-ts-own-flag"
+            },
+            {
+              "id": "r2b-1",
+              "severity": "spec-gap",
+              "where": "docs/guide/performance.md:91",
+              "what": "/openapi page size 491 B measured before the palette (3,140 B at 099469d); ETag and 50-route tables name no commit",
+              "route": "fix",
+              "became": "perf-page-final"
+            },
+            {
+              "id": "r2b-2",
+              "severity": "spec-gap",
+              "where": "docs/guide/performance.md:80",
+              "what": "binary sizes stale after the palette (2,582,296 B at 099469d)",
+              "route": "fix",
+              "became": "perf-page-final"
+            },
+            {
+              "id": "r2b-c1",
+              "severity": "cleanup",
+              "where": "tests/features.rs:208",
+              "what": "escaping test is vacuous; assert customCss equals the CSS file",
+              "route": "fix",
+              "became": "fix-review-2b"
+            },
+            {
+              "id": "r2b-c2",
+              "severity": "cleanup",
+              "where": "CHANGELOG.md:10",
+              "what": "summary's byte-identity exception too broad and misses the Scalar page HTML",
+              "route": "fix",
+              "became": "fix-review-2b"
             }
           ]
         }
