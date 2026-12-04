@@ -601,6 +601,11 @@
           "tag": "builder · docs-wording · try 1",
           "event": "start",
           "at": "2026-12-04T12:12:34.741Z"
+        },
+        {
+          "tag": "builder · docs-wording · try 1",
+          "event": "end",
+          "at": "2026-12-04T12:14:27.675Z"
         }
       ],
       "rounds": {
