@@ -10,7 +10,9 @@
           ],
           "dependsOn": [],
           "tests": "the clippy and test matrix of CI (build/clippy-matrix.sh) clean in all 14 configurations; the existing counter tests still pass under ts and all features",
-          "wave": 1
+          "wave": 1,
+          "outcome": "merged",
+          "tries": 1
         }
       },
       "order": [
@@ -21,6 +23,16 @@
           "tag": "builder · ci-matrix · try 1",
           "event": "start",
           "at": "2026-12-04T06:18:52.531Z"
+        },
+        {
+          "tag": "builder · ci-matrix · try 1",
+          "event": "end",
+          "at": "2026-12-04T06:33:24.671Z"
+        },
+        {
+          "tag": "reviewer · round-1 · try 1",
+          "event": "start",
+          "at": "2026-12-04T06:48:38.717Z"
         }
       ],
       "rounds": {},

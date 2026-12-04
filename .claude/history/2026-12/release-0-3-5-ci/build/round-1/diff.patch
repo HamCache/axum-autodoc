@@ -1,0 +1,134 @@
+diff --git a/axum-autodoc/src/adapters/inbound/http/router.rs b/axum-autodoc/src/adapters/inbound/http/router.rs
+index 1be2222..255fdeb 100644
+--- a/axum-autodoc/src/adapters/inbound/http/router.rs
++++ b/axum-autodoc/src/adapters/inbound/http/router.rs
+@@ -1097,7 +1097,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
+     /// assert!(document.paths["/users"].contains_key(&Method::Get));
+     /// ```
+     pub fn document(&self) -> Document {
+-        #[cfg(test)]
++        #[cfg(all(test, feature = "ts"))]
+         counters::DOCUMENTS.with(|count| count.set(count.get() + 1));
+         let own = (
+             &self.schemas,
+@@ -1361,7 +1361,13 @@ fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+     Some(Arc::new(counters::CountedClient))
+ }
+ 
+-#[cfg(test)]
++#[cfg(not(feature = "ts"))]
++#[allow(clippy::unnecessary_wraps)]
++fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
++    None
++}
++
++#[cfg(all(test, feature = "ts"))]
+ mod counters {
+     use crate::domain::{ClientRenderer, Document};
+     use std::cell::Cell;
+@@ -1371,10 +1377,8 @@ mod counters {
+         pub(super) static CLIENT_RENDERS: Cell<usize> = const { Cell::new(0) };
+     }
+ 
+-    #[cfg(feature = "ts")]
+     pub(super) struct CountedClient;
+ 
+-    #[cfg(feature = "ts")]
+     impl ClientRenderer for CountedClient {
+         fn render(&self, document: &Document) -> String {
+             CLIENT_RENDERS.with(|count| count.set(count.get() + 1));
+@@ -1387,6 +1391,7 @@ mod counters {
+         CLIENT_RENDERS.with(|count| count.set(0));
+     }
+ 
++    #[cfg(feature = "test-client")]
+     pub(super) fn documents() -> usize {
+         DOCUMENTS.with(Cell::get)
+     }
+@@ -1396,12 +1401,6 @@ mod counters {
+     }
+ }
+ 
+-#[cfg(not(feature = "ts"))]
+-#[allow(clippy::unnecessary_wraps)]
+-fn client_renderer() -> Option<Arc<dyn ClientRenderer>> {
+-    None
+-}
+-
+ #[cfg(all(test, feature = "ts"))]
+ mod tests {
+     use super::*;
+diff --git a/axum-autodoc/tests/allocations.rs b/axum-autodoc/tests/allocations.rs
+index 1d181c2..c30057e 100644
+--- a/axum-autodoc/tests/allocations.rs
++++ b/axum-autodoc/tests/allocations.rs
+@@ -1,12 +1,16 @@
+ #![allow(clippy::unwrap_used, clippy::panic)]
+ 
++#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+ use std::future::Future;
++#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+ use std::pin::pin;
++#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+ use std::task::{Context, Poll, Waker};
+ 
+ #[global_allocator]
+ static ALLOC: dhat::Alloc = dhat::Alloc;
+ 
++#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+ fn poll_ready<F: Future>(future: F) -> F::Output {
+     let mut future = pin!(future);
+     let mut cx = Context::from_waker(Waker::noop());
+@@ -16,6 +20,7 @@ fn poll_ready<F: Future>(future: F) -> F::Output {
+     }
+ }
+ 
++#[cfg(any(feature = "garde", feature = "jwt", not(autodoc_disabled)))]
+ fn blocks<R>(call: impl FnOnce() -> R) -> (u64, R) {
+     let before = dhat::HeapStats::get().total_blocks;
+     let output = call();
+diff --git a/axum-autodoc/tests/document_compat.rs b/axum-autodoc/tests/document_compat.rs
+index b01837f..b4e6cfd 100644
+--- a/axum-autodoc/tests/document_compat.rs
++++ b/axum-autodoc/tests/document_compat.rs
+@@ -47,7 +47,7 @@ mod domain;
+ 
+ use std::future::Future;
+ use std::io::{Read, Write};
+-use std::net::{SocketAddr, TcpListener, TcpStream};
++use std::net::{SocketAddr, TcpStream};
+ 
+ type Built = Result<axum::Router, Box<dyn std::error::Error>>;
+ 
+@@ -134,7 +134,7 @@ served_example!(inputs_example, "inputs.rs", app());
+ #[cfg(all(feature = "macros", feature = "sse"))]
+ #[test]
+ fn a_busy_old_port_is_not_the_servers_port() {
+-    if let Ok(decoy) = TcpListener::bind("127.0.0.1:3002") {
++    if let Ok(decoy) = std::net::TcpListener::bind("127.0.0.1:3002") {
+         std::thread::spawn(move || {
+             for stream in decoy.incoming() {
+                 let mut stream = stream.unwrap();
+diff --git a/axum-autodoc/tests/properties.rs b/axum-autodoc/tests/properties.rs
+index 13e9519..2931725 100644
+--- a/axum-autodoc/tests/properties.rs
++++ b/axum-autodoc/tests/properties.rs
+@@ -1,14 +1,18 @@
+ #![allow(clippy::unwrap_used, clippy::panic)]
+ 
++#[cfg(any(feature = "jwt", feature = "garde"))]
+ use axum::http::HeaderValue;
++#[cfg(any(feature = "jwt", feature = "garde"))]
+ use proptest::prelude::*;
+ 
++#[cfg(any(feature = "jwt", feature = "garde"))]
+ fn runtime() -> tokio::runtime::Runtime {
+     tokio::runtime::Builder::new_current_thread()
+         .build()
+         .unwrap()
+ }
+ 
++#[cfg(any(feature = "jwt", feature = "garde"))]
+ fn header_bytes() -> impl Strategy<Value = Vec<u8>> {
+     prop::collection::vec(any::<u8>(), 0..40).prop_filter("not a legal header value", |bytes| {
+         HeaderValue::from_bytes(bytes).is_ok()

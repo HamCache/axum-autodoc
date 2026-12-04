@@ -1,0 +1,23 @@
+# axum-autodoc 0.3.5: CI feature matrix [running]
+2026-12-04 Make PR #10's CI green under its whole feature matrix, on `team/release-0-3-5-ci`, squashed at the close onto `claude/hamcache-axum-autodoc-update-buq37v`.
+
+## Task #task
+The maintainer asked "เช็คทุกอย่างครบแล้วใช่ไหม" (is everything checked?). It was not: the 0.3.5 run (release-0-3-5 (../../release-0-3-5/build/team.html)) checked clippy with `--all-features` only, and PR #10's CI fails clippy under its other feature sets, while main was green at `1d71e5b`. The lead's reading: fix the unused, feature-gated test helpers so CI's 14 clippy and test configurations pass, add that matrix to the run's checks (`clippy-matrix.sh`, `checks.json`), and push to the open pull request without merging.
+
+## Questions #questions
+| Question | Recommendation | Answer |
+| Commit policy | commit: one commit per merged piece on team/release-0-3-5-ci, squashed at the close onto claude/hamcache-axum-autodoc-update-buq37v | from the task: squash onto the session branch and push to the open PR #10, no merge |
+| Investigate first? | skip step 2: clippy names each cause (cfg-gated test helpers unused under single features), measured by build/clippy-matrix.sh's run on 0556749 | lead: skipped, the cause arrives proven |
+
+## Pieces #pieces
+| Piece | Files | Wave | Depends on | Tests it owns | Outcome | Tries |
+| `ci-matrix` | `axum-autodoc/src/adapters/inbound/http/router.rs`, `axum-autodoc/tests/document_compat.rs`, `axum-autodoc/tests/properties.rs` | 1 | none | the clippy and test matrix of CI (build/clippy-matrix.sh) clean in all 14 configurations; the existing counter tests still pass under ts and all features | merged | 1 |
+
+## Review rounds #rounds
+{each athena round: its start commit, each finding with its severity and what became of it}
+
+## Set aside #set-aside
+{each piece held back, with the reason and the handoff that carries it; or the line that nothing was set aside}
+
+## Budget #budget
+{agents started, elapsed time, the most working at once}

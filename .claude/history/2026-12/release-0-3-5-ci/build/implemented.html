@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="hamcache-format" content="2">
+<title>axum-autodoc 0.3.5: CI feature matrix — implemented</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto;
+         padding: 0 1rem; line-height: 1.6; }
+  header { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding-bottom: .75rem; margin-bottom: 1.5rem; }
+  header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px;
+           font-size: .8rem; border: 1px solid currentColor; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+           padding: .3rem .6rem; text-align: left; vertical-align: top; }
+  pre { overflow-x: auto; padding: .75rem; border-radius: 8px;
+        background: color-mix(in srgb, currentColor 8%, transparent); }
+  pre.mermaid { text-align: center; background: none; }
+  /* end shared core */
+</style>
+</head>
+<body>
+<header>
+  <h1>axum-autodoc 0.3.5: CI feature matrix</h1>
+  <p><span class="badge">built</span> <span class="badge">athena: {ship or fix-then-ship}</span> <time datetime="2026-12-04">2026-12-04</time></p>
+  <p>{One or two sentences: what a user can do now that they couldn't before, in the source's own terms.}</p>
+  <p>Run record: <a href="team.html">team.html</a></p>
+</header>
+<main>
+  <table>
+    <tr><th>Branch</th><td>squashed into <code>claude/hamcache-axum-autodoc-update-buq37v</code> as <code>SQUASHSHA</code> (team worktrees and branches removed)</td></tr>
+    <tr><th>Base → head</th><td><code>0556749</code> → <code>SQUASHSHA</code></td></tr>
+    <tr><th>Stack</th><td><code>axum-autodoc</code> (Rust; no stack skill, the repository's rules in <a href="../../release-0-3-5/build/team.html">release-0-3-5</a>'s build), <code>tests</code> skill for the test files</td></tr>
+  </table>
+  <h2 id="outcome">Outcome</h2>
+  <p>Nothing changes for a user of the crate: no public item, generated document or client, and no test assertion. The change makes PR #10's CI pass under its whole feature matrix: the test-only helpers that were unused under some feature sets are now gated on the features of the tests that call them.</p>
+  <p><strong>Try it</strong>: from the repository root, <code>bash .claude/history/2026-12/release-0-3-5-ci/build/clippy-matrix.sh</code> then the same with <code>test</code>; each ends with <code>... matrix: 14 of 14 clean</code>.</p>
+  <p><strong>Driven</strong>: the merge's suite ran both: <code>clippy matrix: 14 of 14 clean</code> and <code>test result: ok. 6912 passed; 0 failed; 120 ignored (829 test binaries summed)</code> (<a href="suite.md">suite.md</a>). On <code>0556749</code> the same clippy matrix failed in 12 of 14 configurations (<code>matrix-before.log</code>).</p>
+  <h2 id="delivered">Delivered vs planned</h2>
+  <table>
+    <tr><th>Item</th><th>Status</th><th>Proven by</th></tr>
+    <tr><td>clippy <code>-D warnings</code> clean in CI's 14 configurations (jobs <code>check</code> and <code>disabled</code>)</td><td>done</td><td><code>clippy-matrix</code> in the merge's suite</td></tr>
+    <tr><td><code>cargo test</code> passes in the same 14 configurations</td><td>done</td><td><code>test-matrix</code>, 6912 passed</td></tr>
+    <tr><td>The matrix is part of the run's checks, so a land meets it before CI does</td><td>done</td><td><a href="checks.json">checks.json</a>, <code>clippy-matrix.sh</code></td></tr>
+    <tr><td>No public item, document, client or assertion changes</td><td>done</td><td>the diff touches only <code>#[cfg]</code> gates, an import path and the order of a private function; review round 1</td></tr>
+  </table>
+  <h2 id="changes">Changes</h2>
+  <ul>
+    <li><code>axum-autodoc/src/adapters/inbound/http/router.rs</code>: the test-only <code>mod counters</code> is gated <code>all(test, feature = "ts")</code>, its <code>documents()</code> on <code>test-client</code>, the counter line in <code>document()</code> matches the module, and the non-<code>ts</code> <code>client_renderer</code> moves above the test modules (clippy's <code>items_after_test_module</code>).</li>
+    <li><code>axum-autodoc/tests/document_compat.rs</code>: the <code>TcpListener</code> import goes; its one use, the decoy bind, names <code>std::net::TcpListener</code>.</li>
+    <li><code>axum-autodoc/tests/properties.rs</code>: <code>runtime()</code>, <code>header_bytes()</code> and their imports are gated on <code>jwt</code> or <code>garde</code>, the modules that use them.</li>
+    <li><code>axum-autodoc/tests/allocations.rs</code>: <code>poll_ready</code>, <code>blocks</code> and their imports are gated on the modules that call them (found once the first errors were fixed).</li>
+    <li>No migration, config, dependency or public contract changes.</li>
+  </ul>
+  <h2 id="tests">Tests</h2>
+  <p>No test was added: the matrix itself is the proof, and the regression guard is the <code>clippy-matrix</code> and <code>test-matrix</code> checks. The merge's suite (<a href="suite.md">suite.md</a>): fmt clean; clippy <code>--all-features</code> clean; clippy matrix 14 of 14; test-all 875 passed; test-none 475; test-disabled 305; test matrix 6912 passed in 829 test binaries; doc built. The router's counter tests (<code>no_client_route_and_no_export_renders_no_client</code>, <code>test_client_builds_the_document_once</code>) still run and pass with <code>--all-features</code> (the builder's run, 137 lib tests passed).</p>
+  <h2 id="review">Review</h2>
+  <ul>
+    REVIEWLINES
+  </ul>
+  <h2 id="decisions">Decisions during the build</h2>
+  <p>Step 2 (investigate) was skipped: the compiler named each cause, measured by the matrix run on <code>0556749</code>. The matrix was added to this run's checks rather than to the repository, since CI already runs it; the lesson for the 0.3.5 run is that its checks held only the <code>--all-features</code> clippy.</p>
+  <h2 id="deploy">Deploy &amp; operate</h2>
+  <p>Push to PR #10 and watch the CI jobs <code>check</code> (12 configurations) and <code>disabled</code> (2) turn green. Rollback: revert the squash commit; nothing ships from it.</p>
+  <h2 id="follow-ups">Follow-ups</h2>
+  <ul>
+    <li>Add a local script or <code>cargo xtask</code> that runs CI's feature matrix, so contributors meet it before pushing.</li>
+  </ul>
+  <h2 id="commits">Commits</h2>
+  <pre>SQUASHSHA COMMITSUBJECT
+  folded: COMMITSFOLDED</pre>
+</main>
+</body>
+</html>

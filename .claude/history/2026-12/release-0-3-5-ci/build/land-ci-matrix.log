@@ -1,0 +1,10 @@
+merged ci-matrix on team/release-0-3-5-ci: 9f06909aa18c9e587a3e1cc8007bf7a36264e19b. Files:
+  axum-autodoc/src/adapters/inbound/http/router.rs
+  axum-autodoc/tests/allocations.rs
+  axum-autodoc/tests/document_compat.rs
+  axum-autodoc/tests/properties.rs
+suite: green
+piece: ci-matrix merged
+dropped /home/user/axum-autodoc/.claude/worktrees/team-release-0-3-5-ci-ci-matrix and team/release-0-3-5-ci--ci-matrix
+landed
+exit 0
