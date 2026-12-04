@@ -173,7 +173,9 @@
             "ci-and-floors"
           ],
           "tests": "R23",
-          "wave": 2
+          "wave": 2,
+          "outcome": "merged",
+          "tries": 1
         },
         "startup-bench": {
           "files": [
@@ -471,6 +473,16 @@
           "tag": "builder · alloc-tests · try 1",
           "event": "end",
           "at": "2026-12-04T02:36:34.251Z"
+        },
+        {
+          "tag": "reviewer · round-1b · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:36:54.061Z"
+        },
+        {
+          "tag": "reviewer · round-1a · try 1",
+          "event": "end",
+          "at": "2026-12-04T02:38:36.487Z"
         }
       ],
       "rounds": {},
@@ -544,6 +556,16 @@
           "q": "Lead's choice: start round 1's review before the last pieces merge?",
           "recommend": "Yes, as two early areas whose files are final (outbound document and client code; inbound extractors, auth, registration, macros), each in its own review worktree at the merged tip 516c1be. router.rs, the examples, bench, workflows, manifests, README and docs are reviewed when their pieces merge.",
           "answer": "lead: areas 1a and 1b started"
+        },
+        {
+          "q": "Lead's choice on round 1b's cleanups: delete the doc-hidden JwtKeys::verifier and JwtVerifier; raise proc-macro2's floor?",
+          "recommend": "Keep verifier and JwtVerifier: they are pub (doc-hidden), and D2 removes no public item; left open with that reason. Raise proc-macro2 to 1.0.91 in the release-notes piece, which owns axum-autodoc-macros/Cargo.toml; no runtime behaviour changes.",
+          "answer": "lead: first left open, second folded into release-notes"
+        },
+        {
+          "q": "Lead's choice on round 1a's cleanup (export_rendered_client's Result argument)?",
+          "recommend": "Left open: style only, no behaviour change, and its other half is router.rs, which the rustdoc piece owns now; the crate-private signature can change in any later release.",
+          "answer": "lead: left open"
         }
       ]
     }
