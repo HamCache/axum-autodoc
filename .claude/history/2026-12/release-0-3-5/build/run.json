@@ -382,6 +382,11 @@
           "tag": "builder · extractor-allocs · try 1",
           "event": "end",
           "at": "2026-12-04T01:53:36.866Z"
+        },
+        {
+          "tag": "builder · syn3-macros · try 1",
+          "event": "start",
+          "at": "2026-12-04T01:54:31.058Z"
         }
       ],
       "rounds": {},
