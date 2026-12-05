@@ -28,7 +28,7 @@ jobs:
       - run: bun run check:snippets
       - run: bun run build
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs/.vitepress/dist
 
