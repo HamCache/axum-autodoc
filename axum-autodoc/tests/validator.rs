@@ -197,6 +197,21 @@ async fn a_custom_rule_without_a_message_gives_its_code() {
 }
 
 #[tokio::test]
+async fn a_field_named_after_a_keyword_has_its_plain_name() {
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct Event {
+        #[validate(length(min = 1))]
+        r#type: String,
+    }
+    async fn record(Body(event): Body<Event>) -> String {
+        event.r#type
+    }
+    let app = ApiRouter::<()>::new().post("/events", record).finish(());
+    let reply = post_json(&app, "/events", &json!({ "type": "" }).to_string()).await;
+    assert_eq!(reply.json()["issues"][0]["path"], "type");
+}
+
+#[tokio::test]
 async fn a_list_as_the_body_names_the_element() {
     let app = api().finish(());
 

@@ -241,6 +241,7 @@ These keys are skipped, and the rest of the set is used:
 - an unknown type or `alg` (also `Ed25519` as an `alg`: only its older name `EdDSA` is supported), or a curve other than P-256, P-384 and Ed25519,
 - a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
 - an RSA key shorter than 2048 or longer than 8192 bits, with an even modulus, or with an exponent that is even, 1 or longer than 33 bits,
+- an Ed25519 key of small order, such as one whose `x` is all zeros, because anyone can make a signature that passes with it,
 - a key that lacks a member, does not decode or is not a point on its curve.
 
 To see what was kept, print the keys, with `println!("{:?}", jwt.current())` in the code above. The output has each `kid` and algorithm and no key material:
@@ -256,11 +257,11 @@ JwtKeys { keys: [(Some("2026-01"), RS256)], .. }
 | `NoUsableKey` | nothing is left after skipping, or several keys are left and none has a `kid` | check the address, and compare the document with the list above |
 | `DuplicateKeyId(kid)` | two usable keys share one `kid`, so a token cannot say which it means | report it to the provider, or drop one from `JwkSet::keys` before the call |
 
-`with_validation` applies to every key of the set. A change to `validation.algorithms` in it is ignored, because each key keeps its own.
+`with_validation` applies to every key of the set. A second call starts from the rules of the first. A change to `validation.algorithms` in it is ignored, because each key keeps its own.
 
 ## Check who the token is for
 
-A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. With keys of your own (`hs256`, `hmac` and the PEM constructors), a token that leaves `aud` or `iss` out passes even when you set one. To refuse it, add `validation.set_required_spec_claims(&["exp", "aud", "iss"]);`. Keys from [an identity provider](#keys-from-an-identity-provider) always require the ones you set. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).
+A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. With keys of your own (`hs256`, `hmac` and the PEM constructors), a token that leaves `aud` or `iss` out passes even when you set one. To refuse it, add `validation.set_required_spec_claims(&["exp", "aud", "iss"]);`. Keys from [an identity provider](#keys-from-an-identity-provider) always require the ones you set, unless you switch the check of `aud` off. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).
 
 A token whose `nbf` is in the future is refused. Before 0.3.5 it was accepted, and a malformed `nbf` claim is refused now too; both answer the usual `401` with `invalid token`. A token signed with another algorithm than the key's and one with no `exp` are refused as well, and so is one whose `aud` or `iss` does not match what you set.
 

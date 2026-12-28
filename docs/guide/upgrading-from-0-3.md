@@ -13,7 +13,7 @@ description: "Every item axum-autodoc 0.4 removes, with the code before and afte
 - **A call of `ApiRouter::route_method`**, which 0.4 deprecates and 0.3.6 does not warn about. It still works on 0.4. It stops your build only if you turn warnings into errors, with `#![deny(warnings)]`, `#![deny(deprecated)]` or `-D warnings`.
 - **`use axum_autodoc::*` beside another `*` import** that has one of the [new root names](#new-names-in-the-crate-root). The compiler reports the name as ambiguous on 0.4.
 
-At run time two things change: [which layers reach the `404` of an unknown path](#the-404-of-an-unknown-path), and [which tags `exclude_tags` reads](#exclude-tags-reads-every-tag). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
+At run time two things change: [a layer in `map_docs` no longer answers for a path your app does not have](#the-404-of-an-unknown-path), and [which tags `exclude_tags` reads](#exclude-tags-reads-every-tag). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
 
 Coming from 0.2? Follow [Upgrading from 0.2](/guide/upgrading) to 0.3.6 first, then this page.
 
@@ -408,12 +408,7 @@ You need none of this to upgrade. Each one is off until you use it, and the prog
 
 ### The 404 of an unknown path
 
-Two fixes change what a caller gets for a path your app does not have. They matter only if you use one of these layers and have no `.fallback(..)` of your own:
-
-| You have | On 0.3.6 | On 0.4 |
-| -------- | -------- | ------ |
-| a layer in `map_docs`, such as a login for the docs | the layer answered for every unknown path, for example `401` | your app's own `404` |
-| a layer on the whole app with `ApiRouter::layer`, such as CORS, a request log or a login | the layer did not see an unknown path | the layer wraps it, as in axum. With a login there, an unknown path is now a `401` |
+On 0.3.6 a layer in `map_docs` also answered for every path your app does not have, unless you set a `.fallback(..)` of your own. With a login on the docs, a mistyped address got a `401`. On 0.4 it gets the `404` of your app. Change a test or a monitor that expects the old answer.
 
 ### `exclude_tags` reads every tag
 

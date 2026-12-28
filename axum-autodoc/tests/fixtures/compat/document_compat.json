@@ -7077,7 +7077,7 @@
             "Orders"
           ],
           "summary": "An order was paid",
-          "description": "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+          "description": "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
           "operationId": "orderPaid",
           "requestBody": {
             "required": true,
@@ -7110,7 +7110,7 @@
             "Orders"
           ],
           "summary": "An order left the warehouse",
-          "description": "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+          "description": "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
           "operationId": "orderShipped",
           "requestBody": {
             "required": true,
@@ -7213,7 +7213,7 @@
           "type": "apiKey",
           "name": "x-shop-signature",
           "in": "header",
-          "description": "The hex HMAC-SHA256 of the raw body, made with your webhook secret"
+          "description": "The hex HMAC-SHA256 of `{x-shop-timestamp}.{x-shop-event}.{raw body}`, made with your webhook secret. Refuse a request that is more than five minutes old."
         }
       }
     }

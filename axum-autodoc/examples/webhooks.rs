@@ -41,7 +41,7 @@ async fn create_order(Json(order): Json<NewOrder>) -> Result<StatusCode, StatusC
 fn signed(summary: &str) -> Detail {
     Detail::new()
         .summary(summary)
-        .description("The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.")
+        .description("The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.")
         .security("signature")
         .response(204, "Received")
         .response(410, "Stop sending to this address")
@@ -66,7 +66,7 @@ fn app(version: OpenApiVersion) -> ApiRouter {
                 )
                 .security_scheme_description(
                     "signature",
-                    "The hex HMAC-SHA256 of the raw body, made with your webhook secret",
+                    "The hex HMAC-SHA256 of `{x-shop-timestamp}.{x-shop-event}.{raw body}`, made with your webhook secret. Refuse a request that is more than five minutes old.",
                 ),
         )
         .tag("Orders")

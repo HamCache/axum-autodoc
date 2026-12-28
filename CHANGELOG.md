@@ -28,12 +28,10 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 ### Changed
 
 - `FinishError::RouteConflict` reads "documentation route /openapi/json is also used by another route", because the other route can now be one of a second document. `finish` prints the same text.
-- The `axum::Router` that `finish` returns no longer panics when you add a route in axum 0.7's form to it, such as `/:id`: the segment is then literal text. Add routes before `finish`, where `ApiRouter` still checks them. axum gives no way to keep the check and an app that turned it off with `without_v07_checks`.
 
 ### Fixed
 
 - A layer given to `map_docs` no longer answers for paths your app does not have. An app that protected its docs with a login answered `401` to every unknown path, where it now answers its own `404`.
-- A layer on the whole app (`ApiRouter::layer`) now also wraps the app's default `404`, as it does in axum and as it did with the documentation switched off. Before, the docs routes brought a `404` of their own that no layer reached, so it had no CORS headers and was missing from a request log.
 - `exclude_tags` also reads a tag that an extractor or a return type adds with `cx.operation().add_tag(..)`. Such a route stayed in the document.
 
 ### Removed

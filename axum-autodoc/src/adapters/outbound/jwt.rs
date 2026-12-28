@@ -100,7 +100,10 @@ pub enum InvalidJwks {
 
 enum Keys {
     Own(Box<OwnKey>),
-    Set(Vec<SetKey>),
+    Set {
+        rules: Box<Validation>,
+        keys: Vec<SetKey>,
+    },
 }
 
 struct OwnKey {
@@ -123,6 +126,7 @@ impl SetKey {
         let decoding = DecodingKey::from_jwk(jwk).ok()?;
         let usable = has_expected_length(&decoding, algorithm)
             && is_strong_rsa(&decoding)
+            && !(algorithm == Algorithm::EdDSA && has_small_order(&decoding))
             && jsonwebtoken::crypto::verify("", b"", &decoding, algorithm).is_ok();
         usable.then(|| Self {
             id: jwk.common.key_id.clone(),
@@ -135,8 +139,9 @@ impl SetKey {
     fn with_rules(&self, rules: &Validation) -> Self {
         let mut validation = rules.clone();
         validation.algorithms = vec![self.algorithm];
-        for (claim, expected) in [("aud", &rules.aud), ("iss", &rules.iss)] {
-            if expected.is_some() {
+        let expects_audience = rules.validate_aud && rules.aud.is_some();
+        for (claim, expected) in [("aud", expects_audience), ("iss", rules.iss.is_some())] {
+            if expected {
                 validation.required_spec_claims.insert(claim.to_string());
             }
         }
@@ -240,7 +245,7 @@ impl std::fmt::Debug for JwtKeys {
         let mut out = f.debug_struct("JwtKeys");
         match &*self.keys {
             Keys::Own(key) => out.field("algorithm", &key.header.alg),
-            Keys::Set(keys) => {
+            Keys::Set { keys, .. } => {
                 let keys: Vec<_> = keys.iter().map(|key| (&key.id, key.algorithm)).collect();
                 out.field("keys", &keys)
             }
@@ -421,7 +426,7 @@ impl JwtKeys {
     /// - A `kid` that names no key is refused. A token without a `kid` is checked only when the set has one usable key.
     /// - A key without an `alg` is given one: RS256 for RSA, ES256 or ES384 by the curve, `EdDSA` for Ed25519.
     ///
-    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, an RSA key outside 2048 to 8192 bits or with an unusable modulus or exponent, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
+    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, an RSA key outside 2048 to 8192 bits or with an unusable modulus or exponent, an Ed25519 key of small order, for which anyone can make a signature, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
     ///
     /// ```
     /// use axum_autodoc::JwtKeys;
@@ -454,7 +459,10 @@ impl JwtKeys {
             return Err(InvalidJwks::NoUsableKey);
         }
         Ok(Self {
-            keys: Arc::new(Keys::Set(keys)),
+            keys: Arc::new(Keys::Set {
+                rules: Box::new(default_validation(Algorithm::RS256)),
+                keys,
+            }),
         })
     }
 
@@ -568,12 +576,11 @@ impl JwtKeys {
                     validation,
                 }))
             }
-            Keys::Set(keys) => {
-                let mut rules = keys
-                    .first()
-                    .map_or_else(Validation::default, |key| key.validation.clone());
+            Keys::Set { rules, keys } => {
+                let mut rules = rules.clone();
                 configure(&mut rules);
-                Keys::Set(keys.iter().map(|key| key.with_rules(&rules)).collect())
+                let keys = keys.iter().map(|key| key.with_rules(&rules)).collect();
+                Keys::Set { rules, keys }
             }
         };
         Self {
@@ -604,7 +611,7 @@ impl JwtKeys {
     fn decode<C: DeserializeOwned>(&self, token: &str) -> jsonwebtoken::errors::Result<C> {
         let (decoding, validation) = match &*self.keys {
             Keys::Own(key) => (&key.decoding, &key.validation),
-            Keys::Set(keys) => {
+            Keys::Set { keys, .. } => {
                 let id = jsonwebtoken::decode_header(token)?.kid;
                 let key = find_key(keys, id.as_deref()).ok_or(ErrorKind::InvalidKeyFormat)?;
                 (&key.decoding, &key.validation)
@@ -665,6 +672,39 @@ fn has_expected_length(decoding: &DecodingKey, algorithm: Algorithm) -> bool {
     decoding
         .try_get_as_bytes()
         .is_ok_and(|bytes| bytes.len() == expected)
+}
+
+const ORDER_EIGHT: [u8; 32] = [
+    0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98, 0xf0,
+    0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53, 0xfc, 0x05,
+];
+const OTHER_ORDER_EIGHT: [u8; 32] = [
+    0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f,
+    0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0x7a,
+];
+const SMALL_ORDER_POINTS: [[u8; 32]; 7] = [
+    [0; 32],
+    first_byte_then(1, 0, 0),
+    ORDER_EIGHT,
+    OTHER_ORDER_EIGHT,
+    first_byte_then(0xec, 0xff, 0x7f),
+    first_byte_then(0xed, 0xff, 0x7f),
+    first_byte_then(0xee, 0xff, 0x7f),
+];
+
+const fn first_byte_then(first: u8, middle: u8, last: u8) -> [u8; 32] {
+    let mut bytes = [middle; 32];
+    bytes[0] = first;
+    bytes[31] = last;
+    bytes
+}
+
+fn has_small_order(decoding: &DecodingKey) -> bool {
+    let Ok(Ok(mut point)) = decoding.try_get_as_bytes().map(<[u8; 32]>::try_from) else {
+        return false;
+    };
+    point[31] &= 0x7f;
+    SMALL_ORDER_POINTS.contains(&point)
 }
 
 fn is_strong_rsa(decoding: &DecodingKey) -> bool {

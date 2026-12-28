@@ -243,18 +243,37 @@ mod documented {
         let layered = router()
             .layer(axum::middleware::map_response(stamp))
             .finish(());
-        let reply = get(&layered, "/nope").await;
-        assert_eq!(reply.status, StatusCode::NOT_FOUND);
-        assert!(reply.headers.contains_key("x-stamp"));
+        assert!(
+            get(&layered, "/products")
+                .await
+                .headers
+                .contains_key("x-stamp")
+        );
         assert!(
             !get(&layered, "/openapi")
                 .await
                 .headers
                 .contains_key("x-stamp")
         );
+        let private = ApiRouter::new().get("/private", products).layer(from_fn(
+            async |_: Request, _: Next| StatusCode::UNAUTHORIZED,
+        ));
+        let merged = router().merge(private).finish(());
+        assert_eq!(
+            get(&merged, "/private").await.status,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(get(&merged, "/nope").await.status, StatusCode::NOT_FOUND);
 
         let own = router().fallback(not_found).finish(());
         assert_eq!(get(&own, "/nope").await.body, "no such page");
+        let own_layered = router()
+            .fallback(not_found)
+            .layer(axum::middleware::map_response(stamp))
+            .finish(());
+        let reply = get(&own_layered, "/nope").await;
+        assert_eq!(reply.body, "no such page");
+        assert!(reply.headers.contains_key("x-stamp"));
         let from_the_hook = routes()
             .map_docs(|docs| docs.fallback(not_found))
             .finish(());

@@ -364,6 +364,85 @@ async fn a_key_that_cannot_check_a_signature_is_skipped() {
     }
 }
 
+const WEAK_ED25519: [(&str, &str); 14] = [
+    ("of zeros", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+    (
+        "of zeros, negative",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA",
+    ),
+    (
+        "that is the neutral point",
+        "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    ),
+    (
+        "that is the neutral point, negative",
+        "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA",
+    ),
+    ("of order 8", "JuiVj8KyJ7BFw_SJ8u-Y8NXfrAXTxjM5sTgCiG1T_AU"),
+    (
+        "of order 8, negative",
+        "JuiVj8KyJ7BFw_SJ8u-Y8NXfrAXTxjM5sTgCiG1T_IU",
+    ),
+    (
+        "of order 8, the other one",
+        "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o",
+    ),
+    (
+        "of order 8, the other one, negative",
+        "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA_o",
+    ),
+    ("of order 2", "7P_______________________________________38"),
+    (
+        "of order 2, negative",
+        "7P________________________________________8",
+    ),
+    (
+        "of zeros, not reduced",
+        "7f_______________________________________38",
+    ),
+    (
+        "of zeros, not reduced, negative",
+        "7f________________________________________8",
+    ),
+    (
+        "that is the neutral point, not reduced",
+        "7v_______________________________________38",
+    ),
+    (
+        "that is the neutral point, not reduced, negative",
+        "7v________________________________________8",
+    ),
+];
+
+#[tokio::test]
+async fn an_ed25519_key_anyone_can_sign_for_is_skipped() {
+    let header = "eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSJ9";
+    let claims = "eyJzdWIiOiJhbm4iLCJleHAiOjQxMDI0NDQ4MDB9";
+    let forged = format!("{header}.{claims}.AQ{}", "A".repeat(84));
+    let weak = |x: &str| json!({ "kty": "OKP", "crv": "Ed25519", "x": x });
+    if let Ok(keys) = JwtKeys::from_jwks(&set(&[weak(WEAK_ED25519[2].1)])) {
+        assert_eq!(status(&keys, &forged).await, REFUSED, "a forged token");
+    }
+    for (what, x) in WEAK_ED25519 {
+        let error = JwtKeys::from_jwks(&set(&[weak(x)])).unwrap_err();
+        assert_eq!(error, InvalidJwks::NoUsableKey, "an Ed25519 key {what}");
+    }
+}
+
+#[tokio::test]
+async fn a_later_rule_can_switch_the_audience_check_off() {
+    let first = two_keys().with_validation(|rules| rules.set_audience(&["user-api"]));
+    let bare = token(&rsa(), Algorithm::RS256, Some("one"));
+    assert_eq!(status(&first, &bare).await, REFUSED);
+
+    let off = first
+        .clone()
+        .with_validation(|rules| rules.validate_aud = false);
+    assert_eq!(status(&off, &bare).await, OK);
+    let cleared = first.with_validation(|rules| rules.aud = None);
+    assert_eq!(status(&cleared, &bare).await, OK);
+}
+
 #[test]
 fn key_ops_with_verify_are_kept() {
     let key = jwk(&rsa(), Algorithm::RS256, json!({ "key_ops": ["verify"] }));

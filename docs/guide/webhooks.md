@@ -58,7 +58,7 @@ fn signed(summary: &str) -> Detail {
     Detail::new()
         .summary(summary)
         .description(
-            "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+            "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
         )
         .security("signature")
         .response(204, "Received")
@@ -105,7 +105,7 @@ fn app(version: OpenApiVersion) -> ApiRouter {
                 )
                 .security_scheme_description(
                     "signature",
-                    "The hex HMAC-SHA256 of the raw body, made with your webhook secret",
+                    "The hex HMAC-SHA256 of `{x-shop-timestamp}.{x-shop-event}.{raw body}`, made with your webhook secret. Refuse a request that is more than five minutes old.",
                 ),
         )
         .tag("Orders")
@@ -138,7 +138,7 @@ The document then has this, and the same for `order.shipped`:
   "order.paid": {
     "post": {
       "summary": "An order was paid",
-      "description": "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+      "description": "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
       "tags": ["Orders"],
       "operationId": "orderPaid",
       "requestBody": {
@@ -217,9 +217,12 @@ async fn deliver<T: Serialize>(
     event: &str,
     payload: &T,
 ) -> Result<reqwest::StatusCode, Box<dyn std::error::Error + Send + Sync>> {
-    let body = serde_json::to_vec(payload)?;
+    let body = serde_json::to_string(payload)?;
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
     let mut mac = Hmac::<Sha256>::new_from_slice(secret)?;
-    mac.update(&body);
+    mac.update(format!("{timestamp}.{event}.{body}").as_bytes());
     let signature: String = mac
         .finalize()
         .into_bytes()
@@ -232,12 +235,15 @@ async fn deliver<T: Serialize>(
         .header("content-type", "application/json")
         .header("x-shop-signature", signature)
         .header("x-shop-event", event)
+        .header("x-shop-timestamp", timestamp)
         .body(body)
         .send()
         .await?;
     Ok(answer.status())
 }
 ```
+
+The signature covers the time and the name of the event as well as the body, so nobody who gets hold of one request can send it again later or under another name.
 
 Build the client once, with the timeout your description promises and with redirects off, and call `deliver` for each address:
 
@@ -258,8 +264,8 @@ async fn order_was_paid(client: &reqwest::Client, address: &str, secret: &[u8]) 
     };
     match deliver(client, address, secret, "order.paid", &paid).await {
         Ok(status) if status.is_success() => {}
-        Ok(status) => eprintln!("{address} answered {status}"),
-        Err(error) => eprintln!("{address} did not answer: {error}"),
+        Ok(status) => eprintln!("{} was answered with {status}", paid.event_id),
+        Err(error) => eprintln!("{} was not delivered: {error}", paid.event_id),
     }
 }
 ```
@@ -272,15 +278,33 @@ What is left is yours to build, because it depends on your service:
 
 ## Receive it in TypeScript
 
-The generated client, which your app serves at `/client.ts` and [`export_ts`](/guide/typescript-client) writes to a file, exports the payload types. It has no function for a webhook, because the receiver is called and does not call. Import the type in the server that receives it, where `body` is the text of the request:
+The generated client, which your app serves at `/client.ts` and [`export_ts`](/guide/typescript-client) writes to a file, exports the payload types. It has no function for a webhook, because the receiver is called and does not call. Import the types in the server that receives it. Check the signature before you read the body, and check it on the text as it arrived, because `JSON.stringify` of the parsed value can differ. This function does both in Node.js, Bun or Deno:
 
 <!-- unchecked -->
 ```ts
-import type { OrderPaid, Plain } from "./api";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { OrderPaid, OrderShipped, Plain } from "./api";
 
-const event: Plain<OrderPaid> = JSON.parse(body);
-console.log(event.order_id, event.amount);
+export function receive(headers: Headers, body: string, secret: string): void {
+  const event = headers.get("x-shop-event") ?? "";
+  const timestamp = headers.get("x-shop-timestamp") ?? "";
+  const given = Buffer.from(headers.get("x-shop-signature") ?? "", "hex");
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${event}.${body}`).digest();
+  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+  if (given.length !== expected.length || !timingSafeEqual(given, expected) || !(age < 300)) {
+    throw new Error("this request is not from the shop, or it is too old");
+  }
+  if (event === "order.paid") {
+    const paid: Plain<OrderPaid> = JSON.parse(body);
+    console.log(paid.order_id, paid.amount);
+  } else if (event === "order.shipped") {
+    const shipped: Plain<OrderShipped> = JSON.parse(body);
+    console.log(shipped.order_id, shipped.tracking_number);
+  }
+}
 ```
+
+A retry can deliver the same event twice, so keep the `event_id` of what you have handled and skip a repeat.
 
 `Plain<T>` is the type of the JSON as it arrives. The exported type has a `Date` where the schema says `date-time`, which is what the client gives you after it has read an answer; `JSON.parse` leaves a string there, and `Plain` says so.
 

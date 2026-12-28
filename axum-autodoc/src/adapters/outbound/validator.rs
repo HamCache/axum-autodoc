@@ -47,6 +47,7 @@ fn collect(errors: &ValidationErrors, parent: &str, issues: &mut Vec<Issue>) {
 }
 
 fn path_of(parent: &str, name: &str) -> String {
+    let name = name.strip_prefix("r#").unwrap_or(name);
     match (parent, name) {
         (_, WHOLE_STRUCT | WHOLE_LIST) => parent.to_string(),
         ("", _) => name.to_string(),

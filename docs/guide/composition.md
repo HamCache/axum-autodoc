@@ -113,6 +113,8 @@ ApiRouter::new()
     .layer(from_fn(passthrough))
 ```
 
+A layer on an `ApiRouter` does not reach the `404` that axum answers for an unknown path, so that answer has no CORS headers and is missing from a request log. To cover it, set your own `.fallback(..)` before the `.layer(..)`, or add the layer to the router that `finish` returns.
+
 A layer that adds authentication is documented with a guard, `.guard(Detail::new().security(..))`, which describes it without enforcing anything.
 
 ## Typed paths
