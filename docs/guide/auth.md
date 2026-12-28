@@ -60,6 +60,159 @@ JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem \
 cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
 ```
 
+## Keys from an identity provider
+
+Auth0, Keycloak, Entra ID, Cognito and other identity providers sign tokens with keys they rotate, and publish the public halves as a JWKS (JSON Web Key Set). `JwtKeys::from_jwks` turns that set into keys that verify and cannot sign. `Auth<C>` works on them as on any other keys.
+
+**1. Find the address.** Open `https://<your issuer>/.well-known/openid-configuration`. Its `jwks_uri` is the address of the key set, and its `issuer` is the text your tokens carry as `iss`.
+
+**2. Load the set.** The crate sends no request itself, so use the HTTP client your service already has. With reqwest 0.13 and its `json` feature:
+
+<!-- unchecked -->
+```rust
+use axum_autodoc::jsonwebtoken::jwk::JwkSet;
+use std::error::Error;
+
+async fn load_jwks(
+    client: reqwest::Client,
+    url: &'static str,
+) -> Result<JwkSet, Box<dyn Error + Send + Sync>> {
+    let response = client.get(url).send().await?.error_for_status()?;
+    Ok(response.json().await?)
+}
+```
+
+Load it over `https` only, from an address in your own configuration. Whoever controls that answer decides which tokens you accept, so never take the address from a token (its `jku` header) or from a request.
+
+**3. Build the keys, and name who the token is for.** One provider signs tokens for many services with the same keys. Without the audience and issuer, a token meant for another service of the same provider could reach yours:
+
+```rust
+fn provider_keys(jwks: &JwkSet) -> Result<JwtKeys, InvalidJwks> {
+    let keys = JwtKeys::from_jwks(jwks)?;
+    Ok(keys.with_validation(|validation| {
+        validation.set_audience(&["user-api"]);
+        validation.set_issuer(&["https://auth.example.com"]);
+    }))
+}
+```
+
+**4. Put them in state behind a lock,** so they can be replaced while the service runs. `Auth<C>` calls `from_ref` on every request, and a clone of `JwtKeys` is one reference count, so the lock is held for a moment only:
+
+```rust
+#[derive(Clone)]
+struct SharedKeys(Arc<RwLock<JwtKeys>>);
+
+impl SharedKeys {
+    fn new(keys: JwtKeys) -> Self {
+        Self(Arc::new(RwLock::new(keys)))
+    }
+
+    fn current(&self) -> JwtKeys {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn replace(&self, keys: JwtKeys) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = keys;
+    }
+}
+
+#[derive(Clone)]
+struct AppState {
+    jwt: SharedKeys,
+}
+
+impl FromRef<AppState> for JwtKeys {
+    fn from_ref(state: &AppState) -> Self {
+        state.jwt.current()
+    }
+}
+```
+
+The lock is `std::sync::RwLock`.
+
+**5. Load the set again on a timer.** When a load fails or the set has no usable key, keep the keys you have, so an outage at the provider does not sign everybody out:
+
+```rust
+async fn keep_fresh<F>(keys: SharedKeys, every: Duration, load: impl Fn() -> F)
+where
+    F: Future<Output = Result<JwkSet, Box<dyn Error + Send + Sync>>>,
+{
+    loop {
+        tokio::time::sleep(every).await;
+        let loaded = match load().await {
+            Ok(jwks) => provider_keys(&jwks).map_err(Into::into),
+            Err(error) => Err(error),
+        };
+        match loaded {
+            Ok(fresh) => keys.replace(fresh),
+            Err(error) => eprintln!("keeping the keys from before: {error}"),
+        }
+    }
+}
+```
+
+**6. Start it with the service.** The first load happens before you serve, so a wrong address stops the start instead of answering `401` to everyone:
+
+<!-- unchecked -->
+```rust
+let url = "https://auth.example.com/.well-known/jwks.json";
+let client = reqwest::Client::new();
+let jwt = SharedKeys::new(provider_keys(&load_jwks(client.clone(), url).await?)?);
+tokio::spawn(keep_fresh(jwt.clone(), Duration::from_secs(600), move || {
+    load_jwks(client.clone(), url)
+}));
+
+let app = ApiRouter::new().get("/me", me).finish(AppState { jwt });
+```
+
+A token signed with a key you have not loaded yet is refused with `401`. Providers publish a new key some time before they sign with it, so choose an interval shorter than that time. A key the provider withdraws is accepted until your next load. Ten minutes is a common middle.
+
+`examples/jwks.rs` runs steps 3 to 5 against a made-up provider that rotates its key:
+
+```bash
+cargo run -p axum-autodoc --example jwks --features jwt,test-client
+```
+
+### Which key checks a token
+
+The key is chosen by the `kid` in the token's header. The algorithm always comes from the key, never from the token, so a token cannot pick a weaker one.
+
+| The token | The set | Result |
+| --------- | ------- | ------ |
+| has a `kid` | a usable key has that `kid` | checked with that key |
+| has a `kid` | no usable key has it | `401` |
+| has no `kid` | one usable key | checked with that key |
+| has no `kid` | several usable keys | `401` |
+| names another `alg` than the key's | any | `401` |
+
+A key may leave out its `alg`. It then gets the one its type implies: RS256 for RSA, ES256 for the curve P-256, ES384 for P-384 and `EdDSA` for Ed25519. An RSA key for RS384, RS512 or a PS algorithm must say so.
+
+These keys are skipped, and the rest of the set is used:
+
+- a symmetric key (`kty: oct`),
+- a key whose `use` is not `sig`, or whose `key_ops` does not list `verify`,
+- an unknown type or `alg`, or a curve other than P-256, P-384 and Ed25519,
+- a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
+- a key that lacks a member or does not decode.
+
+To see what was kept, print the keys. The output has each `kid` and algorithm and no key material:
+
+```text
+JwtKeys { keys: [(Some("2026-01"), RS256)], .. }
+```
+
+`from_jwks` returns an `InvalidJwks` (in `axum_autodoc::error`) in two cases:
+
+| Error | Means | What to do |
+| ----- | ----- | ---------- |
+| `NoUsableKey` | nothing is left after skipping, or several keys are left and none has a `kid` | check the address, and compare the document with the list above |
+| `DuplicateKeyId(kid)` | two usable keys share one `kid`, so a token cannot say which it means | report it to the provider, or drop one from `JwkSet::keys` before the call |
+
+`with_validation` applies to every key of the set. A change to `validation.algorithms` in it is ignored, because each key keeps its own.
+
 ## Check who the token is for
 
 A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).

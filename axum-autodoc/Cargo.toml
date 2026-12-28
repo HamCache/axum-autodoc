@@ -74,6 +74,11 @@ path = "examples/api_surface.rs"
 required-features = ["macros", "extra", "garde", "jwt", "ts", "multipart", "sse", "ws"]
 
 [[example]]
+name = "jwks"
+path = "examples/jwks.rs"
+required-features = ["jwt", "test-client"]
+
+[[example]]
 name = "jwt_keys"
 path = "examples/jwt_keys.rs"
 required-features = ["jwt", "test-client"]
@@ -81,6 +86,7 @@ required-features = ["jwt", "test-client"]
 [[example]]
 name = "check_bodies"
 path = "examples/check_bodies.rs"
+test = true
 required-features = ["check-bodies"]
 
 [[example]]

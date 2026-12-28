@@ -11,6 +11,7 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 ### Added
 
 - `TestClient::check_bodies()`, behind the new `check-bodies` feature: `send` panics when a JSON response body does not match the schema documented for its status. It is off until you call it, and `test-client` alone compiles nothing new. [Testing](https://axum-autodoc.hamcache.work/guide/testing#check-the-bodies-too) says what is checked and what is not.
+- `JwtKeys::from_jwks(&JwkSet)`: verify-only keys from the JWKS an identity provider publishes. The key is chosen by the token's `kid` and the algorithm comes from the key. A set it cannot use gives the new `axum_autodoc::error::InvalidJwks`. [Authentication](https://axum-autodoc.hamcache.work/guide/auth#keys-from-an-identity-provider) shows how to load the set and follow a key rotation.
 - `From<Method> for MethodFilter`, for a route whose method is chosen at run time: `.route("/webhook", routing::on(method.into(), handler))`.
 - An `upgrading` example with the code to write in place of each removed item.
 

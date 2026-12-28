@@ -18,7 +18,7 @@ pub use fs::FsArtifactWriter;
 #[cfg(feature = "garde")]
 pub use garde::validate;
 #[cfg(feature = "jwt")]
-pub use jwt::{InvalidJwtSecret, JwtKeys, SignTokenError};
+pub use jwt::{InvalidJwks, InvalidJwtSecret, JwtKeys, SignTokenError};
 #[cfg(not(autodoc_disabled))]
 pub use schemas::{Schemas, to_domain_json};
 #[cfg(not(autodoc_disabled))]

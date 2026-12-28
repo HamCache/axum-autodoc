@@ -172,7 +172,7 @@ pub mod error {
     #[cfg(feature = "garde")]
     pub use crate::adapters::inbound::http::{BodyRejection, InputRejection};
     #[cfg(feature = "jwt")]
-    pub use crate::adapters::outbound::{InvalidJwtSecret, SignTokenError};
+    pub use crate::adapters::outbound::{InvalidJwks, InvalidJwtSecret, SignTokenError};
     pub use crate::application::AuthenticateError;
     #[cfg(not(autodoc_disabled))]
     pub use crate::application::{ClientDisabled, ExportClientError};
