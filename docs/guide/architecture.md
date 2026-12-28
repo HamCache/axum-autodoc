@@ -23,7 +23,7 @@ A typed OpenAPI 3.2 model, the value objects around it (methods, route paths, op
 
 The use cases:
 
-- **Document assembly** filters excluded routes, assigns and deduplicates operation ids, reconciles path parameters, collects security schemes and tags, and keeps only the schemas that published operations reach.
+- **Document assembly** runs once for each document the app serves. It filters excluded routes, places webhooks, assigns and deduplicates operation ids, reconciles path parameters, collects security schemes and tags, and keeps only the schemas that published operations and webhooks reach.
 - **Publishing** serializes the document and renders the reference page and the TypeScript client.
 - **Authentication** turns a bearer token into claims through a verifier port.
 
@@ -38,7 +38,7 @@ Renderers, serializers, token verifiers and file writers are ports, so each can 
 
 ## Public surface
 
-Only the root items and the modules `axum_autodoc::openapi`, `axum_autodoc::routing` and `axum_autodoc::error` are public. Everything else is private, so internals can change without a breaking release. Full API docs are on [docs.rs](https://docs.rs/axum-autodoc).
+Only the root items and the modules `axum_autodoc::openapi`, `axum_autodoc::routing`, `axum_autodoc::error` and `axum_autodoc::with_validator` are public. Everything else is private, so internals can change without a breaking release. Full API docs are on [docs.rs](https://docs.rs/axum-autodoc).
 
 ## Quality gates
 

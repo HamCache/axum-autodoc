@@ -12,7 +12,7 @@ Two things need a search, because `cargo check` on 0.3.6 does not report them. S
 - **A use that hides its warning**: code under `allow(deprecated)`, or code in a doc comment.
 - **A call of `ApiRouter::route_method`**, which 0.4 deprecates and 0.3.6 does not warn about. It still works on 0.4. It stops your build only if you turn warnings into errors, with `#![deny(warnings)]`, `#![deny(deprecated)]` or `-D warnings`.
 
-Nothing changes at run time. The same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
+At run time one thing changes: [which layers reach the `404` of an unknown path](#the-404-of-an-unknown-path). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
 
 Coming from 0.2? Follow [Upgrading from 0.2](/guide/upgrading) to 0.3.6 first, then this page.
 
@@ -391,6 +391,34 @@ fn webhook_route(method: Method) -> ApiRouter {
 ```
 
 The conversion, `From<Method> for MethodFilter`, is new in 0.4, so this second form is the one edit you cannot make on 0.3.6. Keep `route_method` there, where it prints no warning, and change it in step 3. [Composing routers](/guide/composition#a-method-chosen-at-run-time) has more on it, reading the method from text included.
+
+## What is new in 0.4
+
+You need none of this to upgrade. Each one is off until you use it, and the program from before the upgrade compiles no new feature.
+
+| To | Use | Read |
+| -- | --- | ---- |
+| find a response body that does not match its schema, in your tests | `client.check_bodies()`, feature `check-bodies` | [Testing](/guide/testing#check-the-bodies-too) |
+| check tokens with the keys an identity provider publishes | `JwtKeys::from_jwks(&set)`, feature `jwt` | [Authentication](/guide/auth#keys-from-an-identity-provider) |
+| take an API key in a header, a query parameter or a cookie | `ApiKey<T>` and `ApiKeyAuth` | [Authentication](/guide/auth#api-keys) |
+| keep types that derive `Validate` from the `validator` crate | `axum_autodoc::with_validator`, feature `validator` | [Validation](/guide/validation#with-the-validator-crate) |
+| document the requests your API sends | `.webhook::<T>(name, detail)` | [Webhooks](/guide/webhooks) |
+| serve a public document and an internal one | `.add_openapi(openapi, protect)` | [Documentation page](/guide/documentation-page#more-than-one-document) |
+
+### The 404 of an unknown path
+
+Two fixes change what a caller gets for a path your app does not have. They matter only if you use one of these layers and have no `.fallback(..)` of your own:
+
+| You have | On 0.3.6 | On 0.4 |
+| -------- | -------- | ------ |
+| a layer in `map_docs`, such as a login for the docs | the layer answered for every unknown path, for example `401` | your app's own `404` |
+| a layer on the whole app with `ApiRouter::layer`, such as CORS, a request log or a login | the layer did not see an unknown path | the layer wraps it, as in axum. With a login there, an unknown path is now a `401` |
+
+### Two small things to know
+
+
+- **The text of a route conflict changed.** `finish` now prints `documentation route /openapi/json is also used by another route`. Change a log filter or a test that looks for the old words. `FinishError::RouteConflict` itself is the same.
+- **The crate root has new names**: `ApiKey`, `ApiKeyAuth`, `ApiKeyLocation` and `api_key_matches`. If you write `use axum_autodoc::*` beside another `*` import that has one of them, the compiler calls the name ambiguous. Import the one you mean by name.
 
 ## If you cannot upgrade now
 

@@ -16,7 +16,7 @@ Already have an axum app? [Add it to an existing app](/guide/existing-app) keeps
 ```toml [Cargo.toml]
 [dependencies]
 axum = "0.8"
-axum-autodoc = "0.3"
+axum-autodoc = "0.4"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }

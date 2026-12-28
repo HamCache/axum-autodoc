@@ -99,7 +99,7 @@ To avoid the link altogether, put the document inside the page with `.embed_spec
 
 ## Leaving routes out
 
-`exclude_paths` takes exact paths or prefixes ending in `*`, `exclude_methods` takes method names and `exclude_tags` drops every route with one of those tags. A route marked `#[api(hide)]` or `Detail::new().hide()` is left out the same way. Excluded routes are still served; only the document skips them, together with any schema nothing else uses. `exclude_tags` and `.hide()` also leave out [webhooks](/guide/webhooks#names-and-routers).
+`exclude_paths` takes exact paths or prefixes ending in `*`, `exclude_methods` takes method names and `exclude_tags` drops every route with one of those tags. A `*` prefix matches what follows it: `/internal/*` matches `/internal/users` and not `/internal`, so list both when the prefix is a route too. A route marked `#[api(hide)]` or `Detail::new().hide()` is left out the same way. Excluded routes are still served; only the document skips them, together with any schema nothing else uses. `exclude_tags` and `.hide()` also leave out [webhooks](/guide/webhooks#names-and-routers).
 
 ```rust
 OpenApi::new()
@@ -119,9 +119,66 @@ async fn health() -> &'static str {
 
 One app can serve several documents of the same routes, such as a public reference and an internal one. `openapi(..)` sets the main document, and each `add_openapi(..)` adds another with an `OpenApi` of its own and a closure that protects it. It needs axum-autodoc 0.4.
 
-**1. Mark the internal routes.** A tag is the simplest: put `.tag("Internal")` on a group, or `.nest(..)` them under a prefix you can name in `exclude_paths`.
+The steps below make one program, with these crates and imports:
 
-**2. Leave them out of the public document** with `exclude_tags`, and add a second document that keeps them. The second needs a `path` and a `client_path` of its own; its JSON is at `{path}/json`:
+```toml
+axum = "0.8"
+axum-autodoc = "0.4"
+axum-extra = { version = "0.12", features = ["typed-header"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+```
+
+```rust
+use axum::Json;
+use axum::extract::{Request, State};
+use axum::http::StatusCode;
+use axum::http::header::WWW_AUTHENTICATE;
+use axum::middleware::{Next, from_fn_with_state};
+use axum::response::{IntoResponse, Response};
+use axum_autodoc::error::FinishError;
+use axum_autodoc::{ApiRouter, OpenApi, api, api_key_matches};
+use axum_extra::TypedHeader;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Basic;
+use schemars::JsonSchema;
+use serde::Serialize;
+```
+
+**1. Write the routes.** There is one for everyone and one for staff:
+
+```rust
+#[derive(Serialize, JsonSchema)]
+struct Product {
+    id: u32,
+    name: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Margin {
+    product_id: u32,
+    percent: u32,
+}
+
+#[api(summary = "List the products")]
+async fn list_products() -> Json<Vec<Product>> {
+    Json(vec![Product {
+        id: 1,
+        name: "Tea".to_string(),
+    }])
+}
+
+#[api(summary = "List the margins")]
+async fn list_margins() -> Json<Vec<Margin>> {
+    Json(vec![Margin {
+        product_id: 1,
+        percent: 40,
+    }])
+}
+```
+
+**2. Tag the internal routes, leave the tag out of the public document** with `exclude_tags`, and add a second document that keeps it. The second needs a `path` and a `client_path` of its own; its JSON is at `{path}/json`:
 
 ```rust
 fn app(password: StaffPassword) -> Result<axum::Router, FinishError> {
@@ -166,23 +223,23 @@ async fn staff_only(
 }
 ```
 
-The imports are:
+The browser sends this password with every request for the page, so serve it over HTTPS only. Everyone who has it is the same user to your app, and nothing limits how often someone may guess, so make it long and random, such as the output of `openssl rand -hex 32`. If you have a login already, check that in the closure instead.
+
+**4. Serve it.** The password comes from the environment, and an empty one lets nobody in:
 
 ```rust
-use axum::Json;
-use axum::extract::{Request, State};
-use axum::http::StatusCode;
-use axum::http::header::WWW_AUTHENTICATE;
-use axum::middleware::{Next, from_fn_with_state};
-use axum::response::{IntoResponse, Response};
-use axum_autodoc::error::FinishError;
-use axum_autodoc::{ApiRouter, OpenApi, api, api_key_matches};
-use axum_extra::TypedHeader;
-use axum_extra::headers::Authorization;
-use axum_extra::headers::authorization::Basic;
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let password = std::env::var("STAFF_PASSWORD").map_err(|_| "set STAFF_PASSWORD")?;
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3011".to_string());
+    let app = app(StaffPassword(password))?;
+    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await?;
+    eprintln!("public docs at http://localhost:{port}/openapi");
+    eprintln!("internal docs at http://localhost:{port}/internal/openapi");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
 ```
-
-`TypedHeader` is in the `axum-extra` crate, with its `typed-header` feature: `axum-extra = { version = "0.12", features = ["typed-header"] }`.
 
 The app now serves:
 
@@ -191,7 +248,7 @@ The app now serves:
 | `/openapi`, `/openapi/json`, `/client.ts` | everyone | `/products` |
 | `/internal/openapi`, `/internal/openapi/json`, `/internal/client.ts` | `staff` with the password | `/products` and `/margins` |
 
-This is [`examples/multiple_documents.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/multiple_documents.rs):
+This is [`examples/multiple_documents.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/multiple_documents.rs). In a clone of the repository, run it with:
 
 ```bash
 STAFF_PASSWORD=dev cargo run -p axum-autodoc --example multiple_documents --features extra
@@ -202,6 +259,8 @@ STAFF_PASSWORD=dev cargo run -p axum-autodoc --example multiple_documents --feat
 - **Documents hide routes, they do not protect them.** `/margins` still answers everyone in the example. Put your login on the route too, with [`Auth`](/guide/auth) or a layer.
 - **Everything on `OpenApi` is per document**: title, servers, tags, security schemes, OpenAPI version, page, filters, transforms, exports and `enabled`. `enabled(false)` on one leaves the others on. Give each export a file of its own.
 - **A route left out takes its schemas with it**, and its tag, so the public document and client do not name `Margin`. The exception is a type published with [`model::<T>()`](/guide/composition#models): it is in every document, so do not publish an internal type that way.
+- **Use `.tag(..)` to choose, not a path.** `.tag("Internal")` on a group, or before a `nest` or `merge`, reaches the routes and the [webhooks](/guide/webhooks) in it. `exclude_paths` does not reach webhooks, and `"/margins/*"` does not match `/margins` itself, so you would have to list both. A tag inside `guard(Detail::new().tag(..))` does not reach webhooks either.
+- **Look at the public document before you ship it**, or compare it in a test. Schema names are chosen for all documents together, so a public type can be called `Product2` or `ProductInput` because an internal route uses another `Product`. That tells a careful reader that the other one exists, but not what is in it. Rename one of them with `#[schemars(rename = "..")]` to avoid it.
 - **`#[api(hide)]` and `.hide()` hide from every document.** Use a tag for a route that one of them should show.
 - **`map_docs` wraps all documents**, after the closure of each. An app that protects its docs with `map_docs` therefore protects the ones it adds later. To have one public and one protected, protect the second in its closure, as above, and leave `map_docs` out.
 - **Each path is used once.** When two documents share a path, the first keeps it and `try_finish` returns `FinishError::RouteConflict { path }`. A second document with no `client_path` meets the first at `/client.ts`; set another path, or `.client_path(None)`.

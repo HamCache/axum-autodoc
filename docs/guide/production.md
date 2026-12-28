@@ -41,7 +41,7 @@ That is the `OpenApi` doc test of the crate: the docs are on in debug builds and
 
 ## Protect the docs routes
 
-`map_docs` layers only the docs page, the document and the client, so the rest of the app is unaffected. Put your login in the layer. `require_key` below only checks that an `x-api-key` header is present, to keep the example short: replace the check with your own:
+`map_docs` layers only the docs page, the document and the client, so the rest of the app, its `404` included, is unaffected. Put your login in the layer. `require_key` below only checks that an `x-api-key` header is present, to keep the example short: replace the check with your own:
 
 ```rust
 fn protect_docs<S: Clone + Send + Sync + 'static>(router: ApiRouter<S>) -> ApiRouter<S> {

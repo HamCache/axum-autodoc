@@ -9,9 +9,9 @@ faq:
   - q: "How is axum-autodoc different from utoipa, aide, rovo and axum-auto-openapi?"
     a: "axum-autodoc needs no per-handler annotation, validates requests from the same schema it documents, documents every status a route can return and serves a typed TypeScript client. In the comparison table on this page, utoipa and rovo ask for an annotation on each handler, and none of the other four crates offers the other three, going by their own READMEs."
   - q: "When should I use utoipa or aide instead of axum-autodoc?"
-    a: "Use utoipa when you want the contract written by hand next to each handler, or when the service is not built on axum. Use aide when you already build on it or like its code-first transform functions. axum-autodoc is axum only and at version 0.3, so its API may still change."
+    a: "Use utoipa when you want the contract written by hand next to each handler, or when the service is not built on axum. Use aide when you already build on it or like its code-first transform functions. axum-autodoc is axum only and at version 0.4, so its API may still change."
   - q: "Which versions of axum, Rust and OpenAPI does it support?"
-    a: "axum 0.8.4 or later 0.8, Rust 1.89 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .spec_version(..). The crate is at 0.3: a breaking change comes with a deprecation cycle first, but its API may still change before 1.0."
+    a: "axum 0.8.4 or later 0.8, Rust 1.89 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .spec_version(..). The crate is at 0.4: a breaking change comes with a deprecation cycle first, but its API may still change before 1.0."
 ---
 
 # Why axum-autodoc
@@ -48,7 +48,7 @@ The competitor columns come from each crate's own README and its page on crates.
 
 axum-autodoc is built for one case: an axum service where the handler signature should be the whole contract. Pick another crate when that is not your case.
 
-- **Pick utoipa** when you want the contract written by hand next to each handler, so a review sees every status and example in the diff and a refactor of your types cannot change it by accident. Pick it too when the service is not built on axum (it works with actix-web, rocket and plain Rust), or when you need a crate that is far more widely used (70.9 million downloads on crates.io on 2026-12-04, against 26 for axum-autodoc). axum-autodoc is at 0.3.
+- **Pick utoipa** when you want the contract written by hand next to each handler, so a review sees every status and example in the diff and a refactor of your types cannot change it by accident. Pick it too when the service is not built on axum (it works with actix-web, rocket and plain Rust), or when you need a crate that is far more widely used (70.9 million downloads on crates.io on 2026-12-04, against 26 for axum-autodoc). axum-autodoc is at 0.4.
 - **Pick aide** when you already build on it or prefer to describe each operation in code at its route. Pick rovo, which is built on top of aide, when you want the documentation written as doc comments.
 - **Pick axum-autodoc** when you want no annotation to write, one schema for validation and documentation, every status a route can return in the document, and a TypeScript client that needs no generator.
 
@@ -66,7 +66,7 @@ The paths, the Scalar default and the builder options follow `@elysiajs/openapi`
 
 ## Status
 
-axum-autodoc is at `0.3`. From `0.3` on, a breaking change comes with a deprecation cycle first, and releases are less frequent; the API may still change before `1.0`. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) lists every breaking change with its fix, and [Upgrading from 0.2](/guide/upgrading) walks through the 0.3 ones. The minimum supported Rust version is **1.89**, and it needs axum 0.8.4 or later.
+axum-autodoc is at `0.4`. From `0.3` on, a breaking change comes with a deprecation cycle first, and releases are less frequent; the API may still change before `1.0`. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) lists every breaking change with its fix, [Upgrading from 0.3](/guide/upgrading-from-0-3) walks through the 0.4 ones and [Upgrading from 0.2](/guide/upgrading) through the 0.3 ones. The minimum supported Rust version is **1.89**, and it needs axum 0.8.4 or later.
 
 ## Common questions
 

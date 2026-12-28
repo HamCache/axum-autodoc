@@ -3,7 +3,7 @@ use super::context::{DocContext, describe_status};
 use super::handler::DocHandler;
 use super::routing::{ApiMethodRouter, MethodFilter, PendingEndpoint, on};
 use crate::adapters::outbound::{Composition, FsArtifactWriter, JsonSpecSerializer, Schemas};
-use crate::application::{DocumentService, ExportClientError, PublishService};
+use crate::application::{ClientDisabled, DocumentService, ExportClientError, PublishService};
 use crate::domain::{
     ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, Operation, RequestBody,
     RoutePath, SerializeError, SpecSerializer,
@@ -132,7 +132,35 @@ struct ExtraDocument<S> {
 
 struct Published<S> {
     routes: Vec<(String, MethodRouter<S>)>,
-    exported: Result<(), FinishError>,
+    exports: Exports,
+}
+
+struct Exports {
+    publish: PublishService,
+    spec: String,
+    client: Option<Result<String, ClientDisabled>>,
+    export_ts: Option<String>,
+    export_spec: Option<String>,
+}
+
+impl Exports {
+    fn write(self) -> Result<(), FinishError> {
+        let write = |text: &str, target: &str| {
+            self.publish
+                .export(text, target)
+                .map_err(ExportClientError::from)
+        };
+        let client = match (&self.export_ts, &self.client) {
+            (Some(target), Some(Ok(client))) => write(client, target),
+            (Some(_), Some(Err(disabled))) => Err(disabled.clone().into()),
+            _ => Ok(()),
+        };
+        let spec = self
+            .export_spec
+            .as_ref()
+            .map_or(Ok(()), |target| write(&self.spec, target));
+        client.and(spec).map_err(FinishError::from)
+    }
 }
 
 struct TransformedSpec {
@@ -1425,8 +1453,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             .collect();
         let mut unserializable = None;
         let mut conflict = repeated_webhook(&self.endpoints);
-        let mut exported = Ok(());
-        let mut published_any = false;
+        let mut exports = Vec::new();
         let mut docs_router = Router::new();
 
         let main = std::iter::once((self.openapi, None));
@@ -1443,8 +1470,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
                     continue;
                 }
             };
-            published_any = true;
-            exported = exported.and(published.exported);
+            exports.push(published.exports);
             let mut own = Router::new();
             let mut routed = false;
             for (path, route) in published.routes {
@@ -1461,7 +1487,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             }
             docs_router = docs_router.merge(own);
         }
-        if !published_any {
+        if exports.is_empty() {
             return (
                 self.router.with_state(state),
                 unserializable.map_or(Ok(()), Err),
@@ -1470,7 +1496,10 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         for hook in self.docs_hooks {
             docs_router = (hook.0)(docs_router);
         }
-        let router = self.router.merge(docs_router);
+        let router = docs_router.without_v07_checks().merge(self.router);
+        let exported = exports
+            .into_iter()
+            .fold(Ok(()), |outcome, exports| outcome.and(exports.write()));
         let outcome = unserializable.or(conflict).map_or(exported, Err);
         (router.with_state(state), outcome)
     }
@@ -1527,27 +1556,16 @@ fn publish<S: Clone + Send + Sync + 'static>(
         ));
     }
 
-    let client_export = match (&openapi.export_ts, &client) {
-        (Some(target), Some(rendered)) if exports => rendered
-            .as_deref()
-            .map_err(|disabled| ExportClientError::from(disabled.clone()))
-            .and_then(|source| {
-                publish
-                    .export(source, target)
-                    .map_err(ExportClientError::from)
-            })
-            .map_err(FinishError::from),
-        _ => Ok(()),
-    };
-    let spec_export = match &openapi.export_spec {
-        Some(target) if exports => publish
-            .export(&spec, target)
-            .map_err(|error| FinishError::from(ExportClientError::from(error))),
-        Some(_) | None => Ok(()),
-    };
+    let exported = |target: &Option<String>| target.clone().filter(|_| exports);
     Ok(Published {
         routes,
-        exported: client_export.and(spec_export),
+        exports: Exports {
+            export_ts: exported(&openapi.export_ts),
+            export_spec: exported(&openapi.export_spec),
+            publish,
+            spec,
+            client,
+        },
     })
 }
 

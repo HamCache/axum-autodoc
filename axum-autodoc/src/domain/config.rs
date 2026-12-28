@@ -37,8 +37,13 @@ pub struct Exclusion {
 impl Exclusion {
     pub fn excludes(&self, endpoint: &Endpoint) -> bool {
         endpoint.meta.hidden
-            || self.tags.iter().any(|t| endpoint.meta.tags.contains(t))
+            || self.excludes_tag(&endpoint.meta.tags)
+            || self.excludes_tag(&endpoint.operation.tags)
             || (endpoint.webhook.is_none() && self.excludes_route(endpoint))
+    }
+
+    fn excludes_tag(&self, tags: &[String]) -> bool {
+        self.tags.iter().any(|tag| tags.contains(tag))
     }
 
     fn excludes_route(&self, endpoint: &Endpoint) -> bool {

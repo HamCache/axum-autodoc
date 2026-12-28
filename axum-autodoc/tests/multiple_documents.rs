@@ -205,6 +205,125 @@ mod documented {
     }
 
     #[tokio::test]
+    async fn an_unknown_path_is_a_404_whatever_layers_the_docs_have() {
+        let closure = routes()
+            .openapi(public())
+            .add_openapi(internal(), protect)
+            .finish(());
+        let map_docs = routes().map_docs(protect).finish(());
+        let without_docs = routes().openapi(OpenApi::new().enabled(false)).finish(());
+
+        for app in [closure, map_docs, without_docs] {
+            for path in ["/nope", "/products/9", "/internal/nope"] {
+                assert_eq!(
+                    get(&app, path).await.status,
+                    StatusCode::NOT_FOUND,
+                    "{path}"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_apps_own_layer_and_fallback_answer_an_unknown_path() {
+        async fn not_found() -> (StatusCode, &'static str) {
+            (StatusCode::NOT_FOUND, "no such page")
+        }
+        async fn stamp(mut response: Response) -> Response {
+            let value = axum::http::HeaderValue::from_static("1");
+            response.headers_mut().insert("x-stamp", value);
+            response
+        }
+        let router = || {
+            routes()
+                .openapi(public())
+                .add_openapi(internal(), protect)
+                .map_docs(|docs| docs)
+        };
+        let layered = router()
+            .layer(axum::middleware::map_response(stamp))
+            .finish(());
+        let reply = get(&layered, "/nope").await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+        assert!(reply.headers.contains_key("x-stamp"));
+        assert!(
+            !get(&layered, "/openapi")
+                .await
+                .headers
+                .contains_key("x-stamp")
+        );
+
+        let own = router().fallback(not_found).finish(());
+        assert_eq!(get(&own, "/nope").await.body, "no such page");
+        let from_the_hook = routes()
+            .map_docs(|docs| docs.fallback(not_found))
+            .finish(());
+        assert_eq!(get(&from_the_hook, "/nope").await.body, "no such page");
+    }
+
+    #[tokio::test]
+    async fn a_router_without_the_v07_checks_keeps_its_paths() {
+        let app = ApiRouter::<()>::new()
+            .map_router(|router| {
+                router
+                    .without_v07_checks()
+                    .route("/:literal", axum::routing::get(|| async { "literal" }))
+            })
+            .try_finish(())
+            .unwrap();
+        assert_eq!(get(&app, "/:literal").await.body, "literal");
+        assert_eq!(statuses(&app, PUBLIC).await, [200; 3]);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_exported_when_a_hook_panics() {
+        let target = std::env::temp_dir().join(format!(
+            "axum-autodoc-many-panic-{}.json",
+            std::process::id()
+        ));
+        let path = target.display().to_string();
+        let outcome = std::panic::catch_unwind(|| {
+            let _ = routes()
+                .openapi(public().export_spec(&path).export_in_release(true))
+                .map_docs(|docs| {
+                    docs.route("/a", axum::routing::get(products))
+                        .route("/a", axum::routing::get(products))
+                })
+                .finish(());
+        });
+        assert!(outcome.is_err());
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn exclude_tags_reads_the_tags_an_extractor_adds() {
+        struct Staff;
+        impl<S: Sync> axum::extract::FromRequestParts<S> for Staff {
+            type Rejection = StatusCode;
+            async fn from_request_parts(
+                _: &mut axum::http::request::Parts,
+                _: &S,
+            ) -> Result<Self, StatusCode> {
+                Ok(Self)
+            }
+        }
+        impl axum_autodoc::DocInput for Staff {
+            fn describe(cx: &mut axum_autodoc::DocContext<'_>) {
+                cx.operation().add_tag("Internal");
+            }
+        }
+        async fn report(_: Staff) -> Json<Margin> {
+            margins().await
+        }
+        let document = ApiRouter::<()>::new()
+            .openapi(public())
+            .get("/report", report)
+            .document();
+        assert!(document.paths.is_empty());
+        assert!(document.components.schemas.is_empty());
+    }
+
+    #[tokio::test]
     async fn one_document_switched_off_leaves_the_other_on() {
         let main_off = routes()
             .openapi(public().enabled(false))
