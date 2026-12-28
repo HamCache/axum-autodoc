@@ -129,6 +129,7 @@ features your rules use (`email`, `url`, `pattern`, …).
 | `sse`    |         | `EventStream<T>` for server-sent events             |
 | `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `check-bodies` |   | `TestClient::check_bodies`, which checks JSON bodies against the document (adds `test-client`) |
 | `extra`  |         | documents the [axum-extra](https://docs.rs/axum-extra/0.12) 0.12 extractors and responses |
 
 ## Compatibility

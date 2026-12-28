@@ -10,6 +10,7 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 
 ### Added
 
+- `TestClient::check_bodies()`, behind the new `check-bodies` feature: `send` panics when a JSON response body does not match the schema documented for its status. It is off until you call it, and `test-client` alone compiles nothing new. [Testing](https://axum-autodoc.hamcache.work/guide/testing#check-the-bodies-too) says what is checked and what is not.
 - `From<Method> for MethodFilter`, for a route whose method is chosen at run time: `.route("/webhook", routing::on(method.into(), handler))`.
 - An `upgrading` example with the code to write in place of each removed item.
 

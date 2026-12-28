@@ -1,5 +1,7 @@
 #![allow(clippy::panic)]
 
+#[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+use super::body_check::{Answer, DocumentedBody, assert_matches};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::MatchedPath;
@@ -15,11 +17,13 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use tower::ServiceExt;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct TestRoute {
     method: String,
     segments: Vec<String>,
     statuses: Vec<u16>,
+    #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+    bodies: Vec<DocumentedBody>,
 }
 
 impl TestRoute {
@@ -33,7 +37,15 @@ impl TestRoute {
             method: method.to_ascii_lowercase(),
             segments: normalised(template),
             statuses: statuses.into_iter().collect(),
+            #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+            bodies: Vec::new(),
         }
+    }
+
+    #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+    pub(crate) fn with_bodies(mut self, bodies: Vec<DocumentedBody>) -> Self {
+        self.bodies = bodies;
+        self
     }
 
     fn allows(&self, status: u16) -> bool {
@@ -42,6 +54,29 @@ impl TestRoute {
                 .statuses
                 .iter()
                 .any(|documented| *documented == 0 || *documented == status)
+    }
+
+    fn assert_status(&self, method: &Method, path: &str, status: StatusCode) {
+        assert!(
+            self.allows(status.as_u16()),
+            "undocumented response status {} for {} {}: documented statuses are {:?} and the operation has no default response",
+            status.as_u16(),
+            method,
+            path,
+            self.statuses,
+        );
+    }
+
+    #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+    fn assert_body(&self, method: &Method, path: &str, answer: &TestResponse) {
+        let answer = Answer {
+            method,
+            path,
+            status: answer.status,
+            content_type: answer.header("content-type"),
+            body: &answer.body,
+        };
+        assert_matches(&self.bodies, &self.statuses, &answer);
     }
 }
 
@@ -98,6 +133,9 @@ pub struct TestClient {
     router: Router,
     routes: Arc<[TestRoute]>,
     checked: bool,
+    #[cfg(feature = "check-bodies")]
+    #[cfg_attr(autodoc_disabled, allow(dead_code))]
+    checks_bodies: bool,
 }
 
 impl TestClient {
@@ -106,10 +144,53 @@ impl TestClient {
             router: app.layer(axum::middleware::from_fn(record_matched)),
             routes: routes.into(),
             checked: true,
+            #[cfg(feature = "check-bodies")]
+            checks_bodies: false,
         }
     }
 
-    /// Turns off the check of answered statuses against the document.
+    /// Also checks each JSON response body against the schema documented for its status, and
+    /// panics when it does not match. Needs the `check-bodies` feature.
+    ///
+    /// A body is checked when its `content-type` is `application/json` or ends in `+json` and the
+    /// operation documents that type for the status, or for the `default` response when the status
+    /// has no entry. Other bodies, and the empty body of a `HEAD`, `204`, `205` or `304` answer,
+    /// are not checked. [`unchecked`](Self::unchecked) turns this check off too. The disabled
+    /// build has no schemas, so it checks nothing.
+    ///
+    /// ```
+    /// use axum::Json;
+    /// use axum::http::StatusCode;
+    /// use axum_autodoc::ApiRouter;
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct User {
+    ///     name: String,
+    /// }
+    ///
+    /// async fn find_user() -> Json<User> {
+    ///     Json(User { name: "Ann".to_string() })
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() {
+    /// let client = ApiRouter::new().get("/user", find_user).test_client(()).check_bodies();
+    ///
+    /// let response = client.get("/user").send().await;
+    /// assert_eq!(response.status(), StatusCode::OK);
+    /// # }
+    /// ```
+    #[cfg(feature = "check-bodies")]
+    #[must_use]
+    pub fn check_bodies(mut self) -> Self {
+        self.checks_bodies = true;
+        self
+    }
+
+    /// Turns off every check against the document, whichever of the client's methods you call
+    /// first.
     ///
     /// ```
     /// use axum::http::StatusCode;
@@ -181,40 +262,25 @@ impl TestClient {
         self.request(Method::OPTIONS, path)
     }
 
-    fn assert_documented(
+    fn documented_route(
         &self,
         method: &Method,
         matched: Option<&MatchedPath>,
-        uri: &str,
-        status: StatusCode,
-    ) {
+    ) -> Option<&TestRoute> {
         if !self.checked {
-            return;
+            return None;
         }
-        let path = uri.split(['?', '#']).next().unwrap_or(uri);
-        let Some(matched) = matched else {
-            return;
-        };
+        let matched = matched?;
         let segments = normalised(matched.as_str());
         let name = method.as_str().to_ascii_lowercase();
-        let found = [Some(name.as_str()), (name == "head").then_some("get")]
+        [Some(name.as_str()), (name == "head").then_some("get")]
             .into_iter()
             .flatten()
             .find_map(|candidate| {
                 self.routes
                     .iter()
                     .find(|route| route.method == candidate && route.segments == segments)
-            });
-        if let Some(route) = found {
-            assert!(
-                route.allows(status.as_u16()),
-                "undocumented response status {} for {} {}: documented statuses are {:?} and the operation has no default response",
-                status.as_u16(),
-                method,
-                path,
-                route.statuses,
-            );
-        }
+            })
     }
 }
 
@@ -366,8 +432,9 @@ impl TestRequest {
     ///
     /// # Panics
     ///
-    /// Panics when the route answers with a status its operation does not document, unless the
-    /// client is unchecked.
+    /// Panics when the route answers with a status its operation does not document, or, after
+    /// `check_bodies`, with a JSON body its schema does not describe. An unchecked client does not
+    /// panic for either.
     pub async fn send(self) -> TestResponse {
         let mut builder = Request::builder()
             .method(self.method.clone())
@@ -393,17 +460,21 @@ impl TestRequest {
             .await
             .unwrap_or_else(|error| panic!("test client: cannot read response body: {error}"))
             .to_bytes();
-        self.client.assert_documented(
-            &self.method,
-            parts.extensions.get::<MatchedPath>(),
-            &self.uri,
-            parts.status,
-        );
-        TestResponse {
+        let answer = TestResponse {
             status: parts.status,
             headers: parts.headers,
             body: bytes,
+        };
+        let matched = parts.extensions.get::<MatchedPath>();
+        if let Some(route) = self.client.documented_route(&self.method, matched) {
+            let path = self.uri.split(['?', '#']).next().unwrap_or(&self.uri);
+            route.assert_status(&self.method, path, answer.status);
+            #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+            if self.client.checks_bodies {
+                route.assert_body(&self.method, path, &answer);
+            }
         }
+        answer
     }
 }
 

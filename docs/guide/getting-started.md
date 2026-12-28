@@ -60,6 +60,7 @@ Enable the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | `sse`    |         | `EventStream<T>` for server-sent events             |
 | `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `check-bodies` |   | `TestClient::check_bodies`, which checks JSON bodies against the document (adds `test-client`) |
 | `extra`  |         | documents axum-extra 0.12 types                     |
 
 Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.spec_version(..)`). See [Compatibility](./compatibility).

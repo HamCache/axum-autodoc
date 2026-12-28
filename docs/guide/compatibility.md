@@ -16,6 +16,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 | `axum` | 0.8.4 | `Router::reset_fallback` first appears in 0.8.4, and `ApiRouter::reset_fallback` calls it |
 | `axum-extra` | 0.12, with its `routing` feature | axum-extra 0.12.0 to 0.12.2 do not build without `routing`, so the `extra` feature turns it on |
 | `tower` | 0.5.2 | with the `test-client` feature |
+| `jsonschema` | 0.68 | with the `check-bodies` feature, without its default features |
 | `tower-layer`, `tower-service` | 0.3.3 | |
 | `serde` | 1.0.228 | |
 | `serde_json` | 1.0.127 | |

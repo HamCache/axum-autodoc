@@ -84,8 +84,9 @@
 //!
 //! # Features
 //!
-//! `macros` and `ts` are on by default. `garde`, `jwt`, `multipart`, `sse`, `ws`, `test-client`
-//! and `extra` add the types behind them; each is marked with its feature on docs.rs.
+//! `macros` and `ts` are on by default. `garde`, `jwt`, `multipart`, `sse`, `ws`, `test-client`,
+//! `check-bodies` and `extra` add the items behind them; each is marked with its feature on
+//! docs.rs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(docsrs, doc(auto_cfg(hide(autodoc_disabled))))]
 #![warn(missing_docs)]

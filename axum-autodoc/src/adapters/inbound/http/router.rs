@@ -1196,14 +1196,22 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     #[cfg(feature = "test-client")]
     pub fn test_client(self, state: S) -> super::test_client::TestClient {
         let document = self.document();
+        #[cfg(feature = "check-bodies")]
+        let components = super::body_check::component_schemas(&document);
         let routes = document
             .operations()
             .map(|(path, method, operation)| {
-                super::test_client::TestRoute::new(
+                let route = super::test_client::TestRoute::new(
                     method.as_str(),
                     path,
                     operation.responses.keys().copied(),
-                )
+                );
+                #[cfg(feature = "check-bodies")]
+                let route = route.with_bodies(super::body_check::documented_bodies(
+                    &operation.responses,
+                    &components,
+                ));
+                route
             })
             .collect();
         let (app, outcome) = self.build(state, Some(document));

@@ -1,5 +1,7 @@
 #[cfg(feature = "jwt")]
 mod auth;
+#[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+mod body_check;
 #[cfg(feature = "extra")]
 mod extra;
 #[cfg(feature = "garde")]

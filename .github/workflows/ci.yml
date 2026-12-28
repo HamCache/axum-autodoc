@@ -102,7 +102,7 @@ jobs:
           - { name: macros and ts alone, sets: "macros ts" }
           - { name: extra and sse alone, sets: "extra sse" }
           - { name: ws and multipart alone, sets: "ws multipart" }
-          - { name: test-client alone, sets: "test-client" }
+          - { name: test-client and check-bodies alone, sets: "test-client check-bodies" }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100
@@ -299,6 +299,11 @@ jobs:
         run: |
           cargo run -p axum-autodoc --example upgrading
           AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example upgrading
+      - name: check_bodies finds the body that does not match, in both builds
+        run: |
+          cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | tee "$RUNNER_TEMP/check-bodies.txt"
+          grep -q '"name" is a required property' "$RUNNER_TEMP/check-bodies.txt"
+          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | grep -q 'is not checked'
       - name: jwt_keys issues and verifies a token
         run: cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
         env:

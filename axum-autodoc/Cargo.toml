@@ -18,6 +18,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 default = ["macros", "ts"]
+check-bodies = ["test-client", "dep:jsonschema"]
 extra = ["dep:axum-extra", "dep:futures-util"]
 macros = ["dep:axum-autodoc-macros", "dep:inventory"]
 garde = ["dep:garde", "dep:serde_html_form"]
@@ -37,6 +38,7 @@ axum-autodoc-macros = { version = "=0.4.0", path = "../axum-autodoc-macros", opt
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
+jsonschema = { version = "0.68", default-features = false, optional = true }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"], optional = true }
 schemars = "1"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -75,6 +77,11 @@ required-features = ["macros", "extra", "garde", "jwt", "ts", "multipart", "sse"
 name = "jwt_keys"
 path = "examples/jwt_keys.rs"
 required-features = ["jwt", "test-client"]
+
+[[example]]
+name = "check_bodies"
+path = "examples/check_bodies.rs"
+required-features = ["check-bodies"]
 
 [[example]]
 name = "event_stream"
