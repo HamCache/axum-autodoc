@@ -79,6 +79,8 @@ mod documented {
     use axum::http::header::CONTENT_TYPE;
     use axum_autodoc::openapi::Json as Schema;
     use axum_autodoc::{Detail, DocContext, DocOutput, OpenApi, OpenApiVersion};
+    use serde_json::Value;
+    use std::future::{Ready, ready};
     use std::marker::PhantomData;
 
     async fn failure(client: &TestClient, method: Method, path: &str) -> String {
@@ -279,7 +281,7 @@ mod documented {
                 .check_bodies();
 
             let response = client.get("/users/1").send().await;
-            assert_eq!(response.json::<serde_json::Value>()["nick"], json!(null));
+            assert_eq!(response.json::<Value>()["nick"], json!(null));
             let message = failure(&client, Method::GET, "/wrong/1").await;
             assert!(
                 message.contains("\"id\" is a required property"),
@@ -437,5 +439,148 @@ mod documented {
         let message = failure(&client, Method::GET, "/thai").await;
 
         assert!(message.ends_with("ก... (1202 bytes)"), "{message}");
+    }
+    fn sends<T: JsonSchema>(body: Value) -> Ready<Documented<Response, Json<T>>> {
+        ready(Documented::new(Json(body).into_response()))
+    }
+
+    async fn sent_as<T: JsonSchema + Send + 'static>(body: Value) -> String {
+        let client = ApiRouter::new()
+            .get("/x", move || sends::<T>(body.clone()))
+            .test_client(())
+            .check_bodies();
+        failure(&client, Method::GET, "/x").await
+    }
+
+    #[derive(JsonSchema)]
+    #[schemars(rename = "Page of <{T}>/ก~")]
+    #[allow(dead_code)]
+    struct Page<T> {
+        items: Vec<T>,
+    }
+
+    #[tokio::test]
+    async fn a_component_name_that_a_reference_encodes_is_found() {
+        let client = ApiRouter::new()
+            .get("/x", || {
+                sends::<Page<User>>(json!({ "items": [{ "id": 1, "name": "Ann", "nick": null }] }))
+            })
+            .test_client(())
+            .check_bodies();
+        assert_eq!(client.get("/x").send().await.status(), StatusCode::OK);
+
+        let message = sent_as::<Page<User>>(json!({ "items": [1] })).await;
+        assert!(
+            message.contains("at /items/0: 1 is not of type"),
+            "{message}"
+        );
+    }
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Brief {
+        id: u32,
+    }
+
+    async fn brief_or_full(
+        Path(id): Path<String>,
+    ) -> Documented<Response, Result<Json<Brief>, Json<User>>> {
+        let id = id.parse::<u32>().map_or_else(|_| json!(id), |id| json!(id));
+        Documented::new(Json(json!({ "id": id, "name": "Ann", "nick": null })).into_response())
+    }
+
+    #[tokio::test]
+    async fn a_body_that_fits_two_documented_types_passes() {
+        let client = ApiRouter::new()
+            .get("/either/{id}", brief_or_full)
+            .test_client(())
+            .check_bodies();
+
+        assert_eq!(
+            client.get("/either/1").send().await.status(),
+            StatusCode::OK
+        );
+        let message = failure(&client, Method::GET, "/either/one").await;
+        assert!(message.contains("\n  at "), "{message}");
+    }
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Address {
+        zip: String,
+    }
+
+    #[derive(JsonSchema)]
+    #[serde(tag = "kind", rename_all = "lowercase")]
+    #[allow(dead_code)]
+    enum Reach {
+        Home { address: Option<Address> },
+        Phone { number: u32, country: String },
+    }
+
+    #[tokio::test]
+    async fn a_failure_inside_an_option_or_an_enum_names_the_inner_place() {
+        let home = json!({ "kind": "home", "address": { "zip": 10110 } });
+
+        let message = sent_as::<Reach>(home).await;
+
+        assert!(
+            message.contains("\n  at /address/zip: 10110 is not of type \"string\"\nbody"),
+            "{message}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_long_wrong_value_keeps_its_reason() {
+        let message =
+            sent_as::<Contact>(json!({ "email": ["x".repeat(400)], "code": "abc" })).await;
+
+        assert!(
+            message.contains("at /email: value is not of type \"string\"\n"),
+            "{message}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_compressed_body_is_not_checked() {
+        async fn zipped(Path(encoding): Path<String>) -> Documented<Response, Json<User>> {
+            let headers = [
+                ("content-type", "application/json".to_string()),
+                ("content-encoding", encoding),
+            ];
+            Documented::new((headers, "\u{1f}").into_response())
+        }
+        let client = ApiRouter::new()
+            .get("/zipped/{encoding}", zipped)
+            .test_client(())
+            .check_bodies();
+
+        assert_eq!(
+            client.get("/zipped/gzip").send().await.status(),
+            StatusCode::OK
+        );
+        let message = failure(&client, Method::GET, "/zipped/identity").await;
+        assert!(message.contains("is not JSON"), "{message}");
+    }
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Sparse {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        nick: Option<String>,
+    }
+
+    #[tokio::test]
+    async fn an_option_may_be_left_out_only_when_serde_leaves_it_out() {
+        let client = ApiRouter::new()
+            .get("/sparse", || sends::<Sparse>(json!({})))
+            .test_client(())
+            .check_bodies();
+        assert_eq!(client.get("/sparse").send().await.status(), StatusCode::OK);
+
+        let message = sent_as::<User>(json!({ "id": 1, "name": "Ann" })).await;
+        assert!(
+            message.contains("\"nick\" is a required property"),
+            "{message}"
+        );
     }
 }

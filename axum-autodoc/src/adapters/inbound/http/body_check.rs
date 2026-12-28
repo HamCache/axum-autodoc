@@ -1,8 +1,9 @@
 #![allow(clippy::panic)]
 
-use crate::domain::{Document, Json, Response};
+use crate::domain::{Document, Json, Response, component_name};
 use axum::http::{Method, StatusCode};
-use jsonschema::{Draft, Validator};
+use jsonschema::error::ValidationErrorKind;
+use jsonschema::{Draft, ValidationError, Validator};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -12,7 +13,6 @@ const DEFAULT_STATUS: u16 = 0;
 const SHOWN_FAILURES: usize = 10;
 const SHOWN_FAILURE_BYTES: usize = 300;
 const SHOWN_BODY_BYTES: usize = 1_000;
-const COMPONENT: &str = "#/components/schemas/";
 
 type Schemas = Arc<BTreeMap<String, Json>>;
 
@@ -30,6 +30,7 @@ pub(crate) struct Answer<'a> {
     pub(crate) path: &'a str,
     pub(crate) status: StatusCode,
     pub(crate) content_type: Option<&'a str>,
+    pub(crate) content_encoding: Option<&'a str>,
     pub(crate) body: &'a [u8],
 }
 
@@ -63,7 +64,7 @@ pub(crate) fn assert_matches(bodies: &[DocumentedBody], statuses: &[u16], answer
     let Some(media) = answer.content_type.map(essence) else {
         return;
     };
-    if answer.has_no_body_by_design() {
+    if answer.has_no_body_by_design() || answer.is_encoded() {
         return;
     }
     let status = answer.status.as_u16();
@@ -81,6 +82,11 @@ pub(crate) fn assert_matches(bodies: &[DocumentedBody], statuses: &[u16], answer
 }
 
 impl Answer<'_> {
+    fn is_encoded(&self) -> bool {
+        self.content_encoding
+            .is_some_and(|encoding| !encoding.eq_ignore_ascii_case("identity"))
+    }
+
     fn has_no_body_by_design(&self) -> bool {
         self.body.is_empty()
             && (self.method == Method::HEAD
@@ -128,7 +134,7 @@ impl DocumentedBody {
     fn compile(&self) -> Result<Validator, String> {
         let root = json!({
             "$ref": "#/body",
-            "body": self.schema,
+            "body": any_of_the_documented(&self.schema),
             "components": { "schemas": self.reachable_components() },
         });
         jsonschema::options()
@@ -142,8 +148,8 @@ impl DocumentedBody {
         let mut reached = BTreeMap::new();
         let mut waiting = self.schema.refs();
         while let Some(reference) = waiting.pop() {
-            if let Some(name) = reference.strip_prefix(COMPONENT)
-                && let Some((name, schema)) = self.components.get_key_value(name)
+            if let Some(name) = component_name(reference)
+                && let Some((name, schema)) = self.components.get_key_value(&name)
                 && reached.insert(name.as_str(), schema).is_none()
             {
                 waiting.extend(schema.refs());
@@ -153,24 +159,67 @@ impl DocumentedBody {
     }
 }
 
+fn any_of_the_documented(schema: &Json) -> Json {
+    match schema.get("oneOf") {
+        Some(documented) => Json::object([("anyOf", documented.clone())]),
+        None => schema.clone(),
+    }
+}
+
 fn failures(validator: &Validator, value: &Value) -> Option<String> {
     let mut text = String::new();
     let mut count = 0_usize;
-    for error in validator.iter_errors(value) {
+    let errors: Vec<ValidationError<'_>> = validator.iter_errors(value).collect();
+    for error in errors.iter().flat_map(closest) {
         count += 1;
         if count <= SHOWN_FAILURES {
             let place = match error.instance_path().as_str() {
                 "" => "the root",
                 place => place,
             };
-            let reason = cut(&error.to_string(), SHOWN_FAILURE_BYTES);
-            let _ = writeln!(text, "  at {place}: {reason}");
+            let _ = writeln!(text, "  at {place}: {}", reason(error));
         }
     }
     if count > SHOWN_FAILURES {
         let _ = writeln!(text, "  and {} more", count - SHOWN_FAILURES);
     }
     (count > 0).then_some(text)
+}
+
+fn closest<'e, 'v>(error: &'e ValidationError<'v>) -> Vec<&'e ValidationError<'v>>
+where
+    'static: 'v,
+{
+    let (ValidationErrorKind::AnyOf { context } | ValidationErrorKind::OneOfNotValid { context }) =
+        error.kind()
+    else {
+        return vec![error];
+    };
+    let mut branches: Vec<_> = context
+        .iter()
+        .filter(|branch| !branch.iter().any(|inner| is_another_type(error, inner)))
+        .collect();
+    branches.sort_by_key(|branch| branch.len());
+    match branches.as_slice() {
+        [only] => only.iter().flat_map(closest).collect(),
+        [first, second, ..] if first.len() < second.len() => {
+            first.iter().flat_map(closest).collect()
+        }
+        _ => vec![error],
+    }
+}
+
+fn is_another_type(outer: &ValidationError<'_>, inner: &ValidationError<'_>) -> bool {
+    matches!(inner.kind(), ValidationErrorKind::Type { .. })
+        && inner.instance_path() == outer.instance_path()
+}
+
+fn reason(error: &ValidationError<'_>) -> String {
+    let text = error.to_string();
+    if text.len() <= SHOWN_FAILURE_BYTES {
+        return text;
+    }
+    cut(&error.masked().to_string(), SHOWN_FAILURE_BYTES)
 }
 
 fn essence(media: &str) -> String {

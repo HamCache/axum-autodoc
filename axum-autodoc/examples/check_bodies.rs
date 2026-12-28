@@ -32,6 +32,14 @@ fn app() -> ApiRouter {
         .get("/legacy/users/{id}", legacy_user)
 }
 
+#[tokio::test]
+async fn users_match_the_document() {
+    let client = app().test_client(()).check_bodies();
+
+    let found = client.get("/users/7").send().await;
+    assert_eq!(found.status(), StatusCode::OK);
+}
+
 #[tokio::main]
 async fn main() {
     let client = app().test_client(()).check_bodies();

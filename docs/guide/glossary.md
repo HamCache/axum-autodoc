@@ -96,7 +96,7 @@ The words the guide, the API documentation and the error messages use, each with
 
 **Export**: Writing an artifact to a file when the router is finished, in debug builds only unless `export_in_release(true)`: the client with `export_ts` or the document with `export_spec`. A failure is printed by `finish` or returned by `try_finish`. [Read more](/guide/production#export-in-ci).
 
-**Test client**: The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document. [Read more](/guide/testing).
+**Test client**: The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document and, after `check_bodies()`, with a JSON body that does not match its schema. [Read more](/guide/testing).
 
 **Disabled build**: A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation and `Auth` still run, and only the APIs that read the document are missing. [Read more](/guide/compile-time-switch).
 

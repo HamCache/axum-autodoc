@@ -74,6 +74,7 @@ impl TestRoute {
             path,
             status: answer.status,
             content_type: answer.header("content-type"),
+            content_encoding: answer.header("content-encoding"),
             body: &answer.body,
         };
         assert_matches(&self.bodies, &self.statuses, &answer);
@@ -106,9 +107,10 @@ async fn record_matched(request: axum::extract::Request, next: Next) -> Response
 /// routes in memory, without a server, and panics when a route answers with a status its
 /// operation does not document.
 ///
-/// A route that is not in the document, such as a hidden one, an operation with no responses and
-/// an operation with a `default` response are not checked; [`unchecked`](Self::unchecked) turns
-/// the check off.
+/// The status of a route that is not in the document, such as a hidden one, of an operation with
+/// no responses and of one with a `default` response is not checked. `check_bodies`, with the
+/// `check-bodies` feature, checks each JSON body against its schema too.
+/// [`unchecked`](Self::unchecked) turns every check off.
 ///
 /// ```
 /// use axum::Json;

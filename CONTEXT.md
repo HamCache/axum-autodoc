@@ -162,7 +162,7 @@ Writing an artifact to a file when the router is finished, in debug builds only:
 _Avoid_: codegen, generate
 
 **Test client**:
-The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document.
+The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document and, after `check_bodies()`, with a JSON body that does not match its schema.
 _Avoid_: client (that is the generated TypeScript client)
 
 **Disabled build**:
