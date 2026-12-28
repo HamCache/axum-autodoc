@@ -163,6 +163,8 @@ That is [`examples/webhooks.rs`](https://github.com/HamCache/axum-autodoc/blob/m
 cargo run -p axum-autodoc --example webhooks
 ```
 
+Scalar lists the two webhooks under the tag Orders, beside the route, with a webhook icon. Swagger UI lists them under a heading of their own, Webhooks, below the routes.
+
 ## What each part becomes
 
 | You write | The document says |

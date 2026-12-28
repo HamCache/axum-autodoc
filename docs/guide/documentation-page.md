@@ -223,7 +223,7 @@ async fn staff_only(
 }
 ```
 
-The browser sends this password with every request for the page, so serve it over HTTPS only. Everyone who has it is the same user to your app, and nothing limits how often someone may guess, so make it long and random, such as the output of `openssl rand -hex 32`. If you have a login already, check that in the closure instead.
+Open the page without the password in the address and type it when the browser asks. With `http://staff:dev@localhost:3011/..` the page opens but cannot load its document, because browsers refuse such an address in a script. The browser sends this password with every request for the page, so serve it over HTTPS only. Everyone who has it is the same user to your app, and nothing limits how often someone may guess, so make it long and random, such as the output of `openssl rand -hex 32`. If you have a login already, check that in the closure instead.
 
 **4. Serve it.** The password comes from the environment, and an empty one lets nobody in:
 
