@@ -1,4 +1,5 @@
 #![cfg(feature = "check-bodies")]
+#![allow(clippy::expect_used)]
 
 use axum::Json;
 use axum::extract::Path;
