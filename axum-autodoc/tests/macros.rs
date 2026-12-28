@@ -20,7 +20,7 @@ async fn adopt() -> &'static str {
 }
 
 /// Old endpoint
-#[deprecated]
+#[deprecated(since = "1.0.0")]
 #[api]
 async fn legacy() -> &'static str {
     "old"
