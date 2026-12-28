@@ -56,9 +56,10 @@ where
 {
     loop {
         tokio::time::sleep(every).await;
-        let loaded = match load().await {
-            Ok(jwks) => provider_keys(&jwks).map_err(Into::into),
-            Err(error) => Err(error),
+        let loaded = match tokio::time::timeout(Duration::from_secs(10), load()).await {
+            Ok(Ok(jwks)) => provider_keys(&jwks).map_err(Into::into),
+            Ok(Err(error)) => Err(error),
+            Err(too_slow) => Err(too_slow.into()),
         };
         match loaded {
             Ok(fresh) => keys.replace(fresh),

@@ -96,6 +96,8 @@ pub enum InvalidJwks {
     DuplicateKeyId(String),
 }
 
+const SHORTEST_RSA_MODULUS: usize = 2048_usize.div_ceil(6);
+
 enum Keys {
     Own(Box<OwnKey>),
     Set(Vec<SetKey>),
@@ -119,7 +121,9 @@ impl SetKey {
     fn from_jwk(jwk: &Jwk) -> Option<Self> {
         let algorithm = signature_algorithm(jwk)?;
         let decoding = DecodingKey::from_jwk(jwk).ok()?;
-        has_expected_length(&decoding, algorithm).then(|| Self {
+        let usable = has_expected_length(&decoding, algorithm)
+            && jsonwebtoken::crypto::verify("", b"", &decoding, algorithm).is_ok();
+        usable.then(|| Self {
             id: jwk.common.key_id.clone(),
             algorithm,
             decoding,
@@ -130,6 +134,11 @@ impl SetKey {
     fn with_rules(&self, rules: &Validation) -> Self {
         let mut validation = rules.clone();
         validation.algorithms = vec![self.algorithm];
+        for (claim, expected) in [("aud", &rules.aud), ("iss", &rules.iss)] {
+            if expected.is_some() {
+                validation.required_spec_claims.insert(claim.to_string());
+            }
+        }
         Self {
             id: self.id.clone(),
             algorithm: self.algorithm,
@@ -411,7 +420,7 @@ impl JwtKeys {
     /// - A `kid` that names no key is refused. A token without a `kid` is checked only when the set has one usable key.
     /// - A key without an `alg` is given one: RS256 for RSA, ES256 or ES384 by the curve, `EdDSA` for Ed25519.
     ///
-    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
+    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, an RSA key shorter than 2048 bits, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
     ///
     /// ```
     /// use axum_autodoc::JwtKeys;
@@ -484,7 +493,7 @@ impl JwtKeys {
 
     /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm: `exp` and `nbf` checked with a leeway of 60 seconds. Returns the adjusted keys.
     ///
-    /// On keys from `from_jwks` the rules apply to every key of the set, and a change to `algorithms` is ignored: each key keeps its own.
+    /// On keys from `from_jwks` the rules apply to every key of the set, and a change to `algorithms` is ignored: each key keeps its own. An audience or issuer you set there is required too: a token that leaves the claim out is refused. On the other keys such a token passes unless you add the claim to `required_spec_claims`.
     ///
     /// ```
     /// use axum::body::Body;
@@ -662,7 +671,7 @@ fn signature_algorithm(jwk: &Jwk) -> Option<Algorithm> {
         return None;
     }
     let inferred = match &jwk.algorithm {
-        AlgorithmParameters::RSA(_) => Algorithm::RS256,
+        AlgorithmParameters::RSA(key) if key.n.len() >= SHORTEST_RSA_MODULUS => Algorithm::RS256,
         AlgorithmParameters::EllipticCurve(key) => match key.curve {
             EllipticCurve::P256 => Algorithm::ES256,
             EllipticCurve::P384 => Algorithm::ES384,

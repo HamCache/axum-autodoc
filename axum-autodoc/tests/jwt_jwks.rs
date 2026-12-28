@@ -314,6 +314,15 @@ fn unusable_keys() -> Vec<(&'static str, Value)> {
             edwards_with(json!({ "x": "11qY" })),
         ),
         ("text that is not base64", rsa_with(json!({ "n": "***" }))),
+        (
+            "an RSA key of 1024 bits",
+            rsa_with(json!({ "n": "s".repeat(171) })),
+        ),
+        ("an RSA key without a modulus", rsa_with(json!({ "n": "" }))),
+        (
+            "a point that is not on the curve",
+            ec_with(json!({ "x": "A".repeat(43), "y": "A".repeat(43) })),
+        ),
         ("a missing member", json!({ "kty": "RSA", "e": "AQAB" })),
         (
             "an unknown type",
@@ -413,6 +422,31 @@ async fn validation_rules_apply_to_every_key_and_leave_its_algorithm() {
             status(&two_keys(), &with(Algorithm::RS256, "billing")).await,
             REFUSED
         );
+    }
+}
+
+#[tokio::test]
+async fn a_token_without_the_expected_audience_or_issuer_is_refused() {
+    let keys = two_keys().with_validation(|validation| {
+        validation.set_audience(&["billing"]);
+        validation.set_issuer(&["https://auth.example.com"]);
+    });
+    let full = json!({
+        "sub": "ann",
+        "aud": "billing",
+        "iss": "https://auth.example.com",
+        "exp": 4_102_444_800_u64,
+    });
+    let with = |claims: &Value| token_with(&rsa(), Algorithm::RS256, Some("one"), claims);
+
+    assert_eq!(status(&keys, &with(&full)).await, OK);
+    for claim in ["aud", "iss", "exp"] {
+        let mut without = full.clone();
+        without.as_object_mut().unwrap().remove(claim);
+        assert_eq!(status(&keys, &with(&without)).await, REFUSED, "{claim}");
+        let mut empty = full.clone();
+        empty[claim] = json!(null);
+        assert_eq!(status(&keys, &with(&empty)).await, REFUSED, "{claim}: null");
     }
 }
 
