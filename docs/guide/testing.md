@@ -9,7 +9,7 @@ With the `test-client` feature, `ApiRouter::test_client(state)` returns a client
 
 ```toml
 [dev-dependencies]
-axum-autodoc = { version = "0.3", features = ["test-client"] }
+axum-autodoc = { version = "0.4", features = ["test-client"] }
 ```
 
 ## Call a route
@@ -116,7 +116,7 @@ tokio = { version = "1", features = ["full"] }
 axum-autodoc = { version = "0.4", features = ["check-bodies"] }
 ```
 
-**2. Call it on the client.** In this app `find_user` returns the documented type, and `legacy_user` promises a `User` but passes on what an older service sent:
+**2. Call it on the client.** The code fits in `src/main.rs` above your `main`, or in `src/lib.rs`. In this app `find_user` returns the documented type, and `legacy_user` promises a `User` but passes on what an older service sent:
 
 ```rust
 use axum::Json;
@@ -161,7 +161,7 @@ async fn users_match_the_document() {
 }
 ```
 
-**3. Read the message.** The test above passes. A request to `/legacy/users/7` makes `send` panic, so the test fails with the route, the documented entry, each place that is wrong and the body:
+**3. Read the message.** Run `cargo test`: the test above passes. Change its path to `/legacy/users/7` and run it again. That request makes `send` panic, so the test fails with the route, the documented entry, each place that is wrong and the body:
 
 ```text
 response body of GET /legacy/users/7 does not match the schema documented for status 200, application/json:
@@ -183,7 +183,7 @@ cargo run -p axum-autodoc --example check_bodies --features check-bodies
 
 | The response                                                                             | Checked |
 | ---------------------------------------------------------------------------------------- | ------- |
-| `content-type` is `application/json` or ends in `+json`, and the operation documents that type for the status | yes, against that schema |
+| `content-type` is `application/json` or ends in `+json`, and the operation documents that type for the status | yes, against that schema. When two documented types differ only in a parameter, such as `v=1`, the one with the same parameter is used, and if none has it the body must match one of them |
 | the status has no entry of its own, and the operation has a `default` response with that type | yes, against the schema of `default` |
 | a type the operation does not document for the status, such as JSON where the document says `text/plain` | no |
 | a stream, such as `text/event-stream` or `application/jsonl`, and any other type that is not JSON | no |

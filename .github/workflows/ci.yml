@@ -286,6 +286,7 @@ jobs:
   examples:
     name: API output / examples
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100
@@ -300,11 +301,12 @@ jobs:
           cargo run -p axum-autodoc --example upgrading
           AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example upgrading
       - name: check_bodies finds the body that does not match, in both builds
+        shell: bash
         run: |
-          cargo run -p axum-autodoc --example check_bodies --features check-bodies 2> "$RUNNER_TEMP/on.txt"
-          grep '"name" is a required property' "$RUNNER_TEMP/on.txt"
-          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example check_bodies --features check-bodies 2> "$RUNNER_TEMP/off.txt"
-          grep 'is not checked' "$RUNNER_TEMP/off.txt"
+          cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | tee "$RUNNER_TEMP/on.txt"
+          grep -q '"name" is a required property' "$RUNNER_TEMP/on.txt"
+          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | tee "$RUNNER_TEMP/off.txt"
+          grep -q 'is not checked' "$RUNNER_TEMP/off.txt"
       - name: jwt_keys issues and verifies a token
         run: cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
         env:
@@ -314,6 +316,8 @@ jobs:
         run: cargo run -p axum-autodoc --example api_key --features test-client
       - name: jwks follows a key rotation
         run: cargo run -p axum-autodoc --example jwks --features jwt,test-client
+        env:
+          JWT_KEYS: axum-autodoc/tests/keys
       - name: hello serves the docs page and the document
         run: |
           cargo build -p axum-autodoc --example hello

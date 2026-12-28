@@ -8,7 +8,7 @@ description: "Auth<C> verifies a bearer JWT in axum, decodes its claims into you
 With the `jwt` feature, `Auth<C>` verifies a bearer JWT, decodes its claims into `C` and documents everything that goes with it.
 
 ```toml
-axum-autodoc = { version = "0.3", features = ["jwt"] }
+axum-autodoc = { version = "0.4", features = ["jwt"] }
 ```
 
 ## Keys in state
@@ -62,7 +62,32 @@ cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
 
 ## Keys from an identity provider
 
-Auth0, Keycloak, Entra ID, Cognito and other identity providers sign tokens with keys they rotate, and publish the public halves as a JWKS (JSON Web Key Set). `JwtKeys::from_jwks` turns that set into keys that verify and cannot sign. `Auth<C>` works on them as on any other keys.
+Auth0, Keycloak, Entra ID, Cognito and other identity providers sign tokens with keys they rotate, and publish the public halves as a JWKS (JSON Web Key Set). `JwtKeys::from_jwks` turns that set into keys that verify and cannot sign. `Auth<C>` works on them as on any other keys. This needs axum-autodoc 0.4.
+
+The steps use these crates:
+
+```toml
+axum = "0.8"
+axum-autodoc = { version = "0.4", features = ["jwt"] }
+reqwest = { version = "0.13", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+```
+
+and these imports:
+
+<!-- unchecked -->
+```rust
+use axum::Json;
+use axum::extract::FromRef;
+use axum_autodoc::error::InvalidJwks;
+use axum_autodoc::jsonwebtoken::jwk::JwkSet;
+use axum_autodoc::{ApiRouter, Auth, JwtKeys};
+use serde::Deserialize;
+use std::error::Error;
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
+```
 
 **1. Find the address.** Open `https://<your issuer>/.well-known/openid-configuration`. Its `jwks_uri` is the address of the key set, and its `issuer` is the text your tokens carry as `iss`.
 
@@ -70,9 +95,6 @@ Auth0, Keycloak, Entra ID, Cognito and other identity providers sign tokens with
 
 <!-- unchecked -->
 ```rust
-use axum_autodoc::jsonwebtoken::jwk::JwkSet;
-use std::error::Error;
-
 async fn load_jwks(
     client: reqwest::Client,
     url: &'static str,
@@ -157,21 +179,36 @@ where
 }
 ```
 
-**6. Start it with the service.** The first load happens before you serve, so a wrong address stops the start instead of answering `401` to everyone:
+**6. Start it with the service.** The first load happens before you serve, so a wrong address stops the start instead of answering `401` to everyone. `Claims` holds the claims your handlers read:
 
 <!-- unchecked -->
 ```rust
-let url = "https://auth.example.com/.well-known/jwks.json";
-let client = reqwest::Client::builder()
-    .https_only(true)
-    .timeout(Duration::from_secs(10))
-    .build()?;
-let jwt = SharedKeys::new(provider_keys(&load_jwks(client.clone(), url).await?)?);
-tokio::spawn(keep_fresh(jwt.clone(), Duration::from_secs(600), move || {
-    load_jwks(client.clone(), url)
-}));
+#[derive(Deserialize)]
+struct Claims {
+    sub: String,
+}
 
-let app = ApiRouter::new().get("/me", me).finish(AppState { jwt });
+async fn me(Auth(claims): Auth<Claims>) -> Json<String> {
+    Json(claims.sub)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    let url = "https://auth.example.com/.well-known/jwks.json";
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .timeout(Duration::from_secs(10))
+        .build()?;
+    let jwt = SharedKeys::new(provider_keys(&load_jwks(client.clone(), url).await?)?);
+    tokio::spawn(keep_fresh(jwt.clone(), Duration::from_secs(600), move || {
+        load_jwks(client.clone(), url)
+    }));
+
+    let app = ApiRouter::new().get("/me", me).finish(AppState { jwt });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}
 ```
 
 A token signed with a key you have not loaded yet is refused with `401`. Providers publish a new key some time before they sign with it, so choose an interval shorter than that time. A key the provider withdraws is accepted until your next successful load. Ten minutes is a common middle. While loads keep failing you go on with the old keys, so raise an alert when that line appears in your log again and again.
@@ -179,6 +216,7 @@ A token signed with a key you have not loaded yet is refused with `401`. Provide
 `examples/jwks.rs` runs steps 3 to 5 against a made-up provider that rotates its key:
 
 ```bash
+JWT_KEYS=axum-autodoc/tests/keys \
 cargo run -p axum-autodoc --example jwks --features jwt,test-client
 ```
 
@@ -199,13 +237,13 @@ A key may leave out its `alg`. It then gets the one its type implies: RS256 for 
 These keys are skipped, and the rest of the set is used:
 
 - a symmetric key (`kty: oct`),
-- a key whose `use` is not `sig`, or whose `key_ops` does not list `verify`,
-- an unknown type or `alg`, or a curve other than P-256, P-384 and Ed25519,
+- a key whose `use` is something other than `sig`, or whose `key_ops` does not list `verify` (a key that leaves both out is kept),
+- an unknown type or `alg` (also `Ed25519` as an `alg`: only its older name `EdDSA` is supported), or a curve other than P-256, P-384 and Ed25519,
 - a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
 - an RSA key shorter than 2048 bits,
 - a key that lacks a member, does not decode or is not a point on its curve.
 
-To see what was kept, print the keys. The output has each `kid` and algorithm and no key material:
+To see what was kept, print the keys, with `println!("{:?}", jwt.current())` in the code above. The output has each `kid` and algorithm and no key material:
 
 ```text
 JwtKeys { keys: [(Some("2026-01"), RS256)], .. }
@@ -353,7 +391,7 @@ fn oauth() -> OpenApi {
 
 `OpenApi::security_scheme_description(name, text)` sets the description of a scheme you registered, `Http` and `ApiKey` ones included (a description inside the variant wins). A route requires the scheme with its scopes through `Detail::new().security_scopes("oauth", ["users:write"])`.
 
-Nothing here validates an OAuth2 or OpenID Connect token: the schemes describe your API, and `Auth<C>` stays a bearer JWT extractor.
+A scheme only describes your API and checks nothing. To check the access tokens an OAuth2 or OpenID Connect provider issues as JWTs, take `Auth<C>` with [the provider's keys](#keys-from-an-identity-provider).
 
 ## API keys
 

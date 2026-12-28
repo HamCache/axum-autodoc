@@ -8,7 +8,7 @@ description: "EventStream<T> sends a stream of typed values as server-sent event
 With the `sse` feature, `EventStream<T>` sends a stream of `T` as server-sent events and documents what each event holds.
 
 ```toml
-axum-autodoc = { version = "0.3", features = ["sse"] }
+axum-autodoc = { version = "0.4", features = ["sse"] }
 ```
 
 ## Return a stream of values

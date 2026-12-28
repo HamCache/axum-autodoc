@@ -40,7 +40,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 Turn on the `extra` feature to document the axum-extra 0.12 extractors and responses. axum-autodoc enables axum-extra's `typed-header`, `cookie`, `cookie-signed`, `cookie-private`, `query`, `form`, `with-rejection`, `json-lines`, `erased-json`, `attachment` and `typed-routing` features itself.
 
 ```toml
-axum-autodoc = { version = "0.3", features = ["extra"] }
+axum-autodoc = { version = "0.4", features = ["extra"] }
 ```
 
 A handler returns an axum-extra type like any other response:

@@ -8,7 +8,7 @@ description: "One axum request struct that deserializes, validates with garde an
 With the `garde` feature, one struct gives you deserialization, validation and the schema, like `t.Object` in Elysia.
 
 ```toml
-axum-autodoc = { version = "0.3", features = ["garde"] }
+axum-autodoc = { version = "0.4", features = ["garde"] }
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
 

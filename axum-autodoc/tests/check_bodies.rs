@@ -583,4 +583,73 @@ mod documented {
             "{message}"
         );
     }
+    #[derive(JsonSchema)]
+    #[serde(tag = "kind", rename_all = "lowercase")]
+    #[allow(dead_code)]
+    enum Kind {
+        A,
+        B { size: u32 },
+    }
+
+    #[derive(JsonSchema)]
+    #[schemars(inline)]
+    #[allow(dead_code)]
+    struct Event {
+        id: u32,
+        #[serde(flatten)]
+        kind: Kind,
+    }
+
+    #[tokio::test]
+    async fn the_fields_beside_a_flattened_enum_are_checked() {
+        let message = sent_as::<Event>(json!({ "kind": "a" })).await;
+        assert!(
+            message.contains("\"id\" is a required property"),
+            "{message}"
+        );
+    }
+
+    struct Versioned(&'static str, Value);
+
+    impl IntoResponse for Versioned {
+        fn into_response(self) -> Response {
+            ([(CONTENT_TYPE, self.0)], self.1.to_string()).into_response()
+        }
+    }
+
+    impl DocOutput for Versioned {
+        fn describe(cx: &mut DocContext<'_>) {
+            cx.content_response::<Brief>(200, "application/json; v=1");
+            cx.content_response::<Address>(200, "application/json; v=2");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_media_type_parameter_chooses_between_two_schemas() {
+        async fn versioned(Path((version, body)): Path<(u8, u8)>) -> Versioned {
+            let media = match version {
+                1 => "application/json;v=1",
+                2 => "application/json; V=2",
+                _ => "application/json",
+            };
+            let body = match body {
+                1 => json!({ "id": 1 }),
+                2 => json!({ "zip": "10110" }),
+                _ => json!({}),
+            };
+            Versioned(media, body)
+        }
+        let client = ApiRouter::new()
+            .get("/v/{version}/{body}", versioned)
+            .test_client(())
+            .check_bodies();
+
+        for path in ["/v/1/1", "/v/2/2", "/v/0/1", "/v/0/2"] {
+            let status = client.get(path).send().await.status();
+            assert_eq!(status, StatusCode::OK, "{path}");
+        }
+        for path in ["/v/1/2", "/v/2/1", "/v/0/0"] {
+            failure(&client, Method::GET, path).await;
+        }
+    }
 }

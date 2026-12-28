@@ -1,4 +1,4 @@
-// Run: `cargo run -p axum-autodoc --example jwks --features jwt,test-client`; it checks tokens of an identity provider that rotates its keys, serving nothing
+// Run: `JWT_KEYS=axum-autodoc/tests/keys cargo run -p axum-autodoc --example jwks --features jwt,test-client`; it checks tokens of an identity provider that rotates its keys, serving nothing
 use axum::Json;
 use axum::extract::FromRef;
 use axum::http::StatusCode;
@@ -110,14 +110,10 @@ impl Provider {
 #[tokio::main]
 #[allow(clippy::print_stdout)]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let january = Provider::new(
-        "2026-01",
-        include_bytes!("../tests/keys/rsa-test-private.pem"),
-    )?;
-    let february = Provider::new(
-        "2026-02",
-        include_bytes!("../tests/keys/rsa-other-test-private.pem"),
-    )?;
+    let folder = std::path::PathBuf::from(std::env::var("JWT_KEYS")?);
+    let private_pem = |name: &str| std::fs::read(folder.join(name));
+    let january = Provider::new("2026-01", &private_pem("rsa-test-private.pem")?)?;
+    let february = Provider::new("2026-02", &private_pem("rsa-other-test-private.pem")?)?;
 
     let jwt = SharedKeys::new(provider_keys(&january.jwks()?)?);
     let app = ApiRouter::new()
@@ -138,10 +134,15 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Duration::from_millis(10),
         move || std::future::ready(Ok(published.clone())),
     ));
-    while status(&february).await? != StatusCode::OK {
+    for _ in 0..1_000 {
+        if status(&february).await? == StatusCode::OK {
+            break;
+        }
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     refresh.abort();
+
+    assert_eq!(status(&february).await?, StatusCode::OK);
 
     assert_eq!(status(&january).await?, StatusCode::UNAUTHORIZED);
     println!("after the rotation: {:?}", jwt.current());

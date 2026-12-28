@@ -20,6 +20,7 @@ type Schemas = Arc<BTreeMap<String, Json>>;
 pub(crate) struct DocumentedBody {
     status: u16,
     media: String,
+    written: String,
     schema: Json,
     components: Schemas,
     validator: OnceLock<Result<Validator, String>>,
@@ -51,6 +52,7 @@ pub(crate) fn documented_bodies(
                 .map(|(media, content)| DocumentedBody {
                     status: *status,
                     media: essence(media),
+                    written: without_spaces(media),
                     schema: content.schema.clone(),
                     components: Arc::clone(components),
                     validator: OnceLock::new(),
@@ -61,7 +63,7 @@ pub(crate) fn documented_bodies(
 }
 
 pub(crate) fn assert_matches(bodies: &[DocumentedBody], statuses: &[u16], answer: &Answer<'_>) {
-    let Some(media) = answer.content_type.map(essence) else {
+    let Some(content_type) = answer.content_type else {
         return;
     };
     if answer.has_no_body_by_design() || answer.is_encoded() {
@@ -73,11 +75,24 @@ pub(crate) fn assert_matches(bodies: &[DocumentedBody], statuses: &[u16], answer
     } else {
         DEFAULT_STATUS
     };
-    if let Some(body) = bodies
+    let media = essence(content_type);
+    let written = without_spaces(content_type);
+    let mut candidates: Vec<_> = bodies
         .iter()
-        .find(|body| body.status == entry && body.media == media)
-    {
-        body.assert_matches(answer);
+        .filter(|body| body.status == entry && body.media == media)
+        .collect();
+    if let Some(exact) = candidates.iter().find(|body| body.written == written) {
+        candidates = vec![*exact];
+    }
+    let mut first = None;
+    for body in candidates {
+        match body.check(answer) {
+            Ok(()) => return,
+            Err(message) => first = first.or(Some(message)),
+        }
+    }
+    if let Some(message) = first {
+        panic!("{message}");
     }
 }
 
@@ -98,29 +113,32 @@ impl Answer<'_> {
 }
 
 impl DocumentedBody {
-    fn assert_matches(&self, answer: &Answer<'_>) {
+    fn check(&self, answer: &Answer<'_>) -> Result<(), String> {
         let Answer { method, path, .. } = answer;
         let entry = self.entry();
-        let validator = match self.validator.get_or_init(|| self.compile()) {
-            Ok(validator) => validator,
-            Err(reason) => panic!(
-                "cannot check the response body of {method} {path}: the schema documented for \
-                 {entry} cannot be read: {reason}"
-            ),
-        };
+        let validator = self
+            .validator
+            .get_or_init(|| self.compile())
+            .as_ref()
+            .map_err(|reason| {
+                format!(
+                    "cannot check the response body of {method} {path}: the schema documented for \
+                     {entry} cannot be read: {reason}"
+                )
+            })?;
         let shown = shown_body(answer.body);
-        let value: Value = match serde_json::from_slice(answer.body) {
-            Ok(value) => value,
-            Err(error) => panic!(
+        let value: Value = serde_json::from_slice(answer.body).map_err(|error| {
+            format!(
                 "response body of {method} {path}, documented for {entry}, is not JSON: \
                  {error}\nbody: {shown}"
-            ),
-        };
-        if let Some(failures) = failures(validator, &value) {
-            panic!(
+            )
+        })?;
+        match failures(validator, &value) {
+            None => Ok(()),
+            Some(failures) => Err(format!(
                 "response body of {method} {path} does not match the schema documented for \
                  {entry}:\n{failures}body: {shown}"
-            );
+            )),
         }
     }
 
@@ -160,9 +178,12 @@ impl DocumentedBody {
 }
 
 fn any_of_the_documented(schema: &Json) -> Json {
-    match schema.get("oneOf") {
-        Some(documented) => Json::object([("anyOf", documented.clone())]),
-        None => schema.clone(),
+    match schema.as_object() {
+        Some(keys) if keys.len() == 1 => match keys.get("oneOf") {
+            Some(documented) => Json::object([("anyOf", documented.clone())]),
+            None => schema.clone(),
+        },
+        _ => schema.clone(),
     }
 }
 
@@ -225,6 +246,10 @@ fn reason(error: &ValidationError<'_>) -> String {
 fn essence(media: &str) -> String {
     let essence = media.split(';').next().unwrap_or(media);
     essence.trim().to_ascii_lowercase()
+}
+
+fn without_spaces(media: &str) -> String {
+    media.to_ascii_lowercase().replace(' ', "")
 }
 
 fn is_json(essence: &str) -> bool {

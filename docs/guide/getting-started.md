@@ -37,7 +37,7 @@ cargo add serde --features derive
 
 ```toml [Cargo.toml]
 [dependencies]
-axum-autodoc = { version = "0.3", features = ["garde", "jwt"] }
+axum-autodoc = { version = "0.4", features = ["garde", "jwt"] }
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
 
@@ -70,7 +70,7 @@ Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or
 `default-features = false` leaves out `macros` and `ts`. Without `ts` there is no `/client.ts` route (it answers `404`), `typescript_client` does not exist, and `export_ts(..)` fails when the router is finished in a debug build or with `.export_in_release(true)`: `try_finish` returns `FinishError::Export` ("no client renderer is configured") and `finish` prints it. A release build without `export_in_release` skips the export silently. The docs page and the document are served as before. Without `macros`, `#[api]`, `#[api_impl]` and `#[derive(DocError)]` do not exist; the same details are given with [`Detail`](/guide/route-details#detail) and a hand-written [`DocError`](/guide/custom-extractors).
 
 ```toml
-axum-autodoc = { version = "0.3", default-features = false }
+axum-autodoc = { version = "0.4", default-features = false }
 ```
 
 ## The smallest program
