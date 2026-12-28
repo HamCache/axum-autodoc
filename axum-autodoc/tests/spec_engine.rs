@@ -4,7 +4,8 @@
 mod common;
 
 use axum::Json;
-use axum_autodoc::{ApiRouter, Detail, NoContent};
+use axum::response::NoContent;
+use axum_autodoc::{ApiRouter, Detail};
 use common::spec;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -24,14 +25,14 @@ async fn health() -> NoContent {
 }
 
 mod users {
-    pub async fn list() -> axum_autodoc::NoContent {
-        axum_autodoc::NoContent
+    pub async fn list() -> axum::response::NoContent {
+        axum::response::NoContent
     }
 }
 
 mod posts {
-    pub async fn list() -> axum_autodoc::NoContent {
-        axum_autodoc::NoContent
+    pub async fn list() -> axum::response::NoContent {
+        axum::response::NoContent
     }
 }
 

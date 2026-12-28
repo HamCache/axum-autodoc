@@ -64,12 +64,20 @@ fn mutual_tls(description: Option<&str>) -> SecurityScheme {
 }
 
 fn served(openapi: OpenApi) -> Value {
-    let document = common::document(
-        &ApiRouter::<()>::new()
-            .openapi(openapi.title("Schemes"))
-            .get("/ping", ping),
-    );
+    let document = common::document(&schemes_router(openapi));
     serde_json::to_value(document).unwrap()
+}
+
+fn served_as(version: &str, openapi: OpenApi) -> Value {
+    let router = schemes_router(openapi.spec_version(version.parse().unwrap()));
+    let document = common::document_written_as(&router, version);
+    serde_json::to_value(document).unwrap()
+}
+
+fn schemes_router(openapi: OpenApi) -> ApiRouter {
+    ApiRouter::new()
+        .openapi(openapi.title("Schemes"))
+        .get("/ping", ping)
 }
 
 fn scheme(document: &Value, name: &str) -> Value {
@@ -78,10 +86,9 @@ fn scheme(document: &Value, name: &str) -> Value {
 
 fn described_bearer(version: &str) -> Value {
     let openapi = OpenApi::new()
-        .openapi_version(version)
         .security_scheme("bearerAuth", bearer())
         .security_scheme_description("bearerAuth", "Send the access token");
-    scheme(&served(openapi), "bearerAuth")
+    scheme(&served_as(version, openapi), "bearerAuth")
 }
 
 #[test]
@@ -200,7 +207,7 @@ fn a_description_reaches_a_scheme_an_extractor_registers() {
 
 fn mutual_tls_document(version: &str) -> Value {
     let openapi = OpenApi::new()
-        .openapi_version(version)
+        .spec_version(version.parse().unwrap())
         .security_scheme("mtls", mutual_tls(None))
         .security_scheme("bearerAuth", bearer());
     let document = common::document(
@@ -282,7 +289,7 @@ fn device_only_oauth2(version: &str) -> Value {
         }),
         ..OAuthFlows::default()
     };
-    let openapi = OpenApi::new().openapi_version(version).security_scheme(
+    let openapi = OpenApi::new().security_scheme(
         "device",
         SecurityScheme::OAuth2 {
             flows,
@@ -291,7 +298,7 @@ fn device_only_oauth2(version: &str) -> Value {
             oauth2_metadata_url: None,
         },
     );
-    scheme(&served(openapi), "device")
+    scheme(&served_as(version, openapi), "device")
 }
 
 #[test]

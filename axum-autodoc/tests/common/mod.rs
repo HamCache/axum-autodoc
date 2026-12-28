@@ -62,7 +62,21 @@ pub async fn send(app: &Router, request: Request<Body>) -> Reply {
 pub fn document<S: Clone + Send + Sync + 'static>(
     router: &axum_autodoc::ApiRouter<S>,
 ) -> axum_autodoc::openapi::Document {
-    let document = router.document();
+    pinned(router.document())
+}
+
+#[cfg(not(autodoc_disabled))]
+pub fn document_written_as<S: Clone + Send + Sync + 'static>(
+    router: &axum_autodoc::ApiRouter<S>,
+    version: &str,
+) -> axum_autodoc::openapi::Document {
+    let mut document = router.document();
+    document.openapi = version.to_string();
+    pinned(document)
+}
+
+#[cfg(not(autodoc_disabled))]
+fn pinned(document: axum_autodoc::openapi::Document) -> axum_autodoc::openapi::Document {
     #[cfg(feature = "ts")]
     pin_typescript_client(&document);
     compat::pin_document(&serde_json::to_string(&document).unwrap());

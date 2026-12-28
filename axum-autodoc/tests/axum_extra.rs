@@ -1007,7 +1007,7 @@ async fn json_lines_output_is_a_sequence_of_json_values_under_3_2() {
 #[tokio::test]
 async fn json_lines_keep_a_jsonl_string_under_3_1() {
     let app = ApiRouter::new()
-        .openapi(OpenApi::new().openapi_version("3.1.0"))
+        .openapi(OpenApi::new().spec_version(axum_autodoc::OpenApiVersion::V3_1))
         .post("/lines-in", lines_in)
         .finish(());
     let s = spec(&app).await;

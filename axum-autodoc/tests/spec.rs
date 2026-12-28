@@ -5,8 +5,8 @@ mod common;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
-use axum_autodoc::{ApiRouter, Created, Detail, DocError, NoContent, OpenApi, Provider};
+use axum::response::{IntoResponse, NoContent};
+use axum_autodoc::{ApiRouter, Created, Detail, DocError, OpenApi, Provider};
 use common::{get, spec, status_codes};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -253,7 +253,7 @@ async fn serves_scalar_by_default() {
     let reply = get(&app(), "/openapi").await;
     assert_eq!(reply.status, StatusCode::OK);
     assert!(reply.body.contains("@scalar/api-reference"));
-    assert!(reply.body.contains("/openapi/json"));
+    assert!(reply.body.contains(r#""url":"openapi/json""#));
 }
 
 #[tokio::test]
@@ -269,7 +269,7 @@ async fn supports_swagger_and_custom_paths() {
         .finish(());
     let page = get(&app, "/docs").await;
     assert!(page.body.contains("swagger-ui-dist@5.35.0"));
-    assert!(page.body.contains("/spec.json"));
+    assert!(page.body.contains(r#""url":"spec.json""#));
     assert_eq!(get(&app, "/spec.json").await.status, StatusCode::OK);
     assert_eq!(
         get(&app, "/openapi/json").await.status,

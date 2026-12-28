@@ -3,6 +3,10 @@ import path from "node:path";
 import { defineConfig, type HeadConfig, type PageData } from "vitepress";
 import { isFaqItem, type FaqItem } from "./theme/faq";
 
+const manifest = await readFile(new URL("../../Cargo.toml", import.meta.url), "utf8");
+const crateVersion = /^version = "(.+)"$/m.exec(manifest)?.[1];
+if (crateVersion === undefined) throw new Error("Cargo.toml has no version for the navigation bar");
+
 const repo = "https://github.com/HamCache/axum-autodoc";
 const siteUrl = "https://axum-autodoc.hamcache.work";
 const siteName = "axum-autodoc";
@@ -300,7 +304,7 @@ export default defineConfig({
       { text: "Troubleshooting", link: "/guide/troubleshooting" },
       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
       {
-        text: "0.3",
+        text: crateVersion,
         items: [
           { text: "Changelog", link: `${repo}/blob/main/CHANGELOG.md` },
           { text: "crates.io", link: "https://crates.io/crates/axum-autodoc" },

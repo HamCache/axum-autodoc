@@ -41,7 +41,7 @@ For an enum, derive it instead: one `#[doc_error(status = ..)]` per variant, its
 
 ## Responses: `DocOutput`
 
-`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, `NoContent`, `()`, `String`, `&'static str`, `Html<T>`, `Result<T, E: DocError>` and every response tuple axum accepts are already covered ([Inference](/guide/inference#axum-and-axum-extra-coverage) lists them); implement it for your own `IntoResponse` types. Its `describe` calls the same `DocContext` methods an input does:
+`DocOutput` is the return-side twin of `DocInput`. `Json<T>`, `Created<T>`, axum's `NoContent`, `()`, `String`, `&'static str`, `Html<T>`, `Result<T, E: DocError>` and every response tuple axum accepts are already covered ([Inference](/guide/inference#axum-and-axum-extra-coverage) lists them); implement it for your own `IntoResponse` types. Its `describe` calls the same `DocContext` methods an input does:
 
 ```rust
 impl DocOutput for Maintenance {

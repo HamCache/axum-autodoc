@@ -6,6 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-28
+
+A patch release: the docs page finds its document when the app is mounted under a prefix, the OpenAPI version is an enum, and two items that 0.4.0 removes are deprecated. No public item is removed or renamed, and code written for 0.3.5 compiles with deprecation warnings at most. Every generated OpenAPI document and TypeScript client is byte-identical to 0.3.5's.
+
+### Added
+
+- `DocsPage::spec_href`: the link from the docs page to the document, relative to the page, such as `openapi/json`. Use it in a `DocsRenderer` of your own instead of `spec_url`, which stays the configured spec path (`/openapi/json`).
+- `OpenApi::spec_version(OpenApiVersion::V3_1)` picks the OpenAPI version from an enum: `V3_2` (the default, written as `3.2.0`), `V3_1` (`3.1.0`) or `V3_0` (`3.0.3`). `OpenApiVersion` parses from text for a version read from the environment, and text that names no 3.0, 3.1 or 3.2 version is an `error::UnknownOpenApiVersion`.
+
+### Deprecated
+
+- `OpenApi::openapi_version("3.1.0")`: use `spec_version(OpenApiVersion::V3_1)`. It is removed in 0.4.0. The enum writes one number per version, so a document that must say `3.1.1` sets it in a `transform`.
+- `axum_autodoc::NoContent`: use `axum::response::NoContent`, which answers 204 and is documented the same way. It is removed in 0.4.0.
+
+### Changed
+
+- If middleware also serves your docs page with a trailing slash (`/openapi/`), open it without the slash. With the slash, the relative link resolves to `/openapi/openapi/json`.
+- If a proxy serves your docs page at a path of another depth (`/internal/docs` for `/openapi`), the page no longer finds the document at the root of the host. Strip a prefix and keep the rest of the path, or use `embed_spec(true)`.
+- The inline script of the Scalar and Swagger UI pages has new text, so a `Content-Security-Policy` that allows it by hash needs the new hash.
+
+### Fixed
+
+- The Scalar and Swagger UI pages load the document when the app is nested under a prefix (`Router::new().nest("/api", app)`) or sits behind a proxy that strips one. They linked to `/openapi/json` from the root of the host and got a 404; the link is now relative to the page. The page still cannot load its document when the page or the document is at `/` and the app is nested, or when the page is on a wildcard path (`/docs/{*page}`) under a prefix. Give the page and the document fixed paths of their own.
+
 ## [0.3.5] - 2026-12-04
 
 A patch release: startup at 1,000 routes goes from about 45 s to under 0.1 s on CI's runner, a handler or type the crate cannot document now says why in plain words, the README opens with a program that builds as pasted, the docs gain new pages, and a JWT whose `nbf` lies in the future is rejected. No public item is removed or renamed, every generated OpenAPI document and TypeScript client is byte-identical to 0.3.4's (except a `__proto__` property or route segment, and a client with a revived field (a date, or a type holding one), or a required key of a `oneOf` or `anyOf` variant in a union that revives anything (a date variant counts), named like an `Object.prototype` member such as `toString` or `constructor`; a plain `toString: string` field, or a union that revives nothing, keeps its bytes), the default Scalar docs page's HTML changes (the palette and gradient), and handlers and routers are written the same way.
@@ -276,7 +300,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/HamCache/axum-autodoc/compare/v0.3.2...v0.3.3

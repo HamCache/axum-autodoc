@@ -16,9 +16,11 @@ mod operation_id;
 
 pub use errors::{
     InvalidToken, Issue, MalformedRequest, MissingCredentials, PayloadTooLarge,
-    UnsupportedMediaType, ValidationError,
+    UnknownOpenApiVersion, UnsupportedMediaType, ValidationError,
 };
-pub use primitives::{Method, OAuthFlow, OAuthFlows, ParameterLocation, SecurityScheme};
+pub use primitives::{
+    Method, OAuthFlow, OAuthFlows, OpenApiVersion, ParameterLocation, SecurityScheme,
+};
 pub use route_path::RoutePath;
 
 #[cfg(all(test, not(autodoc_disabled)))]

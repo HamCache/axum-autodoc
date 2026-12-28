@@ -114,7 +114,7 @@ impl DocsRenderer for ScalarRenderer {
         }
         match embedded(page) {
             Some(spec) => configuration.insert("content".into(), spec),
-            None => configuration.insert("url".into(), Value::String(page.spec_url.clone())),
+            None => configuration.insert("url".into(), Value::String(page.spec_href.clone())),
         };
         let body = format!(
             "<div id=\"app\"></div>\n<script src=\"{}\"{attributes}></script>\n<script>Scalar.createApiReference('#app', {})</script>",
@@ -253,7 +253,7 @@ impl DocsRenderer for SwaggerRenderer {
         let mut options = self.options.clone();
         match embedded(page) {
             Some(spec) => options.insert("spec".into(), spec),
-            None => options.insert("url".into(), Value::String(page.spec_url.clone())),
+            None => options.insert("url".into(), Value::String(page.spec_href.clone())),
         };
         options.insert("dom_id".into(), Value::String("#swagger-ui".into()));
         let (css_attributes, js_attributes) = if pinned {
@@ -332,6 +332,7 @@ mod tests {
         DocsPage {
             title: "Pets <API>".into(),
             spec_url: "/openapi/json".into(),
+            spec_href: "openapi/json".into(),
             embedded_spec: None,
         }
     }
@@ -365,7 +366,7 @@ mod tests {
     fn scalar_points_to_spec() {
         let html = ScalarRenderer::default().render(&page());
         assert!(html.contains("@scalar/api-reference@1.79.0/dist/browser/standalone.js"));
-        assert!(html.contains(r#""url":"/openapi/json""#));
+        assert!(html.contains(r#""url":"openapi/json""#));
         assert!(html.contains("<title>Pets &lt;API&gt;</title>"));
     }
 
@@ -373,7 +374,7 @@ mod tests {
     fn swagger_points_to_spec() {
         let html = SwaggerRenderer::default().render(&page());
         assert!(html.contains("swagger-ui-dist@5.35.0/swagger-ui-bundle.js"));
-        assert!(html.contains(r#""url":"/openapi/json""#));
+        assert!(html.contains(r#""url":"openapi/json""#));
     }
 
     const SCALAR_SRI: &str =

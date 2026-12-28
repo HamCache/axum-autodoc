@@ -137,7 +137,7 @@ features your rules use (`email`, `url`, `pattern`, …).
 | axum                 | 0.8.4 or later 0.8 (`Router::reset_fallback` first appears in 0.8.4) |
 | axum-extra           | 0.12, behind the `extra` feature                                  |
 | Rust                 | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
-| OpenAPI document     | 3.2.0 by default; `.openapi_version("3.1.0")` or `"3.0.3"` write that version instead, each a valid document (3.0 gets its own Schema Object) |
+| OpenAPI document     | 3.2.0 by default; `.spec_version(OpenApiVersion::V3_1)` or `V3_0` writes 3.1.0 or 3.0.3 instead, each a valid document (3.0 gets its own Schema Object) |
 
 The [coverage table](https://axum-autodoc.hamcache.work/guide/inference#axum-and-axum-extra-coverage) lists every axum and axum-extra type and what it documents.
 

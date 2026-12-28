@@ -188,27 +188,30 @@ mod document {
         EventStream::new(stream::empty())
     }
 
-    async fn published_at(version: &str) -> serde_json::Value {
-        let app = ApiRouter::new()
+    #[allow(clippy::unwrap_used)]
+    fn published_at(version: &str) -> serde_json::Value {
+        let mut document = ApiRouter::<()>::new()
             .openapi(
                 OpenApi::new()
                     .title("Test")
                     .version("1.0.0")
-                    .openapi_version(version),
+                    .spec_version(version.parse().unwrap()),
             )
             .get("/users/events", user_events)
-            .finish(());
-        spec(&app).await["paths"]["/users/events"]["get"]["responses"]["200"]["content"]
-            ["text/event-stream"]
+            .document();
+        document.openapi = version.to_string();
+        common::pin_text(&serde_json::to_string(&document).unwrap());
+        serde_json::to_value(document).unwrap()["paths"]["/users/events"]["get"]["responses"]["200"]
+            ["content"]["text/event-stream"]
             .clone()
     }
 
-    #[tokio::test]
-    async fn stream_item_schema_stays_in_its_extension_below_3_2() {
+    #[test]
+    fn stream_item_schema_stays_in_its_extension_below_3_2() {
         let user_event = serde_json::json!({"$ref": "#/components/schemas/UserEvent"});
 
         for version in ["3.1.1", "3.0.3"] {
-            let media = published_at(version).await;
+            let media = published_at(version);
             assert_eq!(
                 media["schema"],
                 serde_json::json!({"type": "string"}),
@@ -219,7 +222,7 @@ mod document {
             assert!(!media.to_string().contains("contentSchema"), "{version}");
         }
 
-        let media = published_at("3.2.0").await;
+        let media = published_at("3.2.0");
         assert!(media.get("x-autodoc-item-schema").is_none());
         assert_eq!(
             media["itemSchema"]["properties"]["data"]["contentSchema"],

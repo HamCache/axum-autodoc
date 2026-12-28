@@ -52,7 +52,7 @@ pub fn component_name(reference: &str) -> Option<String> {
 #[serde(remote = "Self")]
 #[non_exhaustive]
 pub struct Document {
-    /// The `OpenAPI` version the document is written as, `3.2.0` unless `openapi_version` changed it.
+    /// The `OpenAPI` version the document is written as, `3.2.0` unless `OpenApi` was given another version.
     pub openapi: String,
     /// The document's own URL, written as `$self`. Written only in a 3.2 document.
     #[serde(rename = "$self", skip_serializing_if = "skip_self_url")]

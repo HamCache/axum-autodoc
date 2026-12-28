@@ -92,12 +92,14 @@ impl PublishService {
     pub fn docs_page(
         &self,
         document: &Document,
-        spec_url: &str,
+        page_path: &str,
+        spec_path: &str,
         embedded_spec: Option<&str>,
     ) -> Option<String> {
         let page = DocsPage {
             title: document.info.title.clone(),
-            spec_url: spec_url.to_string(),
+            spec_url: spec_path.to_string(),
+            spec_href: document_href(page_path, spec_path),
             embedded_spec: embedded_spec.map(str::to_string),
         };
         self.docs.as_ref().map(|renderer| renderer.render(&page))
@@ -111,6 +113,37 @@ impl PublishService {
     pub fn export(&self, text: &str, target: &str) -> Result<(), ArtifactWriteError> {
         self.writer.write(target, text)
     }
+}
+
+fn document_href(page_path: &str, spec_path: &str) -> String {
+    let page_depth_varies = page_path.contains("{*");
+    if page_depth_varies {
+        spec_path.to_string()
+    } else {
+        relative_href(page_path, spec_path)
+    }
+}
+
+fn relative_href(page_path: &str, target_path: &str) -> String {
+    let (page_folder, _) = page_path.rsplit_once('/').unwrap_or_default();
+    let (target_folder, target_name) = target_path.rsplit_once('/').unwrap_or(("", target_path));
+    let page_folders: Vec<&str> = page_folder.split('/').collect();
+    let target_folders: Vec<&str> = target_folder.split('/').collect();
+    let shared = page_folders
+        .iter()
+        .zip(&target_folders)
+        .take_while(|(page, target)| page == target)
+        .count();
+
+    let mut segments = vec![".."; page_folders.len() - shared];
+    segments.extend(&target_folders[shared..]);
+    segments.push(target_name);
+
+    let reads_as_root_or_scheme = segments[0].is_empty() || segments[0].contains(':');
+    if reads_as_root_or_scheme {
+        segments.insert(0, ".");
+    }
+    segments.join("/")
 }
 
 #[cfg(test)]
@@ -196,17 +229,35 @@ mod tests {
     fn renders_docs_page_only_when_enabled() {
         let doc = document("API");
         assert_eq!(
-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", None),
+            service(Arc::default(), true).docs_page(&doc, "/openapi", "/openapi/json", None),
             Some("API@/openapi/json".to_string())
         );
         assert_eq!(
-            service(Arc::default(), true).docs_page(&doc, "/openapi/json", Some("API")),
+            service(Arc::default(), true).docs_page(&doc, "/openapi", "/openapi/json", Some("API")),
             Some("API#API".to_string())
         );
         assert_eq!(
-            service(Arc::default(), false).docs_page(&doc, "/x", None),
+            service(Arc::default(), false).docs_page(&doc, "/openapi", "/x", None),
             None
         );
+    }
+
+    #[test]
+    fn links_the_document_relative_to_the_page() {
+        for (page, document, href) in [
+            ("/openapi", "/openapi/json", "openapi/json"),
+            ("/docs", "/spec.json", "spec.json"),
+            ("/a/docs", "/spec.json", "../spec.json"),
+            ("/a/docs", "/b/c/spec.json", "../b/c/spec.json"),
+            ("/docs/", "/docs/openapi.json", "openapi.json"),
+            ("/docs", "/v1:spec.json", "./v1:spec.json"),
+            ("/docs", "/", "./"),
+            ("/a/docs", "/a/", "./"),
+            ("/docs", "//spec.json", ".//spec.json"),
+            ("/", "/json", "json"),
+        ] {
+            assert_eq!(relative_href(page, document), href, "{page} -> {document}");
+        }
     }
 
     #[test]

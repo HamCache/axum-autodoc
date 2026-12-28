@@ -21,16 +21,17 @@ async fn moved() -> axum::response::Redirect {
 }
 
 fn base(version: &str) -> axum_autodoc::openapi::Document {
-    common::document(
+    common::document_written_as(
         &ApiRouter::<()>::new()
             .openapi(
                 OpenApi::new()
                     .title("Versions")
-                    .openapi_version(version)
+                    .spec_version(version.parse().unwrap())
                     .license("MIT"),
             )
             .get("/ping", ping)
             .get("/moved", moved),
+        version,
     )
 }
 
@@ -67,10 +68,15 @@ fn license_identifier_is_replaced_by_its_url_under_3_0_only() {
 }
 
 fn license_of(version: &str, license: OpenApi) -> Value {
-    let document = common::document(
+    let document = common::document_written_as(
         &ApiRouter::<()>::new()
-            .openapi(license.title("Versions").openapi_version(version))
+            .openapi(
+                license
+                    .title("Versions")
+                    .spec_version(version.parse().unwrap()),
+            )
             .get("/ping", ping),
+        version,
     );
     serde_json::to_value(document).unwrap()["info"]["license"].clone()
 }
@@ -453,10 +459,11 @@ async fn listing(Query(_): Query<Listing>) -> JsonBody<Event> {
 }
 
 fn derived(version: &str) -> Value {
-    let document = common::document(
+    let document = common::document_written_as(
         &ApiRouter::<()>::new()
-            .openapi(OpenApi::new().openapi_version(version))
+            .openapi(OpenApi::new().spec_version(version.parse().unwrap()))
             .get("/listing", listing),
+        version,
     );
     serde_json::to_value(&document).unwrap()
 }

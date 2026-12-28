@@ -1,7 +1,8 @@
 mod common;
 
 use axum::http::StatusCode;
-use axum_autodoc::{ApiRouter, OpenApi};
+use axum_autodoc::error::UnknownOpenApiVersion;
+use axum_autodoc::{ApiRouter, OpenApi, OpenApiVersion};
 use common::get;
 
 async fn ping() -> &'static str {
@@ -17,6 +18,25 @@ fn app(openapi: OpenApi) -> axum::Router {
 
 #[tokio::test]
 async fn a_chosen_version_keeps_the_routes_working() {
+    let app = app(OpenApi::new().spec_version(OpenApiVersion::V3_1));
+
+    assert_eq!(get(&app, "/ping").await.body, "pong");
+}
+
+#[test]
+fn reads_a_version_from_text_and_refuses_one_it_does_not_write() {
+    assert_eq!("3.0.3".parse(), Ok(OpenApiVersion::V3_0));
+    assert_eq!("3.1".parse(), Ok(OpenApiVersion::V3_1));
+    assert_eq!("3.2.0".parse(), Ok(OpenApiVersion::default()));
+    assert_eq!(
+        "banana".parse::<OpenApiVersion>(),
+        Err(UnknownOpenApiVersion("banana".to_string()))
+    );
+}
+
+#[tokio::test]
+#[allow(deprecated)]
+async fn the_deprecated_version_text_keeps_the_routes_working() {
     let app = app(OpenApi::new().openapi_version("3.1.0"));
 
     assert_eq!(get(&app, "/ping").await.body, "pong");
@@ -25,7 +45,7 @@ async fn a_chosen_version_keeps_the_routes_working() {
 #[cfg(autodoc_disabled)]
 #[tokio::test]
 async fn a_chosen_version_serves_no_document_when_disabled() {
-    let app = app(OpenApi::new().openapi_version("3.1.0"));
+    let app = app(OpenApi::new().spec_version(OpenApiVersion::V3_1));
 
     assert_eq!(
         get(&app, "/openapi/json").await.status,
@@ -47,9 +67,33 @@ mod document {
 
     #[tokio::test]
     async fn writes_the_version_it_is_given() {
-        let s = spec(&app(OpenApi::new().openapi_version("3.1.0"))).await;
+        let s = spec(&app(OpenApi::new().spec_version(OpenApiVersion::V3_1))).await;
 
         assert_eq!(s["openapi"], "3.1.0");
+    }
+
+    #[tokio::test]
+    #[allow(deprecated)]
+    async fn writes_the_same_document_as_the_deprecated_version_text() {
+        for (version, text) in [
+            (OpenApiVersion::V3_0, "3.0.3"),
+            (OpenApiVersion::V3_1, "3.1.0"),
+            (OpenApiVersion::V3_2, "3.2.0"),
+        ] {
+            let chosen = get(&app(OpenApi::new().spec_version(version)), "/openapi/json").await;
+            let named = get(&app(OpenApi::new().openapi_version(text)), "/openapi/json").await;
+
+            assert_eq!(chosen.json()["openapi"], text);
+            assert_eq!(chosen.body, named.body);
+        }
+    }
+
+    #[tokio::test]
+    #[allow(deprecated)]
+    async fn the_deprecated_version_text_is_written_as_given() {
+        let s = spec(&app(OpenApi::new().openapi_version("3.1.1"))).await;
+
+        assert_eq!(s["openapi"], "3.1.1");
     }
 
     #[tokio::test]
@@ -145,7 +189,7 @@ mod event_streams {
 
     #[tokio::test]
     async fn keeps_the_extension_under_3_1() {
-        let (s, media) = media(OpenApi::new().openapi_version("3.1.0"), "/ticks").await;
+        let (s, media) = media(OpenApi::new().spec_version(OpenApiVersion::V3_1), "/ticks").await;
 
         assert_eq!(
             media,
@@ -162,7 +206,7 @@ mod event_streams {
 
     #[tokio::test]
     async fn keeps_the_extension_under_3_0() {
-        let (_, media) = media(OpenApi::new().openapi_version("3.0.3"), "/ticks").await;
+        let (_, media) = media(OpenApi::new().spec_version(OpenApiVersion::V3_0), "/ticks").await;
 
         assert_eq!(
             media["x-autodoc-item-schema"],
@@ -196,7 +240,7 @@ mod event_streams {
 
     #[tokio::test]
     async fn keeps_a_raw_sse_a_string_under_3_1() {
-        let (_, media) = media(OpenApi::new().openapi_version("3.1.0"), "/raw").await;
+        let (_, media) = media(OpenApi::new().spec_version(OpenApiVersion::V3_1), "/raw").await;
 
         assert_eq!(media, json!({"schema": {"type": "string"}}));
     }

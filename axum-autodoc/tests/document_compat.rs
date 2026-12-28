@@ -51,7 +51,7 @@ use std::net::{SocketAddr, TcpStream};
 
 type Built = Result<axum::Router, Box<dyn std::error::Error>>;
 
-fn serve_and_fetch(app: impl Future<Output = Built> + Send + 'static) -> String {
+fn serve_and_fetch(spec_path: &str, app: impl Future<Output = Built> + Send + 'static) -> String {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -71,7 +71,8 @@ fn serve_and_fetch(app: impl Future<Output = Built> + Send + 'static) -> String 
         .unwrap();
     });
     let mut stream = TcpStream::connect(address).unwrap();
-    let request = "GET /openapi/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+    let request =
+        format!("GET {spec_path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).unwrap();
     let mut raw = String::new();
     let read = stream.read_to_string(&mut raw);
@@ -87,6 +88,9 @@ fn serve_and_fetch(app: impl Future<Output = Built> + Send + 'static) -> String 
 
 macro_rules! served_example {
     ($name:ident, $file:literal, $app:expr) => {
+        served_example!($name, $file, $app, "/openapi/json");
+    };
+    ($name:ident, $file:literal, $app:expr, $spec_path:literal) => {
         mod $name {
             #![allow(
                 dead_code,
@@ -105,7 +109,7 @@ macro_rules! served_example {
 
         #[test]
         fn $name() {
-            common::pin_text(&serve_and_fetch($name::build()));
+            common::pin_text(&serve_and_fetch($spec_path, $name::build()));
         }
     };
 }
@@ -118,6 +122,8 @@ served_example!(websocket_example, "websocket.rs", app());
 
 #[cfg(all(feature = "macros", feature = "multipart"))]
 served_example!(upload_example, "upload.rs", app());
+
+served_example!(mounted_example, "mounted.rs", app(), "/api/openapi/json");
 
 #[cfg(all(feature = "macros", feature = "extra"))]
 served_example!(typed_paths_example, "typed_paths.rs", app());
@@ -150,7 +156,7 @@ fn a_busy_old_port_is_not_the_servers_port() {
         });
     }
 
-    let served = serve_and_fetch(event_stream_example::build());
+    let served = serve_and_fetch("/openapi/json", event_stream_example::build());
 
     assert!(served.contains("Event stream API"), "{served}");
 }
@@ -176,7 +182,7 @@ mod readme {
 #[test]
 fn readme_example() {
     if std::env::var_os("API_KEY").is_some() {
-        common::pin_text(&serve_and_fetch(readme::build()));
+        common::pin_text(&serve_and_fetch("/openapi/json", readme::build()));
         return;
     }
     let scratch = std::env::temp_dir().join(format!("axum-autodoc-compat-{}", std::process::id()));

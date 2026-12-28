@@ -11,11 +11,12 @@ use crate::application::{
 use crate::domain::{Page, UserId};
 use axum::Json;
 use axum::extract::State;
+use axum::response::NoContent;
 use axum::response::sse::KeepAlive;
 use axum_autodoc::error::SocketError;
 use axum_autodoc::{
-    Auth, Body, Cookies, Created, EventStream, Headers, NoContent, Params, Query, Socket,
-    SocketConnection, SocketUpgrade, Status, Upload, api,
+    Auth, Body, Cookies, Created, EventStream, Headers, Params, Query, Socket, SocketConnection,
+    SocketUpgrade, Status, Upload, api,
 };
 use futures_util::stream;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

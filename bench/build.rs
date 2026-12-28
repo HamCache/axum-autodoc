@@ -81,8 +81,8 @@ fn main() {
 const PRELUDE: &str = r#"use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use axum_autodoc::{ApiRouter, DocError, NoContent};
+use axum::response::{IntoResponse, NoContent, Response};
+use axum_autodoc::{ApiRouter, DocError};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -54,7 +54,7 @@ fn openapi() -> OpenApi {
 | `.security_scheme_description(name, text)` | the `description` of a registered scheme               |
 | `.external_docs(url, description)`      | `externalDocs`                                           |
 | `.extension(name, value)`               | a top-level `x-` field (the prefix is added if missing)  |
-| `.openapi_version("3.1.0")`             | the `openapi` field (default `3.2.0`; only `3.2.x`, `3.1.x` and `3.0.x` are supported, and `3.1.x` and `3.0.x` change what is written, see [Compatibility](/guide/compatibility#openapi-versions)) |
+| `.spec_version(OpenApiVersion::V3_1)`   | the OpenAPI version (default `V3_2`); `V3_1` and `V3_0` change what is written, see [Compatibility](/guide/compatibility#openapi-versions) |
 | `.transform(\|document\| ..)`          | rewrites the serialized document, see [Transform the document](#transform-the-document) |
 
 ## Routes
@@ -69,6 +69,33 @@ fn openapi() -> OpenApi {
 | `.export_in_release(true)`   | `false`         | let both exports run in release builds too, for CI to export from an optimized build ([Production](/guide/production)) |
 | `.embed_spec(true)`          | `false`         | put the document inside the page instead of fetching it |
 | `.enabled(false)`            | `true`          | switch every documentation route off at runtime         |
+
+## Under a prefix
+
+You can mount the finished router under a prefix with axum's `Router::nest`, or run it behind a proxy that strips one. The docs page links to the document relative to itself, so it loads at `/api/openapi` as it does at `/openapi`. The paths inside the document carry no prefix, so set `.server("/api")`. Without it the page's test requests and code samples go to `/users` instead of `/api/users`:
+
+```rust
+fn app() -> Result<Router, Box<dyn std::error::Error>> {
+    let api = ApiRouter::new()
+        .openapi(OpenApi::new().title("Users").server("/api"))
+        .get("/users", list_users)
+        .try_finish(())?;
+    Ok(Router::new()
+        .route("/", get(|| async { "home" }))
+        .nest("/api", api))
+}
+```
+
+That is [`examples/mounted.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/mounted.rs). The TypeScript client takes the prefix in its base URL: `createClient("https://example.com/api")`.
+
+The page does not load its document in these cases:
+
+- `.path("/")` or `.spec_path("/")` in a nested app. axum serves a nested `/` at `/api`, not at `/api/`, so the relative link misses. Give both a path of their own.
+- A page on a wildcard path, such as `.path("/docs/{*page}")`, under a prefix. Its depth changes with the request, so it links to the spec path as configured.
+- A page opened with a trailing slash that its path does not have, such as `/openapi/` through a layer that trims it. Open it without the slash.
+- A proxy that serves the page at a path of another depth, such as `/internal/docs` for `/openapi`. The link is resolved from the address in the browser. Strip a prefix and keep the rest of the path.
+
+To avoid the link altogether, put the document inside the page with `.embed_spec(true)`.
 
 ## Leaving routes out
 
@@ -128,19 +155,19 @@ The docs page, the document and the client are built once, when the router is fi
 
 ## Your own docs page
 
-Redoc, RapiDoc or any other page is a `DocsRenderer`. It receives a `DocsPage` (its `title`, the `spec_url` and, with `embed_spec(true)`, the `embedded_spec`) and returns the HTML:
+Redoc, RapiDoc or any other page is a `DocsRenderer`. It receives a `DocsPage` (its `title`, the link to the document in `spec_href`, the configured spec path in `spec_url` and, with `embed_spec(true)`, the `embedded_spec`) and returns the HTML:
 
 ```rust
 struct Redoc;
 
 impl DocsRenderer for Redoc {
     fn render(&self, page: &DocsPage) -> String {
-        format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+        format!("<redoc spec-url=\"{}\"></redoc>", page.spec_href)
     }
 }
 ```
 
-Pass it with `Provider::custom(Redoc)`. `DocsRenderer` and `DocsPage` are public at the crate root; `DocsPage` is `#[non_exhaustive]`, so read its fields rather than building one.
+Pass it with `Provider::custom(Redoc)`. `DocsRenderer` and `DocsPage` are public at the crate root; `DocsPage` is `#[non_exhaustive]`, so read its fields rather than building one. Link to `spec_href`: it is relative to the page, so it still works when the app is mounted under a prefix, where `spec_url` does not.
 
 ## Transform the document
 
