@@ -300,11 +300,11 @@ mod documented {
         struct Staff;
         impl<S: Sync> axum::extract::FromRequestParts<S> for Staff {
             type Rejection = StatusCode;
-            async fn from_request_parts(
+            fn from_request_parts(
                 _: &mut axum::http::request::Parts,
                 _: &S,
-            ) -> Result<Self, StatusCode> {
-                Ok(Self)
+            ) -> impl Future<Output = Result<Self, StatusCode>> + Send {
+                std::future::ready(Ok(Self))
             }
         }
         impl axum_autodoc::DocInput for Staff {

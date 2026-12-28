@@ -1497,9 +1497,10 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             docs_router = (hook.0)(docs_router);
         }
         let router = docs_router.without_v07_checks().merge(self.router);
-        let exported = exports
-            .into_iter()
-            .fold(Ok(()), |outcome, exports| outcome.and(exports.write()));
+        let mut exported = Ok(());
+        for exports in exports {
+            exported = exported.and(exports.write());
+        }
         let outcome = unserializable.or(conflict).map_or(exported, Err);
         (router.with_state(state), outcome)
     }
