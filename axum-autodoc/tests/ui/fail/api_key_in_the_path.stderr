@@ -1,0 +1,5 @@
+error[E0599]: no variant, associated function, or constant named `Path` found for enum `ApiKeyLocation` in the current scope
+ --> tests/ui/fail/api_key_in_the_path.rs:9:54
+  |
+9 |     const LOCATION: ApiKeyLocation = ApiKeyLocation::Path;
+  |                                                      ^^^^ variant, associated function, or constant not found in `ApiKeyLocation`

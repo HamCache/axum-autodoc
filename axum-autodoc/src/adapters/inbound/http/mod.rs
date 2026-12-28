@@ -1,7 +1,9 @@
+mod api_key;
 #[cfg(feature = "jwt")]
 mod auth;
 #[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
 mod body_check;
+mod cookies;
 #[cfg(feature = "extra")]
 mod extra;
 #[cfg(feature = "garde")]
@@ -43,6 +45,7 @@ mod router;
 #[cfg(autodoc_disabled)]
 mod disabled;
 
+pub use api_key::{ApiKey, ApiKeyAuth, ApiKeyLocation, ApiKeyRejection, api_key_matches};
 #[cfg(feature = "jwt")]
 pub use auth::Auth;
 #[cfg(feature = "garde")]

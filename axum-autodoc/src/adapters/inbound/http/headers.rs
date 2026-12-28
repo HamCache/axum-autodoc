@@ -1,13 +1,13 @@
 #[cfg(not(autodoc_disabled))]
 use super::DocContext;
 use super::DocInput;
+use super::cookies::cookie_pairs;
 #[cfg(not(autodoc_disabled))]
 use super::rejection::RequestRejection;
 use super::validated::InputRejection;
 use crate::adapters::outbound::validate;
 use crate::domain::MalformedRequest;
 use axum::extract::FromRequestParts;
-use axum::http::header::COOKIE;
 use axum::http::request::Parts;
 use garde::Validate;
 use schemars::JsonSchema;
@@ -367,13 +367,6 @@ where
     parse(&form_of(pairs.into_iter()), "headers").map(Headers)
 }
 
-fn unquoted(value: &str) -> &str {
-    value
-        .strip_prefix('"')
-        .and_then(|rest| rest.strip_suffix('"'))
-        .unwrap_or(value)
-}
-
 fn read_cookies<T>(parts: &Parts) -> Result<Cookies<T>, InputRejection>
 where
     T: DeserializeOwned + Validate,
@@ -381,22 +374,10 @@ where
 {
     let names = field_names::<T>();
     let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(names.len());
-    for header in parts.headers.get_all(COOKIE) {
-        let Ok(header) = std::str::from_utf8(header.as_bytes()) else {
-            continue;
-        };
-        for pair in header.split(';') {
-            let Some((name, value)) = pair.split_once('=') else {
-                continue;
-            };
-            let name = name.trim();
-            if !names.is_empty() && !names.contains(&name) {
-                continue;
-            }
-            if pairs.iter().any(|(seen, _)| *seen == name) {
-                continue;
-            }
-            pairs.push((name, unquoted(value.trim())));
+    for (name, value) in cookie_pairs(&parts.headers) {
+        let wanted = names.is_empty() || names.contains(&name);
+        if wanted && !pairs.iter().any(|(seen, _)| *seen == name) {
+            pairs.push((name, value));
         }
     }
     parse(&form_of(pairs.into_iter()), "cookies").map(Cookies)

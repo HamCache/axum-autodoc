@@ -310,6 +310,8 @@ jobs:
         env:
           JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
+      - name: api_key accepts and refuses keys
+        run: cargo run -p axum-autodoc --example api_key --features test-client
       - name: jwks follows a key rotation
         run: cargo run -p axum-autodoc --example jwks --features jwt,test-client
       - name: hello serves the docs page and the document

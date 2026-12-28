@@ -96,6 +96,8 @@ fn provider_keys(jwks: &JwkSet) -> Result<JwtKeys, InvalidJwks> {
 }
 ```
 
+On keys from `from_jwks`, an audience or issuer you set is also required: a token without the claim is refused. Some providers leave `aud` out of their access tokens (Amazon Cognito puts your app in `client_id` instead). For those, do not set an audience; add the claim to your `Claims` type and compare it in the handler, or every token is refused.
+
 **4. Put them in state behind a lock,** so they can be replaced while the service runs. `Auth<C>` calls `from_ref` on every request, and a clone of `JwtKeys` is one reference count, so the lock is held for a moment only:
 
 ```rust
@@ -133,7 +135,7 @@ impl FromRef<AppState> for JwtKeys {
 
 The lock is `std::sync::RwLock`.
 
-**5. Load the set again on a timer.** When a load fails or the set has no usable key, keep the keys you have, so an outage at the provider does not sign everybody out:
+**5. Load the set again on a timer.** When a load fails or the set has no usable key, keep the keys you have, so an outage at the provider does not sign everybody out. The time limit matters: without it, one connection that hangs would stop every later load:
 
 ```rust
 async fn keep_fresh<F>(keys: SharedKeys, every: Duration, load: impl Fn() -> F)
@@ -142,9 +144,10 @@ where
 {
     loop {
         tokio::time::sleep(every).await;
-        let loaded = match load().await {
-            Ok(jwks) => provider_keys(&jwks).map_err(Into::into),
-            Err(error) => Err(error),
+        let loaded = match tokio::time::timeout(Duration::from_secs(10), load()).await {
+            Ok(Ok(jwks)) => provider_keys(&jwks).map_err(Into::into),
+            Ok(Err(error)) => Err(error),
+            Err(too_slow) => Err(too_slow.into()),
         };
         match loaded {
             Ok(fresh) => keys.replace(fresh),
@@ -159,7 +162,10 @@ where
 <!-- unchecked -->
 ```rust
 let url = "https://auth.example.com/.well-known/jwks.json";
-let client = reqwest::Client::new();
+let client = reqwest::Client::builder()
+    .https_only(true)
+    .timeout(Duration::from_secs(10))
+    .build()?;
 let jwt = SharedKeys::new(provider_keys(&load_jwks(client.clone(), url).await?)?);
 tokio::spawn(keep_fresh(jwt.clone(), Duration::from_secs(600), move || {
     load_jwks(client.clone(), url)
@@ -168,7 +174,7 @@ tokio::spawn(keep_fresh(jwt.clone(), Duration::from_secs(600), move || {
 let app = ApiRouter::new().get("/me", me).finish(AppState { jwt });
 ```
 
-A token signed with a key you have not loaded yet is refused with `401`. Providers publish a new key some time before they sign with it, so choose an interval shorter than that time. A key the provider withdraws is accepted until your next load. Ten minutes is a common middle.
+A token signed with a key you have not loaded yet is refused with `401`. Providers publish a new key some time before they sign with it, so choose an interval shorter than that time. A key the provider withdraws is accepted until your next successful load. Ten minutes is a common middle. While loads keep failing you go on with the old keys, so raise an alert when that line appears in your log again and again.
 
 `examples/jwks.rs` runs steps 3 to 5 against a made-up provider that rotates its key:
 
@@ -196,7 +202,8 @@ These keys are skipped, and the rest of the set is used:
 - a key whose `use` is not `sig`, or whose `key_ops` does not list `verify`,
 - an unknown type or `alg`, or a curve other than P-256, P-384 and Ed25519,
 - a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
-- a key that lacks a member or does not decode.
+- an RSA key shorter than 2048 bits,
+- a key that lacks a member, does not decode or is not a point on its curve.
 
 To see what was kept, print the keys. The output has each `kid` and algorithm and no key material:
 
@@ -215,7 +222,7 @@ JwtKeys { keys: [(Some("2026-01"), RS256)], .. }
 
 ## Check who the token is for
 
-A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).
+A token is accepted only when its signature and algorithm match the key, `exp` is present and not more than 60 seconds past, `nbf` (when present) is not more than 60 seconds ahead, and `aud` and `iss` match any you set with `with_validation`. With keys of your own (`hs256`, `hmac` and the PEM constructors), a token that leaves `aud` or `iss` out passes even when you set one. To refuse it, add `validation.set_required_spec_claims(&["exp", "aud", "iss"]);`. Keys from [an identity provider](#keys-from-an-identity-provider) always require the ones you set. The 60 s leeway is one setting for `exp` and `nbf`. An HMAC secret should be at least 32 bytes for HS256, 48 for HS384 and 64 for HS512 (RFC 7518 section 3.2).
 
 A token whose `nbf` is in the future is refused. Before 0.3.5 it was accepted, and a malformed `nbf` claim is refused now too; both answer the usual `401` with `invalid token`. A token signed with another algorithm than the key's and one with no `exp` are refused as well, and so is one whose `aud` or `iss` does not match what you set.
 
@@ -269,12 +276,12 @@ async fn me(auth: Option<Auth<Claims>>) -> Json<Option<String>> {
 
 An operation's `security` is a list of alternatives: any one object in it is enough, and every scheme inside one object is needed. The list is decided once per operation, whatever the order of the handler's arguments:
 
-- **Required schemes go into one object.** A required input (`Auth<C>`, an extractor whose `describe` calls `cx.security_scheme` or `cx.require_security`), a route's `.detail(Detail::new().security(..))` and a group's `.guard(..)` each add their scheme to it. `Auth<C>` beside the `ApiKey` extractor below gives `[{ apiKeyAuth: [], bearerAuth: [] }]`: the request needs both.
+- **Required schemes go into one object.** A required input (`Auth<C>`, an extractor whose `describe` calls `cx.security_scheme` or `cx.require_security`), a route's `.detail(Detail::new().security(..))` and a group's `.guard(..)` each add their scheme to it. `Auth<C>` beside an API key extractor with the scheme `apiKeyAuth` gives `[{ apiKeyAuth: [], bearerAuth: [] }]`: the request needs both.
 - **`Either` sides and `Option` are alternatives.** Each side of an `Either`, and for an `Option<T>` both `T` and nothing, is a separate object, and the required schemes are added to every one of them. `Either<Auth<C>, ApiKey>` alone gives `[{ apiKeyAuth: [] }, { bearerAuth: [] }]`; with `.security("tenant")` on the route it gives `[{ apiKeyAuth: [], tenant: [] }, { bearerAuth: [], tenant: [] }]`.
 - **The anonymous `{}` is left only when nothing is required.** An alternative that needs no security holds just the required schemes, so `Option<Auth<C>>` alone gives `[{}, { bearerAuth: [] }]`, and with `.security("apiKeyAuth")` on the route `[{ apiKeyAuth: [] }, { apiKeyAuth: [], bearerAuth: [] }]`.
 - **Order.** Objects with fewer schemes come first, then by scheme name, and a duplicate is dropped.
 
-An `Either` input, with `ApiKey` the extractor of [API keys](#api-keys):
+An `Either` input, with `ApiKey` the hand-written extractor of [the last section](#write-the-extractor-yourself):
 
 ```rust
 async fn either_auth(_auth: Either<Auth<Claims>, ApiKey>) -> &'static str {
@@ -350,7 +357,151 @@ Nothing here validates an OAuth2 or OpenID Connect token: the schemes describe y
 
 ## API keys
 
-`Auth<C>` documents a bearer scheme. For a key in a header, a query parameter or a cookie, write the extractor and declare the scheme in its `DocInput`:
+`ApiKey<T>` reads a key from a header, a query parameter or a cookie, checks it with your code and gives the handler the caller it belongs to. It needs no feature.
+
+**1. Say who a key belongs to.** Implement `ApiKeyAuth` for the type that stands for the caller. This one has a single key, set in the configuration:
+
+```rust
+#[derive(Clone)]
+struct PartnerKey(String);
+
+struct Partner;
+
+impl ApiKeyAuth for Partner {
+    type State = PartnerKey;
+    const SCHEME: &'static str = "partnerKey";
+    const NAME: &'static str = "x-api-key";
+    const LOCATION: ApiKeyLocation = ApiKeyLocation::Header;
+
+    async fn verify(key: &str, expected: &PartnerKey) -> axum::response::Result<Option<Self>> {
+        Ok(api_key_matches(key, &expected.0).then_some(Self))
+    }
+}
+```
+
+| Item | What to put there |
+| ---- | ----------------- |
+| `State` | what `verify` needs. It is taken from the router's state with `FromRef`, so it can be a part of the state or, when the state is `Clone`, the state itself |
+| `SCHEME` | the name of the scheme in the document. Give each type its own name: when two share one, the document keeps only the first and is wrong for the second |
+| `NAME` | the name of the header, parameter or cookie. A header name matches in any letter case; the other two must match exactly |
+| `LOCATION` | `ApiKeyLocation::Header`, `Query` or `Cookie`. `Header` is the safest: a query string is often written to access logs, and a browser sends a cookie on its own, so routes that change something need protection against cross-site requests too |
+| `verify` | `Ok(Some(caller))` lets the request in, `Ok(None)` answers `401`, and an `Err` is sent as it is |
+
+**2. Give the router the state `verify` reads:**
+
+```rust
+impl FromRef<AppState> for PartnerKey {
+    fn from_ref(state: &AppState) -> Self {
+        state.partner.clone()
+    }
+}
+```
+
+**3. Take the key in a handler:**
+
+```rust
+#[api(summary = "The report for partners")]
+async fn report(ApiKey(_partner): ApiKey<Partner>) -> &'static str {
+    "the report"
+}
+```
+
+A client sends it as `curl -H 'x-api-key: partner-secret' http://localhost:3000/report`.
+
+### One key per customer
+
+When every customer has a key, `verify` looks the key up, and the handler gets the customer. If the store can fail, answer with an error status through `?`, so an outage does not look like a wrong key:
+
+```rust
+#[derive(Clone)]
+struct Customer {
+    name: String,
+}
+
+#[derive(Clone)]
+struct CustomerKeys(Arc<RwLock<HashMap<String, Customer>>>);
+
+impl ApiKeyAuth for Customer {
+    type State = CustomerKeys;
+    const SCHEME: &'static str = "customerKey";
+    const NAME: &'static str = "x-customer-key";
+    const LOCATION: ApiKeyLocation = ApiKeyLocation::Header;
+
+    async fn verify(key: &str, keys: &CustomerKeys) -> axum::response::Result<Option<Self>> {
+        let keys = keys
+            .0
+            .read()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        Ok(keys.get(key).cloned())
+    }
+}
+```
+
+The crate cannot see which errors `verify` returns, so document that status on the route:
+
+```rust
+#[api(summary = "Who am I", response(503, "The key store is down"))]
+async fn me(ApiKey(customer): ApiKey<Customer>) -> Json<String> {
+    Json(customer.name)
+}
+```
+
+In a database, store a SHA-256 hash of each key and look up the hash of the key you were given. A stolen copy of the table then holds no usable key. A fast hash is enough because an API key is long and random; it is not enough for a password.
+
+### Optional keys
+
+`Option<ApiKey<T>>` serves callers with and without a key:
+
+```rust
+#[api(summary = "The price list", response(503, "The key store is down"))]
+async fn prices(customer: Option<ApiKey<Customer>>) -> String {
+    match customer {
+        Some(ApiKey(customer)) => format!("prices for {}", customer.name),
+        None => "public prices".to_string(),
+    }
+}
+```
+
+| Request | `ApiKey<T>` | `Option<ApiKey<T>>` |
+| ------- | :---------: | :-----------------: |
+| a key `verify` accepts | the caller | `Some(caller)` |
+| no key | `401` missing credentials | `None` |
+| a wrong or empty key, or one that is not text | `401` invalid API key | `401` invalid API key |
+| `verify` returns `Err` | that answer | that answer |
+
+When a request carries the key twice, the first one counts. `verify` is never called with an empty key.
+
+### What a refused caller and the document see
+
+A `401` has the same [`RequestRejection`](/guide/error-responses#the-400-and-401-body) body as `Auth<C>`, and never repeats the key. It has no `WWW-Authenticate: Bearer` header, because a bearer token would not help:
+
+```json
+{ "error": "unauthorized", "issues": [{ "path": "", "message": "invalid API key" }] }
+```
+
+The scheme is written under `components.securitySchemes`, and each route that takes the key requires it:
+
+```json
+{ "partnerKey": { "type": "apiKey", "name": "x-api-key", "in": "header" } }
+```
+
+`ApiKey<T>` combines with `Auth<C>`, `Option` and `Either` as [above](#how-security-requirements-combine): two required keys in one handler are both needed.
+
+### Comparing keys
+
+Compare a key with `api_key_matches(given, expected)`, not `==`. `==` stops at the first wrong byte, and the time it takes can tell an attacker how much of a guess was right. `api_key_matches` takes the same time for every wrong key of the right length. An empty `expected` matches nothing, so a key you forgot to configure lets nobody in.
+
+Do not write the key to a log, and do not derive `Debug` on a type that holds it.
+
+`examples/api_key.rs` has all of this and calls each route with a right, a wrong and no key:
+
+```bash
+cargo run -p axum-autodoc --example api_key --features test-client
+```
+
+### Write the extractor yourself
+
+For a key that `ApiKeyAuth` cannot describe, such as one split over two headers, write the extractor and declare the scheme in its `DocInput`. This is the same check by hand:
 
 ```rust
 struct ApiKey;

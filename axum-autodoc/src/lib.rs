@@ -101,9 +101,9 @@ mod domain;
 #[cfg(feature = "extra")]
 pub use adapters::inbound::http::DocTypedHandler;
 pub use adapters::inbound::http::{
-    ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
-    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,
-    SwaggerRenderer,
+    ApiKey, ApiKeyAuth, ApiKeyLocation, ApiRouter, Created, Detail, DocContext, DocError,
+    DocHandler, DocInput, DocOutput, Documented, OpenApi, Provider, RejectionKind, RequestIssue,
+    RequestRejection, ScalarRenderer, Status, SwaggerRenderer, api_key_matches,
 };
 pub use domain::{DocsPage, DocsRenderer, Method, OpenApiVersion, SecurityScheme};
 
@@ -166,9 +166,9 @@ pub mod routing {
 
 pub mod error {
     //! The error types the crate returns or answers requests with.
-    pub use crate::adapters::inbound::http::FinishError;
     #[cfg(feature = "ws")]
     pub use crate::adapters::inbound::http::SocketError;
+    pub use crate::adapters::inbound::http::{ApiKeyRejection, FinishError};
     #[cfg(feature = "garde")]
     pub use crate::adapters::inbound::http::{BodyRejection, InputRejection};
     #[cfg(feature = "jwt")]

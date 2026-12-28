@@ -1,6 +1,6 @@
 ---
 title: "axum-autodoc examples: run commands, ports and what each one shows"
-description: "An index of the sixteen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
+description: "An index of the seventeen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
 ---
 
 # Examples
@@ -28,6 +28,7 @@ cargo run -p axum-autodoc --example hello
 | `inputs`       | `cargo run -p axum-autodoc --example inputs --features extra,multipart`          | 3008  | axum's and axum-extra's extractors, raw bodies, `Either` and your own rejection |
 | `mounted`      | `cargo run -p axum-autodoc --example mounted`                                    | 3009  | an API nested under `/api` in a plain axum router; its docs page is at `/api/openapi` |
 | `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
+| `api_key`      | `cargo run -p axum-autodoc --example api_key --features test-client`                | none  | API keys in a header: one key from the configuration, one key per customer and an optional key, each called with a right, a wrong and no key |
 | `jwks`         | `cargo run -p axum-autodoc --example jwks --features jwt,test-client`               | none  | a service that takes its keys from an identity provider's JWKS and follows a key rotation without a restart; it prints the keys before and after and exits |
 | `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |
 | `check_bodies` | `cargo run -p axum-autodoc --example check_bodies --features check-bodies`           | none  | the test client finding a JSON body that does not match its schema: it prints the message and exits |
@@ -40,7 +41,7 @@ cargo run -p axum-autodoc --example hello
 
 - **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
 - **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads four environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it), `OPENAPI_VERSION` (the OpenAPI version of the document, default 3.2.0) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
-- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`, and `jwks` for an identity provider), [checking response bodies](/guide/testing#check-the-bodies-too) (`check_bodies`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`), [serving under a prefix](/guide/documentation-page#under-a-prefix) (`mounted`), [upgrading from 0.3](/guide/upgrading-from-0-3) (`upgrading`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
+- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`, `jwks` for an identity provider, `api_key` for API keys), [checking response bodies](/guide/testing#check-the-bodies-too) (`check_bodies`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`), [serving under a prefix](/guide/documentation-page#under-a-prefix) (`mounted`), [upgrading from 0.3](/guide/upgrading-from-0-3) (`upgrading`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
 - **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
 
 ## What a run looks like
