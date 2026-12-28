@@ -16,13 +16,16 @@ The crate declares the lowest version of each dependency it is built and tested 
 | `axum` | 0.8.4 | `Router::reset_fallback` first appears in 0.8.4, and `ApiRouter::reset_fallback` calls it |
 | `axum-extra` | 0.12, with its `routing` feature | axum-extra 0.12.0 to 0.12.2 do not build without `routing`, so the `extra` feature turns it on |
 | `tower` | 0.5.2 | with the `test-client` feature |
+| `jsonschema` | 0.68 | with the `check-bodies` feature, without its default features |
 | `tower-layer`, `tower-service` | 0.3.3 | |
 | `serde` | 1.0.228 | |
 | `serde_json` | 1.0.127 | |
 | `bytes` | 1.9.0 | |
 | `thiserror` | 2.0.7 | |
+| `subtle` | 2.6 | compares API keys in constant time |
 | `jsonwebtoken` | 12 | with the `jwt` feature |
 | `garde` | 0.23 | with the `garde` feature |
+| `validator` | 0.21 | with the `validator` feature |
 | `syn` | 3.0.10 | in `axum-autodoc-macros` |
 | `proc-macro2` | 1.0.91 | in `axum-autodoc-macros` |
 | `quote` | 1.0.35 | in `axum-autodoc-macros` |
@@ -39,7 +42,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 Turn on the `extra` feature to document the axum-extra 0.12 extractors and responses. axum-autodoc enables axum-extra's `typed-header`, `cookie`, `cookie-signed`, `cookie-private`, `query`, `form`, `with-rejection`, `json-lines`, `erased-json`, `attachment` and `typed-routing` features itself.
 
 ```toml
-axum-autodoc = { version = "0.3", features = ["extra"] }
+axum-autodoc = { version = "0.4", features = ["extra"] }
 ```
 
 A handler returns an axum-extra type like any other response:
@@ -74,7 +77,7 @@ The document is OpenAPI 3.2.0. `.spec_version(OpenApiVersion::V3_1)` writes 3.1.
     }
 ```
 
-It reads `3.0`, `3.1` and `3.2`, with or without a third number, and any other text is an `error::UnknownOpenApiVersion`. The third number is not kept: `3.1.1` is read as `V3_1` and written as `3.1.0`. If a consumer needs another one, set it in a [`transform`](/guide/documentation-page#transform-the-document). `OpenApi::openapi_version`, which takes a string, is deprecated ([Upgrading](/guide/upgrading#what-0-4-0-removes)).
+It reads `3.0`, `3.1` and `3.2`, with or without a third number, and any other text is an `error::UnknownOpenApiVersion`. The third number is not kept: `3.1.1` is read as `V3_1` and written as `3.1.0`. If a consumer needs another one, set it in a [`transform`](/guide/documentation-page#transform-the-document). 0.4 removed `OpenApi::openapi_version`, which took a string ([Upgrading from 0.3](/guide/upgrading-from-0-3#openapi-openapi-version)).
 
 | Output                                         | 3.2              | 3.1                  | 3.0                        |
 | ---------------------------------------------- | ---------------- | -------------------- | -------------------------- |

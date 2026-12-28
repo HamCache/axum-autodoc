@@ -235,11 +235,6 @@ async fn out_created() -> Created<User> {
     Created(user().0)
 }
 
-#[allow(deprecated)]
-async fn out_crate_no_content() -> axum_autodoc::NoContent {
-    axum_autodoc::NoContent
-}
-
 async fn out_form() -> axum::Form<User> {
     axum::Form(user().0)
 }
@@ -999,14 +994,6 @@ fn core_rows() -> Vec<Row> {
             case: "created",
             status: 201,
             api: || ApiRouter::new().get("/x", out_created),
-            request: || get("/x"),
-            truth: Truth::Documented,
-        },
-        Row {
-            name: "NoContent",
-            case: "crate-no-content",
-            status: 204,
-            api: || ApiRouter::new().get("/x", out_crate_no_content),
             request: || get("/x"),
             truth: Truth::Documented,
         },
@@ -2117,6 +2104,10 @@ fn check(row: &Row) -> Result<(), String> {
 }
 
 fn run(row: &Row) -> Result<(), String> {
+    run_with(row, check)
+}
+
+fn run_with(row: &Row, check: fn(&Row) -> Result<(), String>) -> Result<(), String> {
     let outcome = std::thread::scope(|scope| {
         std::thread::Builder::new()
             .name(row.case.to_string())
@@ -2133,6 +2124,48 @@ fn run(row: &Row) -> Result<(), String> {
         Err(message)
     });
     result.map_err(|error| format!("{} ({}): {error}", row.name, row.case))
+}
+
+#[cfg(feature = "check-bodies")]
+fn check_body(row: &Row) -> Result<(), String> {
+    let (parts, body) = (row.request)().into_parts();
+    let client = (row.api)().test_client(()).check_bodies();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let reply = runtime.block_on(async {
+        let body = axum::body::to_bytes(body, usize::MAX).await.ok()?;
+        let mut request = client.request(parts.method, &parts.uri.to_string());
+        if !body.is_empty() {
+            request = request.bytes(body);
+        }
+        for (name, value) in &parts.headers {
+            request = request.header(name.as_str(), value.to_str().unwrap());
+        }
+        Some(request.send().await)
+    });
+    let Some(reply) = reply else {
+        assert_eq!(row.case, "multipart-error-stream-failed");
+        return Ok(());
+    };
+    if reply.status().as_u16() == row.status {
+        Ok(())
+    } else {
+        Err(format!("axum sent {}, not {}", reply.status(), row.status))
+    }
+}
+
+#[cfg(feature = "check-bodies")]
+#[test]
+fn every_json_body_matches_the_schema_documented_for_it() {
+    let failures: Vec<String> = rows()
+        .iter()
+        .filter(|row| matches!(row.truth, Truth::Documented))
+        .filter_map(|row| run_with(row, check_body).err())
+        .collect();
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 const FINDINGS: &[&str] = &["body", "response-error", "error-response-error"];

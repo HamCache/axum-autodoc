@@ -1,0 +1,21 @@
+[package]
+name = "upgrade-to-0-4"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "upgrade"
+path = "../main.rs"
+
+[dependencies]
+axum = "0.8"
+axum-autodoc = { path = "../../../axum-autodoc", features = ["default", "extra", "macros", "garde", "jwt", "multipart", "sse", "test-client", "ts", "ws"] }
+axum-extra = { version = "0.12", features = ["typed-routing"] }
+futures-util = "0.3"
+garde = { version = "0.23", features = ["derive"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }

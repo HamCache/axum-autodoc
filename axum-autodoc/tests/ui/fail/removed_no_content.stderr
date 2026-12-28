@@ -1,0 +1,13 @@
+error[E0432]: unresolved import `axum_autodoc::NoContent`
+ --> tests/ui/fail/removed_no_content.rs:1:5
+  |
+1 | use axum_autodoc::NoContent;
+  |     ^^^^^^^^^^^^^^---------
+  |                   |
+  |                   no `NoContent` in the root
+  |
+help: a similar name exists in the module
+  |
+1 - use axum_autodoc::NoContent;
+1 + use axum_autodoc::DocContext;
+  |

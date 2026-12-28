@@ -56,6 +56,10 @@ _Avoid_: endpoint (the code's `Endpoint` type), published operation
 An operation's `operationId`: the handler's function name with generic arguments stripped, deduplicated across modules; an explicit `operation_id` always wins.
 _Avoid_: handler name, route name
 
+**Webhook**:
+A request the API sends to its users' servers, documented with `ApiRouter::webhook`: a `POST` with a name instead of a path. Written under `webhooks` in a 3.1 or 3.2 document; the crate neither serves nor sends it.
+_Avoid_: callback, event route
+
 **Inference**:
 Reading an operation's parameters, body, responses and security from the handler's signature, so nothing is said twice. A handler whose argument or return type cannot describe itself does not compile.
 _Avoid_: generation, reflection
@@ -102,11 +106,11 @@ What every `describe` receives, through which an input, output or typed error ad
 _Avoid_: doc builder
 
 **Validated extractor**:
-`Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation, then calls the handler, answering failures with a request rejection.
+`Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation (or validator's, for the ones in `with_validator`), then calls the handler, answering failures with a request rejection.
 _Avoid_: garde extractor, typed extractor
 
 **Request rejection**:
-The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors and `Auth` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document.
+The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors, `Auth` and `ApiKey` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document.
 _Avoid_: validation error (that is one kind only)
 
 **axum rejection**:
@@ -124,7 +128,7 @@ The keys `Auth` verifies with and `sign` issues with: HMAC, asymmetric, or verif
 _Avoid_: JWT secret (only HMAC keys are secrets)
 
 **Security scheme**:
-A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth`; others are declared with `SecurityScheme`.
+A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth` and the scheme of an `ApiKeyAuth` type by `ApiKey`; others are declared with `SecurityScheme`.
 _Avoid_: auth scheme
 
 **Security requirement**:
@@ -138,7 +142,7 @@ The `OpenApi` value passed to `ApiRouter::openapi(..)`: the document's info, ser
 _Avoid_: config, settings
 
 **Docs routes**:
-The three routes `finish` adds: the docs page, the spec path and the client.
+The three routes `finish` adds for each document: the docs page, the spec path and the client.
 _Avoid_: openapi routes, internal routes, documentation routes
 
 **Docs page**:
@@ -158,15 +162,15 @@ The TypeScript source the crate generates from the document, served at `/client.
 _Avoid_: SDK, Eden (Eden is Elysia's client the generated one imitates)
 
 **Export**:
-Writing an artifact to a file when the router is finished, in debug builds only: the client with `export_ts`. A failure is printed by `finish` or returned by `try_finish`.
+Writing an artifact to a file when the router is finished, in debug builds only unless `export_in_release(true)`: the client with `export_ts` or the document with `export_spec`. A failure is printed by `finish` or returned by `try_finish`.
 _Avoid_: codegen, generate
 
 **Test client**:
-The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document.
+The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document and, after `check_bodies()`, with a JSON body that does not match its schema.
 _Avoid_: client (that is the generated TypeScript client)
 
 **Disabled build**:
-A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation and `Auth` still run, and only the APIs that read the document are missing.
+A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation, `Auth` and `ApiKey` still run, and only the APIs that read the document are missing.
 _Avoid_: disabled docs (that is the run-time `OpenApi::enabled(false)`, which only turns the docs routes off), compiled out
 
 ## Relationships
@@ -174,7 +178,7 @@ _Avoid_: disabled docs (that is the run-time `OpenApi::enabled(false)`, which on
 - An **ApiRouter** holds **documented routes**, **served-only routes** and **groups**; **finish** adds the **docs routes**.
 - Each **documented route** yields one **operation** per method, built by **inference** from its **inputs**, **output** and **typed error**, plus its **route details**.
 - A **hidden route** and an **excluded route** are served but have no **operation** in the **document**.
-- **Validated extractors** and **Auth** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
+- **Validated extractors**, **Auth** and **ApiKey** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
 
 ## Flagged ambiguities
 

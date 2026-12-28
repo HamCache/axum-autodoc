@@ -16,6 +16,7 @@ Every extractor and return type in a handler signature describes itself. This pa
 | `Query<T>` (axum or validated)          | query parameters with `required` taken from the schema, plus `400`  |
 | `Body<T>`, `Query<T>`, `Params<T>`      | `400` (and `413`, `415` for bodies) with `RequestRejection`         |
 | `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` and `401` |
+| `ApiKey<T>` / `Option<ApiKey<T>>`       | the `apiKey` security scheme `T` names, `security` and `401` |
 | `Headers<T>` / `Cookies<T>`             | one `header` or `cookie` parameter per field, plus `400`; header names match in any case ([Validation](/guide/validation#headers-and-cookies)) |
 | `Upload<T>`                             | a `multipart/form-data` body, `File` fields as binary strings, plus `400`, `413`, `415` ([Uploads](/guide/uploads)) |
 | `Multipart`, `WebSocketUpgrade`         | a `multipart/form-data` object body, a `101` response |
@@ -29,7 +30,7 @@ Path parameters always match the route template: every `{name}` segment is docum
 
 | In the signature                        | In the document                                   |
 | --------------------------------------- | ------------------------------------------------- |
-| `Json<T>` / `Created<T>` / axum's `NoContent` | `200` / `201` / `204`                       |
+| `Json<T>` / `Created<T>` / `axum::response::NoContent` | `200` / `201` / `204`              |
 | `Form<T>`                               | `200` as `application/x-www-form-urlencoded` with `T`'s schema |
 | `impl IntoResponse`                     | what `#[api(response(.., body = ..))]` names, see below |
 | `Status<201, T>`                        | the responses of `T`, with its success status moved to `201` |
@@ -320,7 +321,7 @@ async fn matched(path: MatchedPath, original: OriginalUri) -> String {
 | `ErasedJson`                           | `200` as `application/json` with an open schema, plus a `500` as plain text |
 | `Attachment<T>`                        | as `T`                                                       |
 | `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it), and the description of a shared status is the last side's non-empty one |
-| `axum::response::NoContent`            | `204` with no content and no `content-type`, as the crate's own `NoContent` does. The crate's type is deprecated in favor of axum's |
+| `axum::response::NoContent`            | `204` with no content and no `content-type`                  |
 | `JavaScript<T>`                        | what `T` documents with every content type replaced by `application/javascript`, a string body (feature `extra`) |
 | `Css<T>`                               | what `T` documents with every content type replaced by `text/css`, a string body (feature `extra`) |
 | `Wasm<T>`                              | what `T` documents with every content type replaced by `application/wasm`, a binary string body (feature `extra`) |

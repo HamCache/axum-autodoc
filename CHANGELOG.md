@@ -6,6 +6,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on this version with no edit, and serves the same OpenAPI document and TypeScript client. The exceptions are code that hides the warning with `allow(deprecated)` or sits in a doc comment, a build that denies warnings and calls `route_method`, which this version deprecates, and `use axum_autodoc::*` beside another `*` import that has one of the new root names. The document differs only where `exclude_tags` now finds a tag that an extractor or a return type adds (under Fixed). [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3) has the code before and after for each item below.
+
+### Added
+
+- `TestClient::check_bodies()`, behind the new `check-bodies` feature: `send` panics when a JSON response body does not match the schema documented for its status. It is off until you call it, and `test-client` alone compiles nothing new. [Testing](https://axum-autodoc.hamcache.work/guide/testing#check-the-bodies-too) says what is checked and what is not.
+- The module `axum_autodoc::with_validator`, behind the new `validator` feature: `Body`, `Query`, `Params`, `Headers`, `Cookies` and `Upload` for types that derive `Validate` from the `validator` crate, with the same answers and documentation as the garde ones. [Validation](https://axum-autodoc.hamcache.work/guide/validation#with-the-validator-crate) shows what each rule says and which ones the document has.
+- `ApiRouter::add_openapi(openapi, protect)` serves one more document of the same routes, with its own paths, filters, page, client, exports and protection, such as an internal reference beside a public one. See [More than one document](https://axum-autodoc.hamcache.work/guide/documentation-page#more-than-one-document).
+- `ApiRouter::webhook::<T>(name, detail)` documents a request your API sends, under `webhooks` in a 3.1 or 3.2 document, and the TypeScript client exports its payload type. `Document` has a `webhooks` field, and a name used twice is `FinishError::WebhookConflict`. See [Webhooks](https://axum-autodoc.hamcache.work/guide/webhooks).
+- `ApiKey<T>`, an extractor for an API key in a header, a query parameter or a cookie, with the trait `ApiKeyAuth` that names the key and checks it, `ApiKeyLocation`, `api_key_matches` for a comparison in constant time, and `axum_autodoc::error::ApiKeyRejection`. It documents its own security scheme and the `401`. [Authentication](https://axum-autodoc.hamcache.work/guide/auth#api-keys) has the steps.
+- `JwtKeys::from_jwks(&JwkSet)`: verify-only keys from the JWKS an identity provider publishes. The key is chosen by the token's `kid` and the algorithm comes from the key. A set it cannot use gives the new `axum_autodoc::error::InvalidJwks`. [Authentication](https://axum-autodoc.hamcache.work/guide/auth#keys-from-an-identity-provider) shows how to load the set and follow a key rotation.
+- `From<Method> for MethodFilter`, for a route whose method is chosen at run time: `.route("/webhook", routing::on(method.into(), handler))`.
+- An `upgrading` example with the code to write in place of each removed item.
+
+### Deprecated
+
+- `ApiRouter::route_method(method, path, handler)`: use `.get(path, handler)` and its siblings, or `.route(path, routing::on(method.into(), handler))` when the method is a value at run time. It is removed in 0.5.0.
+
+### Changed
+
+- `FinishError::RouteConflict` reads "documentation route /openapi/json is also used by another route", because the other route can now be one of a second document. `finish` prints the same text.
+
+### Fixed
+
+- A layer given to `map_docs` no longer answers for paths your app does not have. An app that protected its docs with a login answered `401` to every unknown path, where it now answers its own `404`.
+- With garde, a failed rule on a field named after a Rust keyword, such as `r#type`, has the path `type`, as the client sends it. It was `r#type`.
+- `exclude_tags` also reads a tag that an extractor or a return type adds with `cx.operation().add_tag(..)`. Such a route stayed in the document.
+
+### Removed
+
+- `OpenApi::openapi_version`, deprecated since 0.3.6: use `spec_version` with an `OpenApiVersion`. Set another number, such as `3.1.1`, in a `transform`.
+- `axum_autodoc::NoContent`, deprecated since 0.3.6: use `axum::response::NoContent`. axum's type does not implement `PartialEq`, `Eq` or `Default`.
+- `Operation::has_tag`, deprecated since 0.3.1: read the `tags` field.
+- `Parameter::describe`, deprecated since 0.3.1: set the `description` field.
+- `Method::accepts_body`, deprecated since 0.3.1: write the `matches!` yourself.
+- `Documented::into_inner`, deprecated since 0.3.1: use the response before you wrap it, or call `into_response`.
+
 ## [0.3.6] - 2026-12-28
 
 A patch release: the docs page finds its document when the app is mounted under a prefix, the OpenAPI version is an enum, and two items that 0.4.0 removes are deprecated. No public item is removed or renamed, and code written for 0.3.5 compiles with deprecation warnings at most. Every generated OpenAPI document and TypeScript client is byte-identical to 0.3.5's.
@@ -300,7 +338,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/HamCache/axum-autodoc/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4

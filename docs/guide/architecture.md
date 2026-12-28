@@ -8,7 +8,7 @@ description: "How the axum-autodoc crate is organised as a hexagon: a typed Open
 axum-autodoc is one library crate built as a hexagon, plus `axum-autodoc-macros`, the proc-macro crate behind `#[api]`, `#[api_impl]` and `#[derive(DocError)]` that the `macros` feature turns on. Dependencies of the library point inward:
 
 ```text
-adapters (axum, schemars, serde_json, garde, jsonwebtoken, Scalar, Swagger UI, TypeScript, fs)
+adapters (axum, schemars, serde_json, garde, validator, jsonwebtoken, Scalar, Swagger UI, TypeScript, fs)
    ↓
 application (document assembly, publishing, authentication)
    ↓
@@ -23,7 +23,7 @@ A typed OpenAPI 3.2 model, the value objects around it (methods, route paths, op
 
 The use cases:
 
-- **Document assembly** filters excluded routes, assigns and deduplicates operation ids, reconciles path parameters, collects security schemes and tags, and keeps only the schemas that published operations reach.
+- **Document assembly** runs once for each document the app serves. It filters excluded routes, places webhooks, assigns and deduplicates operation ids, reconciles path parameters, collects security schemes and tags, and keeps only the schemas that published operations and webhooks reach.
 - **Publishing** serializes the document and renders the reference page and the TypeScript client.
 - **Authentication** turns a bearer token into claims through a verifier port.
 
@@ -32,13 +32,13 @@ The use cases:
 | Direction | Adapter                                                              |
 | --------- | -------------------------------------------------------------------- |
 | inbound   | axum: `ApiRouter`, the method routers of `routing`, extractors, `DocContext`, `#[api]` metadata |
-| outbound  | schemars schemas, serde_json serializer, Scalar and Swagger UI pages, TypeScript client, `jsonwebtoken` verifier, garde validation, file writer |
+| outbound  | schemars schemas, serde_json serializer, Scalar and Swagger UI pages, TypeScript client, `jsonwebtoken` verifier, garde and validator validation, file writer |
 
 Renderers, serializers, token verifiers and file writers are ports, so each can be swapped or tested with a mock.
 
 ## Public surface
 
-Only the root items and the modules `axum_autodoc::openapi`, `axum_autodoc::routing` and `axum_autodoc::error` are public. Everything else is private, so internals can change without a breaking release. Full API docs are on [docs.rs](https://docs.rs/axum-autodoc).
+Only the root items and the modules `axum_autodoc::openapi`, `axum_autodoc::routing`, `axum_autodoc::error` and `axum_autodoc::with_validator` are public. Everything else is private, so internals can change without a breaking release. Full API docs are on [docs.rs](https://docs.rs/axum-autodoc).
 
 ## Quality gates
 

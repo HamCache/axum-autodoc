@@ -115,9 +115,9 @@ fn default_response_and_websocket_operations_render() {
 #[test]
 fn client_skips_connect_and_trace_operations() {
     let router: ApiRouter<()> = ApiRouter::new()
-        .route_method(Method::Get, "/pets/{id}", find_pet)
-        .route_method(Method::Connect, "/tunnel", find_pet)
-        .route_method(Method::Trace, "/t", find_pet);
+        .get("/pets/{id}", find_pet)
+        .connect("/tunnel", find_pet)
+        .trace("/t", find_pet);
     let document = common::document(&router);
     let methods: Vec<Method> = document
         .operations()

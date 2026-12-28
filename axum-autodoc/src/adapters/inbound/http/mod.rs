@@ -1,11 +1,17 @@
+mod api_key;
 #[cfg(feature = "jwt")]
 mod auth;
+#[cfg(all(feature = "check-bodies", not(autodoc_disabled)))]
+mod body_check;
+mod cookies;
 #[cfg(feature = "extra")]
 mod extra;
-#[cfg(feature = "garde")]
-mod headers;
+#[cfg(any(feature = "garde", feature = "validator"))]
+mod header_fields;
 #[cfg(feature = "multipart")]
 mod multipart;
+#[cfg(any(feature = "garde", feature = "validator"))]
+mod reading;
 mod rejection;
 mod responses;
 pub(crate) mod routing;
@@ -18,6 +24,8 @@ mod test_client;
 mod typed_routing;
 #[cfg(feature = "garde")]
 mod validated;
+#[cfg(feature = "validator")]
+pub mod with_validator;
 #[cfg(feature = "ws")]
 mod ws;
 
@@ -41,23 +49,24 @@ mod router;
 #[cfg(autodoc_disabled)]
 mod disabled;
 
+pub use api_key::{ApiKey, ApiKeyAuth, ApiKeyLocation, ApiKeyRejection, api_key_matches};
 #[cfg(feature = "jwt")]
 pub use auth::Auth;
-#[cfg(feature = "garde")]
-pub use headers::{Cookies, Headers};
 #[cfg(feature = "multipart")]
-pub use multipart::{File, Upload};
+pub use multipart::File;
+#[cfg(any(feature = "garde", feature = "validator"))]
+pub use reading::{BodyRejection, InputRejection};
 pub use rejection::{RejectionKind, RequestIssue, RequestRejection};
 pub use responses::Created;
-#[allow(deprecated)]
-pub use responses::NoContent;
 #[cfg(feature = "sse")]
 pub use sse::EventStream;
 pub use status::Status;
 #[cfg(feature = "test-client")]
 pub use test_client::{TestClient, TestRequest, TestResponse};
+#[cfg(feature = "multipart")]
+pub use validated::Upload;
 #[cfg(feature = "garde")]
-pub use validated::{Body, BodyRejection, InputRejection, Params, Query};
+pub use validated::{Body, Cookies, Headers, Params, Query};
 #[cfg(feature = "ws")]
 pub use ws::{Socket, SocketConnection, SocketError, SocketUpgrade};
 

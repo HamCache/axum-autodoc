@@ -1,0 +1,35 @@
+error[E0599]: no method named `openapi_version` found for struct `OpenApi` in the current scope
+ --> tests/ui/fail/removed_methods.rs:5:28
+  |
+5 |     let _ = OpenApi::new().openapi_version("3.1.0");
+  |                            ^^^^^^^^^^^^^^^
+  |
+help: there is a method `spec_version` with a similar name
+  |
+5 -     let _ = OpenApi::new().openapi_version("3.1.0");
+5 +     let _ = OpenApi::new().spec_version("3.1.0");
+  |
+
+error[E0599]: no method named `accepts_body` found for enum `Method` in the current scope
+ --> tests/ui/fail/removed_methods.rs:6:26
+  |
+6 |     let _ = Method::Post.accepts_body();
+  |                          ^^^^^^^^^^^^ method not found in `Method`
+
+error[E0599]: no method named `into_inner` found for struct `Documented<R, D>` in the current scope
+ --> tests/ui/fail/removed_methods.rs:7:49
+  |
+7 |     let _ = Documented::<&str, &str>::new("ok").into_inner();
+  |                                                 ^^^^^^^^^^ method not found in `Documented<&str, &str>`
+
+error[E0599]: no method named `has_tag` found for reference `&Operation` in the current scope
+  --> tests/ui/fail/removed_methods.rs:11:15
+   |
+11 |     operation.has_tag("Users")
+   |               ^^^^^^^ method not found in `&Operation`
+
+error[E0599]: no method named `describe` found for struct `Parameter` in the current scope
+  --> tests/ui/fail/removed_methods.rs:15:15
+   |
+15 |     parameter.describe("The user's id")
+   |               ^^^^^^^^ method not found in `Parameter`

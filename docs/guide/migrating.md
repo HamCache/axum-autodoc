@@ -102,7 +102,7 @@ aide builds its schemas with schemars, so the `JsonSchema` derives stay. axum-au
 - **The default OpenAPI version is 3.2.0.** utoipa writes 3.1. If a consumer needs 3.1, set `.spec_version(OpenApiVersion::V3_1)` and the document stays 3.1 ([Compatibility](/guide/compatibility#openapi-versions)).
 - **A handler that does not compile.** axum-autodoc refuses a route it cannot describe; an attribute-based library documents what the attribute says, whatever the signature. Each error has a fix ([Troubleshooting](/guide/troubleshooting)).
 - **Request and response schemas are separate.** A type whose serialized and deserialized shapes differ is published twice, the request side as `…Input` ([What gets inferred](/guide/inference)).
-- **Validation comes from the same types.** With `garde`, `Body<T>`, `Query<T>` and `Params<T>` validate and document their rules, and answer a failure with a [JSON error body](/guide/error-format). axum's own extractors answer with plain text, as before.
+- **Validation comes from the same types.** With `garde`, or [`validator`](/guide/validation#with-the-validator-crate), `Body<T>`, `Query<T>` and `Params<T>` validate and document their rules (for `validator`, import them from `axum_autodoc::with_validator`), and answer a failure with a [JSON error body](/guide/error-format). axum's own extractors answer with plain text, as before.
 - **A TypeScript client is served** at `/client.ts` and exported with `export_ts` ([TypeScript client](/guide/typescript-client)).
 - **The docs routes are public by default.** If your old docs page was behind a layer, put the layer in `map_docs` ([Production](/guide/production)).
 

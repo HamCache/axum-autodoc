@@ -31,6 +31,9 @@
       },
       {
         "name": "Group"
+      },
+      {
+        "name": "Events"
       }
     ],
     "paths": {
@@ -1512,6 +1515,32 @@
             }
           },
           "security": []
+        }
+      }
+    },
+    "webhooks": {
+      "event.sent": {
+        "post": {
+          "tags": [
+            "Events"
+          ],
+          "summary": "Event sent",
+          "operationId": "eventSent",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
         }
       }
     },
@@ -4022,6 +4051,57 @@
     "components": {
       "schemas": {
         "User": {
+          "properties": {
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "multiple_documents_example.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "List the products",
+          "operationId": "list_products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
           "properties": {
             "id": {
               "format": "uint32",
@@ -6894,6 +6974,246 @@
           "type": "http",
           "scheme": "bearer",
           "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "webhooks_example.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0",
+      "license": {
+        "name": "MIT",
+        "identifier": "MIT"
+      }
+    },
+    "servers": [
+      {
+        "url": "http://localhost:3000"
+      }
+    ],
+    "tags": [
+      {
+        "name": "Orders",
+        "description": "Orders and what happens to them"
+      }
+    ],
+    "paths": {
+      "/orders": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Create order",
+          "operationId": "create_order",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewOrder"
+                }
+              }
+            }
+          },
+          "responses": {
+            "default": {
+              "description": "Response"
+            },
+            "400": {
+              "description": "The item is empty",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "413": {
+              "description": "Payload Too Large",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "415": {
+              "description": "Unsupported Media Type",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "bearer": []
+            }
+          ]
+        }
+      }
+    },
+    "webhooks": {
+      "order.paid": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "An order was paid",
+          "description": "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+          "operationId": "orderPaid",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "Received"
+            },
+            "410": {
+              "description": "Stop sending to this address"
+            }
+          },
+          "security": [
+            {
+              "signature": []
+            }
+          ]
+        }
+      },
+      "order.shipped": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "An order left the warehouse",
+          "description": "The `x-shop-event` header has the name of the event and `x-shop-timestamp` the time it was sent, in Unix seconds. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+          "operationId": "orderShipped",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderShipped"
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "Received"
+            },
+            "410": {
+              "description": "Stop sending to this address"
+            }
+          },
+          "security": [
+            {
+              "signature": []
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "NewOrder": {
+          "properties": {
+            "item": {
+              "description": "What the customer bought.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "item"
+          ],
+          "type": "object"
+        },
+        "OrderPaid": {
+          "description": "Sent once for each order, after the payment is confirmed.",
+          "properties": {
+            "amount": {
+              "description": "The amount in the smallest unit of the currency.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "event_id": {
+              "description": "The same for every delivery of one event, so a receiver can skip a repeat.",
+              "type": "string"
+            },
+            "order_id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "event_id",
+            "order_id",
+            "amount"
+          ],
+          "type": "object"
+        },
+        "OrderShipped": {
+          "properties": {
+            "event_id": {
+              "type": "string"
+            },
+            "order_id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tracking_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "event_id",
+            "order_id",
+            "tracking_number"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        },
+        "signature": {
+          "type": "apiKey",
+          "name": "x-shop-signature",
+          "in": "header",
+          "description": "The hex HMAC-SHA256 of `{x-shop-timestamp}.{x-shop-event}.{raw body}`, made with your webhook secret. Refuse a request that is more than five minutes old."
         }
       }
     }

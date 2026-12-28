@@ -22,11 +22,6 @@ async fn axum_no_content() -> NoContent {
     NoContent
 }
 
-#[allow(deprecated)]
-async fn crate_no_content() -> axum_autodoc::NoContent {
-    axum_autodoc::NoContent
-}
-
 async fn string_response() -> Response<String> {
     Response::new("text".to_string())
 }
@@ -42,11 +37,9 @@ async fn parts_alone() -> Parts {
 #[test]
 fn axum_no_content_is_204() {
     let documented = responses(&ApiRouter::new().get("/gone", axum_no_content), "/gone");
-    let crate_no_content = responses(&ApiRouter::new().get("/gone", crate_no_content), "/gone");
 
     assert_eq!(keys(&documented), ["204"]);
     assert!(documented["204"].get("content").is_none());
-    assert_eq!(documented, crate_no_content);
 }
 
 #[test]

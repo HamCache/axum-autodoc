@@ -13,6 +13,8 @@ fn handler_types_compile_as_documented() {
     }
     #[cfg(feature = "multipart")]
     cases.pass("tests/ui/pass/multipart_error_types.rs");
+    #[cfg(feature = "validator")]
+    cases.pass("tests/ui/pass/with_validator.rs");
 }
 
 #[cfg(all(
@@ -24,6 +26,7 @@ fn handler_types_compile_as_documented() {
     feature = "multipart",
     feature = "sse",
     feature = "test-client",
+    feature = "validator",
     feature = "ws"
 ))]
 #[test]

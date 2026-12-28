@@ -7,7 +7,7 @@ description: "Every breaking change of axum-autodoc 0.3 with the compiler sympto
 
 0.3 has a few breaking changes, all of them small and each with a one-line fix. The 0.2 examples (`readme`, `jwt_keys` and the users service) compile against 0.3 unchanged, and the 0.2 users service built against 0.3 answers a document that differs from the 0.2 one by `style: cookie` on two cookie parameters and a `Cache-Control` header on the event stream (measured by diffing both).
 
-This page is the changelog's *Migrating from 0.2* section with the symptom added, followed by what changed in the 0.3.x patch releases and [what 0.4.0 removes](#what-0-4-0-removes). The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) has every entry.
+This page is the changelog's *Migrating from 0.2* section with the symptom added, followed by what changed in the 0.3.x patch releases. When you are on 0.3.6, continue with [Upgrading from 0.3](/guide/upgrading-from-0-3). The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md) has every entry.
 
 ## The steps
 
@@ -19,14 +19,14 @@ This page is the changelog's *Migrating from 0.2* section with the symptom added
 
 ### `route` takes a method router
 
-`ApiRouter::route(method, path, handler)` is now `route_method(method, path, handler)`. `route(path, method_router)` takes axum's shape, with `axum_autodoc::routing::get(a).post(b)` as the method router. The compiler reports a call with the wrong number of arguments.
+`ApiRouter::route(method, path, handler)` is gone: write the shortcut named after the method. `route(path, method_router)` takes axum's shape, with `axum_autodoc::routing::get(a).post(b)` as the method router. The compiler reports a call with the wrong number of arguments.
 
 ```diff
 -.route(Method::Get, "/x", h)
-+.route_method(Method::Get, "/x", h)
++.get("/x", h)
 ```
 
-or write `.get("/x", h)`.
+For a method that is a value at run time, write `.route_method(method, "/x", h)` on 0.3. 0.4 deprecates it and has [a replacement](/guide/upgrading-from-0-3#apirouter-route-method).
 
 ### `match` on a type that grew
 
@@ -75,38 +75,16 @@ The documentation lives at https://axum-autodoc.hamcache.work/ with base `/`, wh
 These keep source compatibility and change behavior in the ways below. Each is in the changelog with its version.
 
 - **0.3.1: the client types a status as every body it can carry.** An extractor `400` beside a typed error `400` goes from `Err<400, string>` to `Err<400, ApiError | string>`. A caller narrows `error.value` before reading a field (the [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md#031---2026-12-01) has the example). A client regenerated from an unchanged router changes only where 0.3.0 dropped a body.
-- **0.3.1: four deprecations**, all removed in 0.4.0: `Method::accepts_body` and `Documented::into_inner` have no replacement, and `Operation::has_tag` and `Parameter::describe` give way to the public `tags` and `description` fields.
+- **0.3.1: four deprecations**, all removed in 0.4.0: `Method::accepts_body`, `Documented::into_inner`, `Operation::has_tag` and `Parameter::describe`. [Upgrading from 0.3](/guide/upgrading-from-0-3#what-0-4-removes) has the code to write instead of each.
 - **0.3.1: a status declared by more than one source** lists every media type and every header once, where the first used to win.
 - **0.3.3 and later: more of axum's response forms** are documented: response tuples of one to sixteen parts, `NoContent`, `Extensions`, axum-extra's `JavaScript`, `Css` and `Wasm`, more `Result` error types. A handler that compiled before compiles and documents the same.
 - **0.3.5: `JwtKeys` rejects a token whose `nbf` is more than 60 seconds ahead.** It accepted one before. A token without `nbf`, or one past its `nbf`, is unaffected, and the rejection is the existing `401` `invalid token`. A malformed `nbf` claim is rejected too, where 0.3.4 accepted it ([Authentication](/guide/auth)).
 - **0.3.6: the docs page links to its document relative to itself**, so it works under a prefix ([Documentation page](/guide/documentation-page#under-a-prefix)). A `DocsRenderer` of your own should link to `page.spec_href` instead of `page.spec_url`. If a `Content-Security-Policy` allows the page's inline script by hash, compute the hash again. If middleware also serves the page with a trailing slash, such as `/openapi/`, open it without the slash. If a proxy serves the page at a path of another depth, such as `/internal/docs` for `/openapi`, strip a prefix and keep the rest of the path, or use `embed_spec(true)`.
-- **0.3.6: two deprecations**, `OpenApi::openapi_version` and `axum_autodoc::NoContent`, both listed below.
+- **0.3.6: two deprecations**, `OpenApi::openapi_version` and `axum_autodoc::NoContent`, both in [Upgrading from 0.3](/guide/upgrading-from-0-3#what-0-4-removes).
 
 ## What 0.4.0 removes
 
-0.4.0 removes these six items. Each is deprecated today, so `cargo check --all-targets` on 0.3.6, with the features you build with, warns at each use:
-
-| Removed in 0.4.0           | Deprecated in | Use instead                                      |
-| -------------------------- | ------------- | ------------------------------------------------ |
-| `OpenApi::openapi_version` | 0.3.6         | `OpenApi::spec_version` with an `OpenApiVersion` |
-| `axum_autodoc::NoContent`  | 0.3.6         | `axum::response::NoContent`                      |
-| `Operation::has_tag`       | 0.3.1         | the `tags` field                                 |
-| `Parameter::describe`      | 0.3.1         | the `description` field                          |
-| `Method::accepts_body`     | 0.3.1         | nothing: write the `match` yourself              |
-| `Documented::into_inner`   | 0.3.1         | nothing: it has no replacement                   |
-
-```diff
--use axum_autodoc::{ApiRouter, NoContent, OpenApi};
-+use axum::response::NoContent;
-+use axum_autodoc::{ApiRouter, OpenApi, OpenApiVersion};
-
--OpenApi::new().openapi_version("3.1.0")
-+OpenApi::new().spec_version(OpenApiVersion::V3_1)
-```
-
-The document stays the same, byte for byte, for `"3.2.0"`, `"3.1.0"` and `"3.0.3"`. Any other 3.0, 3.1 or 3.2 number, such as `"3.1.1"`, is written as the one of those three with the same minor version. To keep the old number, set it in a [`transform`](/guide/documentation-page#transform-the-document).
-
-axum's `NoContent` does not implement `PartialEq`, `Eq` or `Default`, which the crate's type does. Code that compares the value or calls `NoContent::default()` needs an edit.
+0.4.0 removes the six items deprecated in 0.3.1 and 0.3.6. [Upgrading from 0.3](/guide/upgrading-from-0-3) has the code before and after for each. Finish the steps on this page and reach 0.3.6 first. Its warnings point at the uses, and that page has the searches for the few they miss.
 
 ## Check the result
 

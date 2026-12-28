@@ -12,12 +12,16 @@ where
             issues: report
                 .iter()
                 .map(|(path, error)| Issue {
-                    path: path.to_string(),
+                    path: plain_path(&path.to_string()),
                     message: error.message().to_string(),
                 })
                 .collect(),
         }),
     }
+}
+
+fn plain_path(path: &str) -> String {
+    path.strip_prefix("r#").unwrap_or(path).replace(".r#", ".")
 }
 
 #[cfg(test)]

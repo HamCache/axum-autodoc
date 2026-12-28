@@ -1,6 +1,8 @@
 mod merge;
 mod union;
 
+pub use union::Composition;
+
 use crate::domain::Json;
 use merge::{encode_ref_name, merge};
 use schemars::JsonSchema;

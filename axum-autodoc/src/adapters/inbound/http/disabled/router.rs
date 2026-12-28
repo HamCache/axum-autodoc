@@ -20,10 +20,16 @@ use tower_service::Service;
 #[non_exhaustive]
 pub enum FinishError {
     /// A route of yours uses a docs route's path; never returned in the disabled build.
-    #[error("route {path} is used by both the documentation and your routes")]
+    #[error("documentation route {path} is also used by another route")]
     RouteConflict {
         /// The docs route's path, the first one in conflict.
         path: String,
+    },
+    /// Two webhooks have the same name; never returned in the disabled build.
+    #[error("webhook {name} is declared more than once")]
+    WebhookConflict {
+        /// The name, the first one declared again.
+        name: String,
     },
 }
 
@@ -74,6 +80,16 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
+    /// Takes another document's configuration and ignores it, as there are no docs routes.
+    #[must_use]
+    pub fn add_openapi(
+        self,
+        _openapi: OpenApi,
+        _protect: impl FnOnce(Router<S>) -> Router<S> + Send + 'static,
+    ) -> Self {
+        self
+    }
+
     method_fns! {
         get => "GET",
         post => "POST",
@@ -96,6 +112,10 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Adds a route that answers `method` requests at `path` with `handler`.
+    #[deprecated(
+        since = "0.4.0",
+        note = "use `.get(path, handler)` or its siblings, or `.route(path, routing::on(method.into(), handler))` for a method chosen at run time; removed in 0.5.0"
+    )]
     #[must_use]
     #[track_caller]
     pub fn route_method<H, T>(self, method: Method, path: &str, handler: H) -> Self
@@ -104,6 +124,12 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         T: 'static,
     {
         self.route(path, routing::on(MethodFilter::of(method), handler))
+    }
+
+    /// Takes a webhook and ignores it.
+    #[must_use]
+    pub fn webhook<T: JsonSchema>(self, _name: &str, _detail: Detail) -> Self {
+        self
     }
 
     /// Takes route details and ignores them.

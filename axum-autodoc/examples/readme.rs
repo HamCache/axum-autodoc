@@ -10,6 +10,7 @@ use axum_autodoc::routing;
 use axum_autodoc::{
     ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput, DocsPage, DocsRenderer,
     JwtKeys, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme, api, api_impl,
+    api_key_matches,
 };
 use garde::Validate;
 use schemars::JsonSchema;
@@ -162,16 +163,6 @@ struct ApiKey;
 #[derive(Clone)]
 struct ExpectedApiKey(String);
 
-fn same_bytes(left: &[u8], right: &[u8]) -> bool {
-    let mut difference = left.len() ^ right.len();
-    for index in 0..left.len().max(right.len()) {
-        let a = left.get(index).copied().unwrap_or(0);
-        let b = right.get(index).copied().unwrap_or(0);
-        difference |= usize::from(a ^ b);
-    }
-    difference == 0
-}
-
 impl<S> FromRequestParts<S> for ApiKey
 where
     S: Send + Sync,
@@ -187,7 +178,8 @@ where
         let key = parts
             .headers
             .get("x-api-key")
-            .filter(|value| same_bytes(value.as_bytes(), expected.0.as_bytes()))
+            .and_then(|value| value.to_str().ok())
+            .filter(|given| api_key_matches(given, &expected.0))
             .map(|_| Self)
             .ok_or(StatusCode::UNAUTHORIZED);
         ready(key)

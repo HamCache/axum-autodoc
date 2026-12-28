@@ -84,8 +84,9 @@
 //!
 //! # Features
 //!
-//! `macros` and `ts` are on by default. `garde`, `jwt`, `multipart`, `sse`, `ws`, `test-client`
-//! and `extra` add the types behind them; each is marked with its feature on docs.rs.
+//! `macros` and `ts` are on by default. `garde`, `validator`, `jwt`, `multipart`, `sse`, `ws`,
+//! `test-client`, `check-bodies` and `extra` add the items behind them; each is marked with its
+//! feature on docs.rs.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(docsrs, doc(auto_cfg(hide(autodoc_disabled))))]
 #![warn(missing_docs)]
@@ -99,12 +100,10 @@ mod domain;
 
 #[cfg(feature = "extra")]
 pub use adapters::inbound::http::DocTypedHandler;
-#[allow(deprecated)]
-pub use adapters::inbound::http::NoContent;
 pub use adapters::inbound::http::{
-    ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
-    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,
-    SwaggerRenderer,
+    ApiKey, ApiKeyAuth, ApiKeyLocation, ApiRouter, Created, Detail, DocContext, DocError,
+    DocHandler, DocInput, DocOutput, Documented, OpenApi, Provider, RejectionKind, RequestIssue,
+    RequestRejection, ScalarRenderer, Status, SwaggerRenderer, api_key_matches,
 };
 pub use domain::{DocsPage, DocsRenderer, Method, OpenApiVersion, SecurityScheme};
 
@@ -167,13 +166,13 @@ pub mod routing {
 
 pub mod error {
     //! The error types the crate returns or answers requests with.
-    pub use crate::adapters::inbound::http::FinishError;
     #[cfg(feature = "ws")]
     pub use crate::adapters::inbound::http::SocketError;
-    #[cfg(feature = "garde")]
+    pub use crate::adapters::inbound::http::{ApiKeyRejection, FinishError};
+    #[cfg(any(feature = "garde", feature = "validator"))]
     pub use crate::adapters::inbound::http::{BodyRejection, InputRejection};
     #[cfg(feature = "jwt")]
-    pub use crate::adapters::outbound::{InvalidJwtSecret, SignTokenError};
+    pub use crate::adapters::outbound::{InvalidJwks, InvalidJwtSecret, SignTokenError};
     pub use crate::application::AuthenticateError;
     #[cfg(not(autodoc_disabled))]
     pub use crate::application::{ClientDisabled, ExportClientError};
@@ -183,6 +182,20 @@ pub mod error {
         InvalidToken, Issue, MalformedRequest, MissingCredentials, PayloadTooLarge,
         UnknownOpenApiVersion, UnsupportedMediaType, ValidationError,
     };
+}
+
+#[cfg(feature = "validator")]
+pub mod with_validator {
+    //! The validated extractors for types that derive `Validate` from the
+    //! [`validator`](https://docs.rs/validator) crate.
+    //!
+    //! They read, document and refuse a request exactly as the extractors at the crate root,
+    //! which use garde. Pick the module when your types already use validator.
+    //!
+    //! A failed rule answers 400 with one issue per rule. Its `path` is the field, such as
+    //! `addresses[0].city`, and its `message` the rule's `message` or, without one, the rule and
+    //! its limits, such as `length (min: 3)`. The value that was sent is never repeated.
+    pub use crate::adapters::inbound::http::with_validator::*;
 }
 
 /// `true` in a normal build and `false` in the disabled build, the one built with

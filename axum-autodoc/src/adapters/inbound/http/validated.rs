@@ -1,17 +1,18 @@
-use super::rejection::RequestRejection;
+use super::header_fields::{describe_cookies, describe_headers, read_cookies, read_headers};
+#[cfg(feature = "multipart")]
+use super::multipart::read_form;
+use super::reading::{
+    BodyRejection, InputRejection, describe_body, describe_path, describe_query, read_json,
+    read_path, read_query,
+};
 use super::{DocContext, DocInput};
 use crate::adapters::outbound::validate;
-use crate::domain::{MalformedRequest, PayloadTooLarge, UnsupportedMediaType, ValidationError};
-use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, FromRequestParts, Request};
-use axum::http::StatusCode;
 use axum::http::request::Parts;
-use axum::response::{IntoResponse, Response};
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use std::future::{Future, ready};
-use thiserror::Error;
 
 /// A validated extractor for a JSON body: deserializes `T`, runs garde's validation, then calls
 /// the handler.
@@ -98,90 +99,90 @@ pub struct Query<T>(pub T);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Params<T>(pub T);
 
-/// How `Body` and `Upload` fail; each variant answers as its request rejection.
+/// A validated extractor for request headers: reads `T`'s fields from the headers, matched to
+/// the field names without regard to case, runs garde's validation, then calls the handler.
+///
+/// Documented as one header parameter per field, and a request rejection for 400. Name a field
+/// the way the header is written with `#[serde(rename = "x-request-id")]`.
 ///
 /// ```
-/// use axum::http::StatusCode;
-/// use axum::response::IntoResponse;
-/// use axum_autodoc::error::{BodyRejection, PayloadTooLarge};
+/// use axum_autodoc::{ApiRouter, Headers};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
 ///
-/// let rejection = BodyRejection::from(PayloadTooLarge("body is over 1 MiB".to_string()));
-/// assert_eq!(rejection.to_string(), "payload too large: body is over 1 MiB");
-/// assert!(matches!(rejection, BodyRejection::PayloadTooLarge(_)));
-/// assert_eq!(rejection.into_response().status(), StatusCode::PAYLOAD_TOO_LARGE);
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Client {
+///     #[serde(rename = "x-request-id")]
+///     #[garde(length(min = 1))]
+///     request_id: String,
+/// }
+///
+/// async fn echo(Headers(client): Headers<Client>) -> String {
+///     client.request_id
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/echo", echo).finish(());
 /// ```
-#[derive(Debug, Error)]
-#[non_exhaustive]
-pub enum BodyRejection {
-    /// The body could not be parsed: 400 `malformed`.
-    #[error(transparent)]
-    Malformed(#[from] MalformedRequest),
-    /// The body has the wrong content type: 415 `unsupported_media_type`.
-    #[error(transparent)]
-    UnsupportedMediaType(#[from] UnsupportedMediaType),
-    /// The body is over the size limit: 413 `payload_too_large`.
-    #[error(transparent)]
-    PayloadTooLarge(#[from] PayloadTooLarge),
-    /// The value failed a garde rule: 400 `validation`.
-    #[error(transparent)]
-    Validation(#[from] ValidationError),
-}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Headers<T>(pub T);
 
-impl IntoResponse for BodyRejection {
-    fn into_response(self) -> Response {
-        match self {
-            Self::Malformed(e) => e.into_response(),
-            Self::UnsupportedMediaType(e) => e.into_response(),
-            Self::PayloadTooLarge(e) => e.into_response(),
-            Self::Validation(e) => e.into_response(),
-        }
-    }
-}
-
-/// How `Query`, `Params`, `Headers` and `Cookies` fail; each variant answers as its request
-/// rejection.
+/// A validated extractor for cookies: reads `T`'s fields from the `Cookie` header, runs garde's
+/// validation, then calls the handler.
+///
+/// Documented as one cookie parameter per field, and a request rejection for 400.
 ///
 /// ```
-/// use axum::http::StatusCode;
-/// use axum::response::IntoResponse;
-/// use axum_autodoc::error::{InputRejection, MalformedRequest};
+/// use axum_autodoc::{ApiRouter, Cookies};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
 ///
-/// let rejection = InputRejection::from(MalformedRequest("limit is not a number".to_string()));
-/// assert_eq!(rejection.to_string(), "malformed request: limit is not a number");
-/// assert!(matches!(rejection, InputRejection::Malformed(_)));
-/// assert_eq!(rejection.into_response().status(), StatusCode::BAD_REQUEST);
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct Session {
+///     #[garde(length(min = 1))]
+///     session: String,
+/// }
+///
+/// async fn whoami(Cookies(cookies): Cookies<Session>) -> String {
+///     cookies.session
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().get("/me", whoami).finish(());
 /// ```
-#[derive(Debug, Error)]
-#[non_exhaustive]
-pub enum InputRejection {
-    /// The request part could not be parsed: 400 `malformed`.
-    #[error(transparent)]
-    Malformed(#[from] MalformedRequest),
-    /// The value failed a garde rule: 400 `validation`.
-    #[error(transparent)]
-    Validation(#[from] ValidationError),
-}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Cookies<T>(pub T);
 
-impl IntoResponse for InputRejection {
-    fn into_response(self) -> Response {
-        match self {
-            Self::Malformed(e) => e.into_response(),
-            Self::Validation(e) => e.into_response(),
-        }
-    }
-}
-
-fn from_json_rejection(rejection: JsonRejection) -> BodyRejection {
-    match rejection {
-        JsonRejection::MissingJsonContentType(_) => {
-            UnsupportedMediaType("application/json".to_string()).into()
-        }
-        other if other.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            PayloadTooLarge(other.body_text()).into()
-        }
-        other => MalformedRequest(other.body_text()).into(),
-    }
-}
+#[cfg(feature = "multipart")]
+/// A validated extractor for a `multipart/form-data` body: reads the parts into `T`, runs
+/// garde's validation, then calls the handler.
+///
+/// Text fields, numbers, booleans and lists are plain fields; a file is a [`File`](crate::File), a `Vec<File>`
+/// takes several under one name and an `Option<File>` makes one optional. Documented as a
+/// required `multipart/form-data` body, and a request rejection for 400, 413 and 415.
+///
+/// ```
+/// use axum_autodoc::{ApiRouter, File, Upload};
+/// use garde::Validate;
+/// use schemars::JsonSchema;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize, Validate, JsonSchema)]
+/// struct NewAvatar {
+///     #[garde(length(min = 1))]
+///     name: String,
+///     #[garde(skip)]
+///     image: File,
+/// }
+///
+/// async fn upload(Upload(form): Upload<NewAvatar>) -> String {
+///     format!("{}: {} bytes", form.name, form.image.bytes.len())
+/// }
+///
+/// let app: axum::Router = ApiRouter::new().post("/avatars", upload).finish(());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Upload<T>(pub T);
 
 impl<S, T> FromRequest<S> for Body<T>
 where
@@ -192,10 +193,34 @@ where
     type Rejection = BodyRejection;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        let axum::Json(value) = axum::Json::<T>::from_request(req, state)
-            .await
-            .map_err(from_json_rejection)?;
-        Ok(Self(validate(value)?))
+        Ok(Self(validate(read_json(req, state).await?)?))
+    }
+}
+
+impl<T: JsonSchema> DocInput for Body<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_body::<T>(cx, "application/json");
+    }
+}
+
+#[cfg(feature = "multipart")]
+impl<S, T> FromRequest<S> for Upload<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate,
+    T::Context: Default,
+{
+    type Rejection = BodyRejection;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Self(validate(read_form(req, state).await?)?))
+    }
+}
+
+#[cfg(feature = "multipart")]
+impl<T: JsonSchema> DocInput for Upload<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_body::<T>(cx, "multipart/form-data");
     }
 }
 
@@ -211,12 +236,60 @@ where
         parts: &mut Parts,
         _state: &S,
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        let parsed = serde_html_form::from_str::<T>(parts.uri.query().unwrap_or_default())
-            .map_err(|e| {
-                MalformedRequest(format!("Failed to deserialize query string: {e}")).into()
-            })
-            .and_then(|value| validate(value).map(Self).map_err(InputRejection::from));
-        ready(parsed)
+        let read = read_query(parts).and_then(|value| Ok(Self(validate(value)?)));
+        ready(read)
+    }
+}
+
+impl<T: JsonSchema> DocInput for Query<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_query::<T>(cx);
+    }
+}
+
+impl<S, T> FromRequestParts<S> for Headers<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate + JsonSchema + Send + 'static,
+    T::Context: Default,
+{
+    type Rejection = InputRejection;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        let read = read_headers(parts).and_then(|value| Ok(Self(validate(value)?)));
+        ready(read)
+    }
+}
+
+impl<T: JsonSchema> DocInput for Headers<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_headers::<T>(cx);
+    }
+}
+
+impl<S, T> FromRequestParts<S> for Cookies<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Validate + Send,
+    T::Context: Default,
+{
+    type Rejection = InputRejection;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        let read = read_cookies(parts).and_then(|value| Ok(Self(validate(value)?)));
+        ready(read)
+    }
+}
+
+impl<T: JsonSchema> DocInput for Cookies<T> {
+    fn describe(cx: &mut DocContext<'_>) {
+        describe_cookies::<T>(cx);
     }
 }
 
@@ -229,32 +302,12 @@ where
     type Rejection = InputRejection;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let axum::extract::Path(value) = axum::extract::Path::<T>::from_request_parts(parts, state)
-            .await
-            .map_err(|e| MalformedRequest(e.body_text()))?;
-        Ok(Self(validate(value)?))
-    }
-}
-
-impl<T: JsonSchema> DocInput for Body<T> {
-    fn describe(cx: &mut DocContext<'_>) {
-        cx.body::<T>("application/json");
-        RequestRejection::document(cx, 400);
-        RequestRejection::document(cx, 413);
-        RequestRejection::document(cx, 415);
-    }
-}
-
-impl<T: JsonSchema> DocInput for Query<T> {
-    fn describe(cx: &mut DocContext<'_>) {
-        cx.query_params_from::<T>();
-        RequestRejection::document(cx, 400);
+        Ok(Self(validate(read_path(parts, state).await?)?))
     }
 }
 
 impl<T: JsonSchema> DocInput for Params<T> {
     fn describe(cx: &mut DocContext<'_>) {
-        cx.path_params_from::<T>();
-        RequestRejection::document(cx, 400);
+        describe_path::<T>(cx);
     }
 }

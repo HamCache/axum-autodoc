@@ -12,11 +12,11 @@ use serde::Serialize;
 ///
 /// | Variant | Written as | Status |
 /// | --- | --- | --- |
-/// | `Validation` | `validation` | 400, a garde rule failed |
+/// | `Validation` | `validation` | 400, a validation rule failed |
 /// | `Malformed` | `malformed` | 400, a request part could not be parsed |
 /// | `UnsupportedMediaType` | `unsupported_media_type` | 415 |
 /// | `PayloadTooLarge` | `payload_too_large` | 413 |
-/// | `Unauthorized` | `unauthorized` | 401, from `Auth` |
+/// | `Unauthorized` | `unauthorized` | 401, from `Auth` or `ApiKey` |
 ///
 /// ```
 /// use axum_autodoc::RejectionKind;
@@ -76,7 +76,7 @@ pub struct RequestIssue {
     pub message: String,
 }
 
-/// The JSON body validated extractors and `Auth` answer a failed request with, published in
+/// The JSON body validated extractors, `Auth` and `ApiKey` answer a failed request with, published in
 /// the document.
 ///
 /// A client that sends a body the extractor cannot parse gets the status and this body, here
@@ -100,7 +100,7 @@ pub struct RequestIssue {
 /// # }
 /// ```
 ///
-/// A failed garde rule is the same body with `"error": "validation"` and one issue per rule:
+/// A failed validation rule is the same body with `"error": "validation"` and one issue per rule:
 ///
 /// ```json
 /// { "error": "validation", "issues": [{ "path": "email", "message": "not a valid email" }] }

@@ -88,6 +88,31 @@ impl MethodFilter {
     }
 }
 
+/// The filter that holds only `method`, for a method chosen at run time.
+///
+/// ```
+/// use axum_autodoc::routing::{MethodFilter, on};
+/// use axum_autodoc::{ApiRouter, Method};
+///
+/// async fn list_users() -> &'static str {
+///     "[]"
+/// }
+///
+/// let method = Method::parse("GET").unwrap();
+/// let users = ApiRouter::<()>::new().route("/users", on(method.into(), list_users));
+///
+/// assert_eq!(MethodFilter::from(method), MethodFilter::GET);
+/// # #[cfg(not(autodoc_disabled))]
+/// # {
+/// assert!(users.document().paths["/users"].contains_key(&Method::Get));
+/// # }
+/// ```
+impl From<Method> for MethodFilter {
+    fn from(method: Method) -> Self {
+        Self::of(method)
+    }
+}
+
 impl From<MethodFilter> for AxumMethodFilter {
     fn from(filter: MethodFilter) -> Self {
         filter.axum

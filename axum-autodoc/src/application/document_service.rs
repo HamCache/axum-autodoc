@@ -1,6 +1,6 @@
 use crate::domain::{
     Document, DocumentConfig, Endpoint, EndpointMeta, Json, Operation, OperationId, Parameter,
-    ParameterLocation, Response, ResponseMeta, RoutePath, Tag, component_name,
+    ParameterLocation, Response, ResponseMeta, RoutePath, Tag, component_name, webhook_summary,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -30,22 +30,37 @@ impl DocumentService {
             .into_iter()
             .filter(|endpoint| !self.config.exclusion.excludes(endpoint))
             .collect();
-        let mut ids = OperationIds::reserving(&kept);
         let mut used_tags: Vec<String> = Vec::new();
 
-        for endpoint in kept {
-            let id = ids.assign(&endpoint);
+        let (webhooks, routes): (Vec<Endpoint>, Vec<Endpoint>) = kept
+            .into_iter()
+            .partition(|endpoint| endpoint.webhook.is_some());
+        let mut ids = OperationIds::reserving(&routes);
+        let mut named: Vec<(OperationId, Endpoint)> = routes
+            .into_iter()
+            .map(|endpoint| (ids.assign(&endpoint), endpoint))
+            .collect();
+        ids.reserve(&webhooks);
+        named.extend(
+            webhooks
+                .into_iter()
+                .map(|endpoint| (ids.assign(&endpoint), endpoint)),
+        );
+        for (id, endpoint) in named {
             let Endpoint {
                 method,
                 path,
+                webhook,
                 mut operation,
                 meta,
                 security_schemes,
                 ..
             } = endpoint;
             operation.operation_id = Some(id.as_str().to_string());
-            apply_meta(&mut operation, meta, &id);
-            reconcile_path_params(&mut operation, &path);
+            let summary = webhook
+                .as_deref()
+                .map_or_else(|| id.summary(), webhook_summary);
+            apply_meta(&mut operation, meta, summary);
             for (name, scheme) in security_schemes {
                 document
                     .components
@@ -58,11 +73,22 @@ impl DocumentService {
                     used_tags.push(tag.clone());
                 }
             }
-            document
-                .paths
-                .entry(path.template().to_string())
-                .or_default()
-                .insert(method, operation);
+            if let Some(name) = webhook {
+                if operation.responses.is_empty() {
+                    operation.add_response(200, Response::empty("OK"));
+                }
+                document
+                    .webhooks
+                    .entry(name)
+                    .or_insert_with(|| BTreeMap::from([(method, operation)]));
+            } else {
+                reconcile_path_params(&mut operation, &path);
+                document
+                    .paths
+                    .entry(path.template().to_string())
+                    .or_default()
+                    .insert(method, operation);
+            }
         }
 
         if !document.components.security_schemes.is_empty() {
@@ -113,7 +139,7 @@ impl DocumentService {
     }
 }
 
-fn apply_meta(operation: &mut Operation, meta: EndpointMeta, id: &OperationId) {
+fn apply_meta(operation: &mut Operation, meta: EndpointMeta, default_summary: String) {
     let EndpointMeta {
         summary,
         description,
@@ -128,7 +154,7 @@ fn apply_meta(operation: &mut Operation, meta: EndpointMeta, id: &OperationId) {
         operation.summary = summary;
     }
     if operation.summary.is_none() {
-        operation.summary = Some(id.summary());
+        operation.summary = Some(default_summary);
     }
     if description.is_some() {
         operation.description = description;
@@ -204,7 +230,8 @@ fn reachable_schemas(
     models: &BTreeSet<String>,
 ) -> BTreeMap<String, Json> {
     let mut pending: Vec<String> = models.iter().cloned().collect();
-    for operation in document.paths.values().flat_map(|item| item.values()) {
+    let items = document.paths.values().chain(document.webhooks.values());
+    for operation in items.flat_map(|item| item.values()) {
         operation.for_each_schema(|schema| {
             pending.extend(schema.refs().into_iter().filter_map(component_name));
         });
@@ -229,14 +256,20 @@ struct OperationIds {
 
 impl OperationIds {
     fn reserving(endpoints: &[Endpoint]) -> Self {
-        let reserved = endpoints
-            .iter()
-            .filter_map(|e| e.meta.operation_id.as_deref().map(OperationId::custom))
-            .collect();
-        Self {
+        let mut ids = Self {
             used: HashSet::new(),
-            reserved,
-        }
+            reserved: HashSet::new(),
+        };
+        ids.reserve(endpoints);
+        ids
+    }
+
+    fn reserve(&mut self, endpoints: &[Endpoint]) {
+        self.reserved.extend(
+            endpoints
+                .iter()
+                .filter_map(|e| e.meta.operation_id.as_deref().map(OperationId::custom)),
+        );
     }
 
     fn is_free(&self, id: &OperationId, explicit: bool) -> bool {
@@ -244,7 +277,10 @@ impl OperationIds {
     }
 
     fn assign(&mut self, endpoint: &Endpoint) -> OperationId {
-        let route = OperationId::from_route(endpoint.method, endpoint.path.template());
+        let route = endpoint.webhook.as_deref().map_or_else(
+            || OperationId::from_route(endpoint.method, endpoint.path.template()),
+            OperationId::from_webhook,
+        );
         let explicit = endpoint
             .meta
             .operation_id

@@ -4,7 +4,7 @@ use super::handlers::{
 };
 use super::state::AppState;
 use axum::Router;
-use axum_autodoc::{ApiRouter, Method, OpenApi};
+use axum_autodoc::{ApiRouter, OpenApi};
 
 #[allow(clippy::expect_used)]
 pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
@@ -28,7 +28,7 @@ pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
 
     ApiRouter::new()
         .openapi(openapi)
-        .route_method(Method::Get, "/health", health)
+        .get("/health", health)
         .merge(auth())
         .get("/session", session)
         .get("/chat", chat)

@@ -1,0 +1,1490 @@
+{
+  "documented.a_document_without_webhooks_has_no_field.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "documented.a_repeated_name_is_an_error_and_the_first_one_is_documented.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "webhooks": {
+      "event": {
+        "post": {
+          "summary": "Event",
+          "operationId": "event",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.a_webhook_is_a_post_with_the_payload_as_its_body.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Events"
+      }
+    ],
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "webhooks": {
+      "user.created": {
+        "post": {
+          "tags": [
+            "Events"
+          ],
+          "summary": "A user signed up",
+          "operationId": "userCreated",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                },
+                "examples": {
+                  "ann": {
+                    "value": {
+                      "id": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "documented.composition_keeps_the_name_and_adds_tags_only.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Orders"
+      }
+    ],
+    "paths": {
+      "/orders": {
+        "get": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "No token"
+            }
+          }
+        }
+      }
+    },
+    "webhooks": {
+      "order.paid": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Order paid",
+          "operationId": "orderPaid",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "OrderPaid": {
+          "properties": {
+            "order": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.composition_keeps_the_name_and_adds_tags_only.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Orders"
+      }
+    ],
+    "paths": {
+      "/orders": {
+        "get": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "No token"
+            }
+          }
+        }
+      }
+    },
+    "webhooks": {
+      "order.paid": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Order paid",
+          "operationId": "orderPaid",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "OrderPaid": {
+          "properties": {
+            "order": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.composition_keeps_the_name_and_adds_tags_only.document.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Orders"
+      }
+    ],
+    "paths": {
+      "/orders": {
+        "get": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "No token"
+            }
+          }
+        }
+      }
+    },
+    "webhooks": {
+      "order.paid": {
+        "post": {
+          "tags": [
+            "Orders"
+          ],
+          "summary": "Order paid",
+          "operationId": "orderPaid",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "OrderPaid": {
+          "properties": {
+            "order": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.declared_answers_replace_the_default_one.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {},
+    "webhooks": {
+      "chained": {
+        "post": {
+          "summary": "Chained",
+          "operationId": "chained",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "202": {
+              "description": "Queued"
+            }
+          },
+          "deprecated": true
+        }
+      },
+      "in the call": {
+        "post": {
+          "summary": "In the call",
+          "operationId": "inTheCall",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "Received"
+            },
+            "410": {
+              "description": "Stop"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.only_3_1_and_3_2_have_the_field.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Events"
+      }
+    ],
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "webhooks": {
+      "user.created": {
+        "post": {
+          "tags": [
+            "Events"
+          ],
+          "summary": "A user signed up",
+          "operationId": "userCreated",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                },
+                "examples": {
+                  "ann": {
+                    "value": {
+                      "id": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "documented.only_3_1_and_3_2_have_the_field.document.1": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Events"
+      }
+    ],
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "webhooks": {
+      "user.created": {
+        "post": {
+          "tags": [
+            "Events"
+          ],
+          "summary": "A user signed up",
+          "operationId": "userCreated",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                },
+                "examples": {
+                  "ann": {
+                    "value": {
+                      "id": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "documented.only_3_1_and_3_2_have_the_field.document.2": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Events"
+      }
+    ],
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "nullable": true,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "documented.operation_ids_are_unique_and_a_route_keeps_its_own.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/created": {
+        "get": {
+          "summary": "User created",
+          "operationId": "userCreated",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "webhooks": {
+      "named": {
+        "post": {
+          "summary": "Named",
+          "operationId": "onNamed",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "order.paid": {
+        "post": {
+          "summary": "Order paid",
+          "operationId": "orderPaid",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "user.created": {
+        "post": {
+          "summary": "User created",
+          "operationId": "userCreated2",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "userCreated": {
+        "post": {
+          "summary": "User created",
+          "operationId": "userCreated3",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.schemas_that_collide_across_routers_are_renamed_in_webhooks_too.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {},
+    "webhooks": {
+      "first": {
+        "post": {
+          "summary": "First",
+          "operationId": "first",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "second": {
+        "post": {
+          "summary": "Second",
+          "operationId": "second",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid2"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "OrderPaid": {
+          "properties": {
+            "order": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        },
+        "OrderPaid2": {
+          "properties": {
+            "total": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "total"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.security_is_only_what_the_webhook_declares.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/orders": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "No token"
+            }
+          },
+          "security": [
+            {
+              "bearer": []
+            }
+          ]
+        }
+      }
+    },
+    "webhooks": {
+      "open": {
+        "post": {
+          "summary": "Open",
+          "operationId": "open",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "signed": {
+        "post": {
+          "summary": "Signed",
+          "operationId": "signed",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaid"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          },
+          "security": [
+            {
+              "bearer": []
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "OrderPaid": {
+          "properties": {
+            "order": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  },
+  "documented.tags_and_hide_leave_a_webhook_out_and_route_filters_do_not.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Public"
+      }
+    ],
+    "paths": {},
+    "webhooks": {
+      "public": {
+        "post": {
+          "tags": [
+            "Public"
+          ],
+          "summary": "Public",
+          "operationId": "public",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.tags_and_hide_leave_a_webhook_out_and_route_filters_do_not.document.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "API",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Internal"
+      },
+      {
+        "name": "Public"
+      }
+    ],
+    "paths": {},
+    "webhooks": {
+      "internal": {
+        "post": {
+          "tags": [
+            "Internal"
+          ],
+          "summary": "Internal",
+          "operationId": "internal",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "public": {
+        "post": {
+          "tags": [
+            "Public"
+          ],
+          "summary": "Public",
+          "operationId": "public",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.the_client_exports_the_payload_type_and_no_call.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Shop",
+      "version": "1.0.0"
+    },
+    "tags": [
+      {
+        "name": "Events"
+      }
+    ],
+    "paths": {
+      "/health": {
+        "get": {
+          "summary": "Health",
+          "operationId": "health",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "security": []
+        }
+      }
+    },
+    "webhooks": {
+      "user.created": {
+        "post": {
+          "tags": [
+            "Events"
+          ],
+          "summary": "A user signed up",
+          "operationId": "userCreated",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                },
+                "examples": {
+                  "ann": {
+                    "value": {
+                      "id": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Address": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        },
+        "UserCreated": {
+          "properties": {
+            "address": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nickname": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "nickname",
+            "address"
+          ],
+          "type": "object"
+        }
+      },
+      "securitySchemes": {
+        "bearer": {
+          "type": "http",
+          "scheme": "bearer",
+          "bearerFormat": "JWT"
+        }
+      }
+    }
+  }
+}

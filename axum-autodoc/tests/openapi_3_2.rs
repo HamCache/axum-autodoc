@@ -8,7 +8,7 @@ use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum_autodoc::openapi::{self, Document, Json, MediaType, Parameter};
-use axum_autodoc::{ApiRouter, DocContext, DocInput, DocOutput, Method};
+use axum_autodoc::{ApiRouter, DocContext, DocInput, DocOutput};
 use common::send;
 use serde_json::{Value, json};
 use std::convert::Infallible;
@@ -27,7 +27,7 @@ async fn tunnel() {}
 
 #[tokio::test]
 async fn connect_documented_through_additional_operations_under_3_2_only() {
-    let router = ApiRouter::new().route_method(Method::Connect, "/tunnel", tunnel);
+    let router = ApiRouter::new().connect("/tunnel", tunnel);
     let document = common::document(&router);
     let app = router.finish(());
 

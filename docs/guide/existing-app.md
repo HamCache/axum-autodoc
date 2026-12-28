@@ -10,7 +10,7 @@ You do not have to rewrite an axum app to document it. `ApiRouter` has the shape
 ## 1. Add the crate and the derive
 
 ```toml
-axum-autodoc = "0.3"
+axum-autodoc = "0.4"
 schemars = "1"
 ```
 

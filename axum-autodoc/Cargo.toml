@@ -18,6 +18,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 default = ["macros", "ts"]
+check-bodies = ["test-client", "dep:jsonschema"]
 extra = ["dep:axum-extra", "dep:futures-util"]
 macros = ["dep:axum-autodoc-macros", "dep:inventory"]
 garde = ["dep:garde", "dep:serde_html_form"]
@@ -26,6 +27,7 @@ multipart = ["garde", "axum/multipart"]
 sse = ["dep:futures-util"]
 test-client = ["dep:tower", "dep:http-body-util"]
 ts = []
+validator = ["dep:validator", "dep:serde_html_form"]
 ws = ["axum/ws"]
 
 [dependencies]
@@ -33,19 +35,22 @@ axum = "0.8.4"
 bytes = "1.9.0"
 futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
 axum-extra = { version = "0.12", default-features = false, features = ["typed-header", "cookie", "cookie-signed", "cookie-private", "query", "form", "with-rejection", "json-lines", "erased-json", "attachment", "typed-routing", "routing"], optional = true }
-axum-autodoc-macros = { version = "=0.3.6", path = "../axum-autodoc-macros", optional = true }
+axum-autodoc-macros = { version = "=0.4.0", path = "../axum-autodoc-macros", optional = true }
 garde = { version = "0.23", optional = true }
 http-body-util = { version = "0.1", optional = true }
 inventory = { version = "0.3", optional = true }
+jsonschema = { version = "0.68", default-features = false, optional = true }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"], optional = true }
 schemars = "1"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_html_form = { version = "0.4", optional = true }
 serde_json = "1.0.127"
+subtle = { version = "2.6", default-features = false }
 thiserror = "2.0.7"
 tower = { version = "0.5.2", features = ["util"], optional = true }
 tower-layer = "0.3.3"
 tower-service = "0.3.3"
+validator = { version = "0.21", optional = true }
 
 [dev-dependencies]
 async-trait = "0.1"
@@ -56,10 +61,12 @@ http-body-util = "0.1"
 proptest = "1.12"
 schemars = { version = "1", features = ["chrono04", "uuid1"] }
 serde_json = { version = "1.0.127", features = ["raw_value"] }
+sha2 = "0.11"
 tokio = { version = "1.44", features = ["full"] }
 tower = { version = "0.5.2", features = ["util"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 trybuild = "1"
+validator = { version = "0.21", features = ["derive"] }
 
 [[example]]
 name = "readme"
@@ -72,9 +79,25 @@ path = "examples/api_surface.rs"
 required-features = ["macros", "extra", "garde", "jwt", "ts", "multipart", "sse", "ws"]
 
 [[example]]
+name = "jwks"
+path = "examples/jwks.rs"
+required-features = ["jwt", "test-client"]
+
+[[example]]
 name = "jwt_keys"
 path = "examples/jwt_keys.rs"
 required-features = ["jwt", "test-client"]
+
+[[example]]
+name = "api_key"
+path = "examples/api_key.rs"
+required-features = ["macros", "test-client"]
+
+[[example]]
+name = "check_bodies"
+path = "examples/check_bodies.rs"
+test = true
+required-features = ["check-bodies"]
 
 [[example]]
 name = "event_stream"
@@ -116,6 +139,21 @@ name = "users"
 path = "examples/users/main.rs"
 test = true
 required-features = ["macros", "garde", "jwt", "ts", "multipart", "sse", "ws", "test-client"]
+
+[[example]]
+name = "validator"
+path = "examples/validator.rs"
+required-features = ["macros", "validator", "test-client"]
+
+[[example]]
+name = "webhooks"
+path = "examples/webhooks.rs"
+required-features = ["macros"]
+
+[[example]]
+name = "multiple_documents"
+path = "examples/multiple_documents.rs"
+required-features = ["macros", "extra"]
 
 [lints]
 workspace = true

@@ -275,18 +275,6 @@ impl OpenApi {
         self
     }
 
-    /// Sets the document's `openapi` field: `3.2.0` by default, or a `3.1.x` or `3.0.x` version,
-    /// which changes what is written to fit that version.
-    #[deprecated(
-        since = "0.3.6",
-        note = "use `spec_version(OpenApiVersion::V3_1)`; removed in 0.4.0"
-    )]
-    #[must_use]
-    pub fn openapi_version(mut self, version: &str) -> Self {
-        self.document.openapi_version = Some(version.to_string());
-        self
-    }
-
     /// Sets the document's `info.license` from an SPDX identifier, such as `MIT`.
     ///
     /// Under 3.0 a single SPDX identifier is also written as a `url` on spdx.org, so it must be an
@@ -523,7 +511,7 @@ impl OpenApi {
     }
 
     /// Rewrites the serialized document before it is served, exported or embedded, for what the
-    /// crate does not model (webhooks, callbacks, `x-tagGroups`). Several run in the order they are
+    /// crate does not model (callbacks, links, `x-tagGroups`). Several run in the order they are
     /// added. The TypeScript client is rendered before the transforms and does not see them.
     #[must_use]
     pub fn transform(mut self, transform: impl Fn(&mut Value) + Send + Sync + 'static) -> Self {

@@ -1,0 +1,7 @@
+error[E0046]: not all trait items implemented, missing: `SCHEME`
+ --> tests/ui/fail/api_key_without_a_scheme.rs:5:1
+  |
+5 | impl ApiKeyAuth for Partner {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `SCHEME` in implementation
+  |
+  = help: implement the missing item: `const SCHEME: &'static str = "";`

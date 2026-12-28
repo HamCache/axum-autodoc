@@ -137,6 +137,20 @@ served_example!(errors_example, "errors.rs", app());
 #[cfg(all(feature = "macros", feature = "extra", feature = "multipart"))]
 served_example!(inputs_example, "inputs.rs", app());
 
+#[cfg(feature = "macros")]
+served_example!(
+    webhooks_example,
+    "webhooks.rs",
+    Ok(app(OpenApiVersion::default()).try_finish(())?)
+);
+
+#[cfg(all(feature = "macros", feature = "extra"))]
+served_example!(
+    multiple_documents_example,
+    "multiple_documents.rs",
+    Ok(app(StaffPassword("compat".to_string()))?)
+);
+
 #[cfg(all(feature = "macros", feature = "sse"))]
 #[test]
 fn a_busy_old_port_is_not_the_servers_port() {

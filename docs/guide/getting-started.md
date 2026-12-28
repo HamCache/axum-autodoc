@@ -16,7 +16,7 @@ Already have an axum app? [Add it to an existing app](/guide/existing-app) keeps
 ```toml [Cargo.toml]
 [dependencies]
 axum = "0.8"
-axum-autodoc = "0.3"
+axum-autodoc = "0.4"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
@@ -37,7 +37,7 @@ cargo add serde --features derive
 
 ```toml [Cargo.toml]
 [dependencies]
-axum-autodoc = { version = "0.3", features = ["garde", "jwt"] }
+axum-autodoc = { version = "0.4", features = ["garde", "jwt"] }
 garde = { version = "0.23", features = ["derive", "email"] }
 ```
 
@@ -54,12 +54,14 @@ Enable the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | -------- | :-----: | --------------------------------------------------- |
 | `macros` |   yes   | `#[api]`, `#[api_impl]` and `#[derive(DocError)]`   |
 | `ts`     |   yes   | TypeScript client at `/client.ts` and `export_ts`   |
-| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
+| `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>` and `Cookies<T>` with validation |
+| `validator` |      | the same extractors in `with_validator`, for types that use the `validator` crate |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
 | `multipart` |      | `Upload<T>` and `File` (adds `garde`)               |
 | `sse`    |         | `EventStream<T>` for server-sent events             |
 | `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `check-bodies` |   | `TestClient::check_bodies`, which checks JSON bodies against the document (adds `test-client`) |
 | `extra`  |         | documents axum-extra 0.12 types                     |
 
 Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.spec_version(..)`). See [Compatibility](./compatibility).
@@ -69,7 +71,7 @@ Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or
 `default-features = false` leaves out `macros` and `ts`. Without `ts` there is no `/client.ts` route (it answers `404`), `typescript_client` does not exist, and `export_ts(..)` fails when the router is finished in a debug build or with `.export_in_release(true)`: `try_finish` returns `FinishError::Export` ("no client renderer is configured") and `finish` prints it. A release build without `export_in_release` skips the export silently. The docs page and the document are served as before. Without `macros`, `#[api]`, `#[api_impl]` and `#[derive(DocError)]` do not exist; the same details are given with [`Detail`](/guide/route-details#detail) and a hand-written [`DocError`](/guide/custom-extractors).
 
 ```toml
-axum-autodoc = { version = "0.3", default-features = false }
+axum-autodoc = { version = "0.4", default-features = false }
 ```
 
 ## The smallest program
@@ -239,8 +241,8 @@ The raw document is at `/openapi/json` and the TypeScript client at `/client.ts`
 
 | Method              | Returns                                    | When to use                                              |
 | ------------------- | ------------------------------------------ | -------------------------------------------------------- |
-| `finish(state)`     | `axum::Router`                             | A document that cannot be serialized, a failed `export_ts` or `export_spec` and a route conflict are printed to stderr and the server starts anyway (without docs routes when the document could not be serialized). |
-| `try_finish(state)` | `Result<Router, error::FinishError>`       | The build should stop on any of those three, returned as `FinishError::Serialize`, `Export` or `RouteConflict`. |
+| `finish(state)`     | `axum::Router`                             | A document that cannot be serialized, a failed `export_ts` or `export_spec`, a route conflict and a [webhook](/guide/webhooks) name used twice are printed to stderr and the server starts anyway (without docs routes when the document could not be serialized). |
+| `try_finish(state)` | `Result<Router, error::FinishError>`       | The build should stop on any of those, returned as `FinishError::Serialize`, `Export`, `RouteConflict` or `WebhookConflict`. |
 | `document()`        | `openapi::Document`                        | You only need the document, for a test or a CLI.         |
 
 `typescript_client(&document)` renders the client from a document you already have:

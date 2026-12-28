@@ -17,7 +17,8 @@ are all inferred from their signatures.
 
 > Stability: from `0.3` on, a breaking change comes with a deprecation cycle first, and
 > releases are less frequent. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
-> lists every change, and the breaking ones of 0.3 with their fix for anyone upgrading from 0.2.
+> lists every change. [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3)
+> and [Upgrading from 0.2](https://axum-autodoc.hamcache.work/guide/upgrading) have the fix for each breaking one.
 
 **[Documentation](https://axum-autodoc.hamcache.work/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
 
@@ -123,11 +124,13 @@ features your rules use (`email`, `url`, `pattern`, …).
 | `macros` |   ✅    | `#[api]` for summaries, descriptions, tags and more |
 | `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
 | `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` with validation |
+| `validator` |      | the same extractors in `with_validator`, for types that use the `validator` crate |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
 | `multipart` |      | `Upload<T>` and `File` for multipart forms (adds `garde`) |
 | `sse`    |         | `EventStream<T>` for server-sent events             |
 | `ws`     |         | `Socket<In, Out>` for typed WebSockets              |
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
+| `check-bodies` |   | `TestClient::check_bodies`, which checks JSON bodies against the document (adds `test-client`) |
 | `extra`  |         | documents the [axum-extra](https://docs.rs/axum-extra/0.12) 0.12 extractors and responses |
 
 ## Compatibility
@@ -148,13 +151,14 @@ Every topic has a page on the [documentation site](https://axum-autodoc.hamcache
 - [Why axum-autodoc](https://axum-autodoc.hamcache.work/guide/why): the comparison with utoipa and aide, and what you get.
 - [Getting started](https://axum-autodoc.hamcache.work/guide/getting-started): install, first router, [finishing the router](https://axum-autodoc.hamcache.work/guide/getting-started#finishing-the-router) and [a complete service](https://axum-autodoc.hamcache.work/guide/getting-started#a-complete-service).
 - [What gets inferred](https://axum-autodoc.hamcache.work/guide/inference): what each extractor and return type adds to the document.
-- [Documentation page](https://axum-autodoc.hamcache.work/guide/documentation-page): `OpenApi` options, Scalar or Swagger UI, hooks and protecting the docs routes.
+- [Documentation page](https://axum-autodoc.hamcache.work/guide/documentation-page): `OpenApi` options, Scalar or Swagger UI, hooks, protecting the docs routes and [more than one document](https://axum-autodoc.hamcache.work/guide/documentation-page#more-than-one-document).
 - [Turning documentation off](https://axum-autodoc.hamcache.work/guide/compile-time-switch): the `AXUM_AUTODOC_ENABLED` compile-time switch.
 - [Route details](https://axum-autodoc.hamcache.work/guide/route-details): `#[api]`, `Detail`, typed responses, groups and guards.
 - [Composing routers](https://axum-autodoc.hamcache.work/guide/composition): `nest`, `merge`, typed paths and models.
 - [Error responses](https://axum-autodoc.hamcache.work/guide/error-responses): `#[derive(DocError)]` and your own error bodies.
-- [Validation](https://axum-autodoc.hamcache.work/guide/validation) and [headers and cookies](https://axum-autodoc.hamcache.work/guide/validation#headers-and-cookies): `garde` on `Body`, `Query`, `Params`, `Headers` and `Cookies`.
+- [Validation](https://axum-autodoc.hamcache.work/guide/validation) and [headers and cookies](https://axum-autodoc.hamcache.work/guide/validation#headers-and-cookies): `garde` or `validator` on `Body`, `Query`, `Params`, `Headers` and `Cookies`.
 - [Uploads](https://axum-autodoc.hamcache.work/guide/uploads), [event streams](https://axum-autodoc.hamcache.work/guide/event-streams) and [WebSockets](https://axum-autodoc.hamcache.work/guide/websockets).
+- [Webhooks](https://axum-autodoc.hamcache.work/guide/webhooks): `ApiRouter::webhook` documents the requests your API sends.
 - [Auth](https://axum-autodoc.hamcache.work/guide/auth): `Auth<C>`, `JwtKeys`, security schemes and API keys.
 - [Testing](https://axum-autodoc.hamcache.work/guide/testing): `ApiRouter::test_client`.
 - [TypeScript client](https://axum-autodoc.hamcache.work/guide/typescript-client): `export_ts`, `createClient` and the call shape.

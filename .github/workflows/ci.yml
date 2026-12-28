@@ -99,10 +99,11 @@ jobs:
         include:
           - { name: default and no features, sets: "default none" }
           - { name: garde and jwt alone, sets: "garde jwt" }
+          - { name: validator alone and with multipart, sets: "validator validator,multipart" }
           - { name: macros and ts alone, sets: "macros ts" }
           - { name: extra and sse alone, sets: "extra sse" }
           - { name: ws and multipart alone, sets: "ws multipart" }
-          - { name: test-client alone, sets: "test-client" }
+          - { name: test-client and check-bodies alone, sets: "test-client check-bodies" }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100
@@ -194,7 +195,7 @@ jobs:
           feature-group: all-features
 
   downstream:
-    name: Compatibility / edition 2021 user crate
+    name: Compatibility / user crates
     runs-on: ubuntu-latest
     env:
       RUSTUP_TOOLCHAIN: "1.100"
@@ -204,8 +205,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: downstream/edition-2021
-      - run: cargo build --manifest-path downstream/edition-2021/Cargo.toml
+          workspaces: |
+            downstream/edition-2021
+            downstream/upgrade/from-0-3
+            downstream/upgrade/to-0-4
+      - name: A crate on edition 2021 builds
+        run: cargo build --manifest-path downstream/edition-2021/Cargo.toml
+      - name: Code without warnings on 0.3.6 builds on 0.4 and prints the same document and client
+        run: |
+          cargo run --manifest-path downstream/upgrade/from-0-3/Cargo.toml > "$RUNNER_TEMP/from-0-3.txt"
+          cargo run --manifest-path downstream/upgrade/to-0-4/Cargo.toml > "$RUNNER_TEMP/to-0-4.txt"
+          test -s "$RUNNER_TEMP/from-0-3.txt"
+          diff "$RUNNER_TEMP/from-0-3.txt" "$RUNNER_TEMP/to-0-4.txt"
 
   e2e:
     name: API output / end to end
@@ -255,7 +266,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100
       - uses: Swatinem/rust-cache@v2
       - uses: oven-sh/setup-bun@v2
-      - run: cargo build -p axum-autodoc --example users --all-features
+      - run: cargo build -p axum-autodoc --example users --example webhooks --all-features
       - run: bun install --frozen-lockfile
         working-directory: e2e
       - name: Redocly lint of the served document for each OpenAPI version
@@ -272,10 +283,25 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+      - name: Redocly lint of a document with webhooks
+        run: |
+          status=0
+          for version in 3.2.0 3.1.0; do
+            echo "::group::OpenAPI $version"
+            OPENAPI_VERSION="$version" PORT=3010 target/debug/examples/webhooks &
+            server=$!
+            for i in $(seq 1 50); do curl -sf http://localhost:3010/openapi/json > /dev/null && break; sleep 0.2; done
+            (cd e2e && OPENAPI_VERSION="$version" API_URL=http://localhost:3010 bun run lint:version && jq -e '.webhooks | length == 2' openapi.json) || status=1
+            kill "$server"
+            wait "$server" 2>/dev/null || true
+            echo "::endgroup::"
+          done
+          exit "$status"
 
   examples:
     name: API output / examples
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100
@@ -285,11 +311,30 @@ jobs:
         run: cargo run -p axum-autodoc --example api_surface --all-features
         env:
           AXUM_AUTODOC_ENABLED: "false"
+      - name: upgrading checks the code of the 0.3 to 0.4 guide in both builds
+        run: |
+          cargo run -p axum-autodoc --example upgrading
+          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example upgrading
+      - name: check_bodies finds the body that does not match, in both builds
+        shell: bash
+        run: |
+          cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | tee "$RUNNER_TEMP/on.txt"
+          grep -q '"name" is a required property' "$RUNNER_TEMP/on.txt"
+          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example check_bodies --features check-bodies 2>&1 | tee "$RUNNER_TEMP/off.txt"
+          grep -q 'is not checked' "$RUNNER_TEMP/off.txt"
       - name: jwt_keys issues and verifies a token
         run: cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
         env:
           JWT_PRIVATE_KEY: axum-autodoc/tests/keys/rsa-test-private.pem
           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
+      - name: api_key accepts and refuses keys
+        run: cargo run -p axum-autodoc --example api_key --features test-client
+      - name: validator refuses a body and names every failed rule
+        run: cargo run -p axum-autodoc --example validator --features validator,test-client
+      - name: jwks follows a key rotation
+        run: cargo run -p axum-autodoc --example jwks --features jwt,test-client
+        env:
+          JWT_KEYS: axum-autodoc/tests/keys
       - name: hello serves the docs page and the document
         run: |
           cargo build -p axum-autodoc --example hello
@@ -304,6 +349,8 @@ jobs:
           cargo check -p axum-autodoc --example event_stream --no-default-features --features macros,sse
           cargo check -p axum-autodoc --example websocket --no-default-features --features macros,ws
           cargo check -p axum-autodoc --example upload --no-default-features --features macros,multipart
+          cargo check -p axum-autodoc --example webhooks --no-default-features --features macros
+          cargo check -p axum-autodoc --example multiple_documents --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example typed_paths --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example responses --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example errors --no-default-features --features macros

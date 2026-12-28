@@ -1,0 +1,11 @@
+error: use of deprecated method `axum_autodoc::ApiRouter::<S>::route_method`: use `.get(path, handler)` or its siblings, or `.route(path, routing::on(method.into(), handler))` for a method chosen at run time; removed in 0.5.0
+  --> tests/ui/fail/deprecated_route_method.rs:10:36
+   |
+10 |     let _ = ApiRouter::<()>::new().route_method(Method::Get, "/health", health);
+   |                                    ^^^^^^^^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/fail/deprecated_route_method.rs:1:9
+   |
+ 1 | #![deny(deprecated)]
+   |         ^^^^^^^^^^

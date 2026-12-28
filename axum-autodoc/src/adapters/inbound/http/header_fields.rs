@@ -1,15 +1,10 @@
-#[cfg(not(autodoc_disabled))]
 use super::DocContext;
-use super::DocInput;
+use super::cookies::cookie_pairs;
+use super::reading::InputRejection;
 #[cfg(not(autodoc_disabled))]
 use super::rejection::RequestRejection;
-use super::validated::InputRejection;
-use crate::adapters::outbound::validate;
 use crate::domain::MalformedRequest;
-use axum::extract::FromRequestParts;
-use axum::http::header::COOKIE;
 use axum::http::request::Parts;
-use garde::Validate;
 use schemars::JsonSchema;
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde::de::{self, DeserializeOwned, Deserializer, Visitor};
@@ -17,62 +12,7 @@ use serde_json::Value;
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::fmt::{self, Write};
-use std::future::{Future, ready};
 use std::sync::{Arc, LazyLock, RwLock};
-
-/// A validated extractor for request headers: reads `T`'s fields from the headers, matched to
-/// the field names without regard to case, runs garde's validation, then calls the handler.
-///
-/// Documented as one header parameter per field, and a request rejection for 400. Name a field
-/// the way the header is written with `#[serde(rename = "x-request-id")]`.
-///
-/// ```
-/// use axum_autodoc::{ApiRouter, Headers};
-/// use garde::Validate;
-/// use schemars::JsonSchema;
-/// use serde::Deserialize;
-///
-/// #[derive(Deserialize, Validate, JsonSchema)]
-/// struct Client {
-///     #[serde(rename = "x-request-id")]
-///     #[garde(length(min = 1))]
-///     request_id: String,
-/// }
-///
-/// async fn echo(Headers(client): Headers<Client>) -> String {
-///     client.request_id
-/// }
-///
-/// let app: axum::Router = ApiRouter::new().get("/echo", echo).finish(());
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Headers<T>(pub T);
-
-/// A validated extractor for cookies: reads `T`'s fields from the `Cookie` header, runs garde's
-/// validation, then calls the handler.
-///
-/// Documented as one cookie parameter per field, and a request rejection for 400.
-///
-/// ```
-/// use axum_autodoc::{ApiRouter, Cookies};
-/// use garde::Validate;
-/// use schemars::JsonSchema;
-/// use serde::Deserialize;
-///
-/// #[derive(Deserialize, Validate, JsonSchema)]
-/// struct Session {
-///     #[garde(length(min = 1))]
-///     session: String,
-/// }
-///
-/// async fn whoami(Cookies(cookies): Cookies<Session>) -> String {
-///     cookies.session
-/// }
-///
-/// let app: axum::Router = ApiRouter::new().get("/me", whoami).finish(());
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Cookies<T>(pub T);
 
 struct FieldNames(&'static [&'static str]);
 
@@ -310,20 +250,14 @@ fn form_of<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)> + Clone) -> Strin
     form
 }
 
-fn parse<T>(form: &str, source: &str) -> Result<T, InputRejection>
-where
-    T: DeserializeOwned + Validate,
-    T::Context: Default,
-{
-    let value = serde_html_form::from_str::<T>(form)
-        .map_err(|e| MalformedRequest(format!("Failed to deserialize {source}: {e}")))?;
-    Ok(validate(value)?)
+fn parse<T: DeserializeOwned>(form: &str, source: &str) -> Result<T, InputRejection> {
+    serde_html_form::from_str::<T>(form)
+        .map_err(|e| MalformedRequest(format!("Failed to deserialize {source}: {e}")).into())
 }
 
-fn read_headers<T>(parts: &Parts) -> Result<Headers<T>, InputRejection>
+pub(super) fn read_headers<T>(parts: &Parts) -> Result<T, InputRejection>
 where
-    T: DeserializeOwned + Validate + JsonSchema + 'static,
-    T::Context: Default,
+    T: DeserializeOwned + JsonSchema + 'static,
 {
     let declared = field_names::<T>();
     let exhaustive = !declared.is_empty();
@@ -364,74 +298,19 @@ where
         };
         pairs.push((canonical_name.unwrap_or_else(|| name.as_str()), value));
     }
-    parse(&form_of(pairs.into_iter()), "headers").map(Headers)
+    parse(&form_of(pairs.into_iter()), "headers")
 }
 
-fn unquoted(value: &str) -> &str {
-    value
-        .strip_prefix('"')
-        .and_then(|rest| rest.strip_suffix('"'))
-        .unwrap_or(value)
-}
-
-fn read_cookies<T>(parts: &Parts) -> Result<Cookies<T>, InputRejection>
-where
-    T: DeserializeOwned + Validate,
-    T::Context: Default,
-{
+pub(super) fn read_cookies<T: DeserializeOwned>(parts: &Parts) -> Result<T, InputRejection> {
     let names = field_names::<T>();
     let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(names.len());
-    for header in parts.headers.get_all(COOKIE) {
-        let Ok(header) = std::str::from_utf8(header.as_bytes()) else {
-            continue;
-        };
-        for pair in header.split(';') {
-            let Some((name, value)) = pair.split_once('=') else {
-                continue;
-            };
-            let name = name.trim();
-            if !names.is_empty() && !names.contains(&name) {
-                continue;
-            }
-            if pairs.iter().any(|(seen, _)| *seen == name) {
-                continue;
-            }
-            pairs.push((name, unquoted(value.trim())));
+    for (name, value) in cookie_pairs(&parts.headers) {
+        let wanted = names.is_empty() || names.contains(&name);
+        if wanted && !pairs.iter().any(|(seen, _)| *seen == name) {
+            pairs.push((name, value));
         }
     }
-    parse(&form_of(pairs.into_iter()), "cookies").map(Cookies)
-}
-
-impl<S, T> FromRequestParts<S> for Headers<T>
-where
-    S: Send + Sync,
-    T: DeserializeOwned + Validate + JsonSchema + Send + 'static,
-    T::Context: Default,
-{
-    type Rejection = InputRejection;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        ready(read_headers(parts))
-    }
-}
-
-impl<S, T> FromRequestParts<S> for Cookies<T>
-where
-    S: Send + Sync,
-    T: DeserializeOwned + Validate + Send,
-    T::Context: Default,
-{
-    type Rejection = InputRejection;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        ready(read_cookies(parts))
-    }
+    parse(&form_of(pairs.into_iter()), "cookies")
 }
 
 #[cfg(not(autodoc_disabled))]
@@ -454,23 +333,19 @@ fn document_parameters<T: JsonSchema>(
 }
 
 #[cfg(not(autodoc_disabled))]
-impl<T: JsonSchema> DocInput for Headers<T> {
-    fn describe(cx: &mut DocContext<'_>) {
-        document_parameters::<T>(cx, crate::domain::Parameter::header);
-        RequestRejection::document(cx, 400);
-    }
+pub(super) fn describe_headers<T: JsonSchema>(cx: &mut DocContext<'_>) {
+    document_parameters::<T>(cx, crate::domain::Parameter::header);
+    RequestRejection::document(cx, 400);
 }
 
 #[cfg(not(autodoc_disabled))]
-impl<T: JsonSchema> DocInput for Cookies<T> {
-    fn describe(cx: &mut DocContext<'_>) {
-        document_parameters::<T>(cx, crate::domain::Parameter::cookie);
-        RequestRejection::document(cx, 400);
-    }
+pub(super) fn describe_cookies<T: JsonSchema>(cx: &mut DocContext<'_>) {
+    document_parameters::<T>(cx, crate::domain::Parameter::cookie);
+    RequestRejection::document(cx, 400);
 }
 
 #[cfg(autodoc_disabled)]
-impl<T: JsonSchema> DocInput for Headers<T> {}
+pub(super) fn describe_headers<T: JsonSchema>(_cx: &mut DocContext<'_>) {}
 
 #[cfg(autodoc_disabled)]
-impl<T: JsonSchema> DocInput for Cookies<T> {}
+pub(super) fn describe_cookies<T: JsonSchema>(_cx: &mut DocContext<'_>) {}

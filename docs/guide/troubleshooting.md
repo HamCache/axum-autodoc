@@ -1,6 +1,6 @@
 ---
 title: "Troubleshooting axum-autodoc compile errors and startup problems"
-description: "Fix the axum-autodoc compile errors for an undocumented request input, response, handler or typed handler, a docs route conflict at startup and a missing schemars feature."
+description: "Fix the axum-autodoc compile errors for an undocumented request input, response, handler or typed handler, a docs route conflict at startup, a missing schemars feature and a name that 0.4 removed."
 ---
 
 # Troubleshooting
@@ -247,7 +247,7 @@ axum-autodoc uses schemars 1. A `JsonSchema` derive from another major version o
 This is not a compile error. `finish` prints it to stderr when the server starts, and serves your route without the colliding docs route:
 
 ```text
-axum-autodoc: route /openapi/json is used by both the documentation and your routes
+axum-autodoc: documentation route /openapi/json is also used by another route
 ```
 
 With `try_finish`, the same condition is `FinishError::RouteConflict { path }`, so the build or the test can fail on it:
@@ -274,6 +274,30 @@ let conflicted = matches!(conflict, Some(FinishError::RouteConflict { .. }));
 - the document could not be serialized, or a route conflict removed the docs route: `finish` prints the reason to stderr.
 
 An exported client or document that is not written in a release build is not a bug either: exports run in debug builds only, unless `export_in_release(true)` ([Production](/guide/production#export-in-ci)).
+
+## A name is missing after moving to 0.4
+
+```text
+error[E0432]: unresolved import `axum_autodoc::NoContent`
+ --> tests/ui/fail/removed_no_content.rs:1:5
+  |
+1 | use axum_autodoc::NoContent;
+  |     ^^^^^^^^^^^^^^---------
+  |                   |
+  |                   no `NoContent` in the root
+  |
+help: a similar name exists in the module
+  |
+1 - use axum_autodoc::NoContent;
+1 + use axum_autodoc::DocContext;
+  |
+```
+
+or ``no method named `openapi_version` found``, and the same for `has_tag`, `describe` on a `Parameter`, `accepts_body` and `into_inner` on a `Documented`.
+
+**Cause.** 0.4 removed six items that 0.3.6 warned about. The compiler suggests a name that looks alike, not the replacement: `DocContext` has nothing to do with `NoContent`, and `spec_version("3.1.0")` does not compile without the enum.
+
+**Fix.** Find the name in [Upgrading from 0.3](/guide/upgrading-from-0-3#what-0-4-removes), which has the code before and after for each.
 
 ## Still stuck
 
