@@ -1,4 +1,5 @@
 - [Docs page link](docs-page-link.md) — Open before changing how the docs page links to its document, or its path handling
 - [Disabled build and DocOutput](disabled-build-traits.md) — Open before testing a DocInput or DocOutput impl in the disabled build, or writing a doc example that calls `.document()`
 - [What a full check covers](full-check-list.md) — Open before saying a change is fully tested, or before a release
+- [Docs routes and the app's 404](router-merge-fallback.md) — Open before changing how `finish` merges or layers the docs routes
 - [Order of 0.3.6 and 0.4.0](release-order.md) — Open before releasing 0.3.6, 0.3.7 or 0.4.0, or removing a deprecated item

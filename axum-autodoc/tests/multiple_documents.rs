@@ -296,6 +296,34 @@ mod documented {
     }
 
     #[tokio::test]
+    async fn the_docs_without_the_v07_checks_keep_their_paths() {
+        let literal = || axum::routing::get(|| async { "literal" });
+        let app = ApiRouter::<()>::new()
+            .get("/products", products)
+            .map_router(Router::without_v07_checks)
+            .map_docs(move |docs| docs.without_v07_checks().route("/:help", literal()))
+            .try_finish(())
+            .unwrap()
+            .route("/:later", literal());
+        assert_eq!(get(&app, "/:help").await.body, "literal");
+        assert_eq!(get(&app, "/:later").await.body, "literal");
+    }
+
+    #[tokio::test]
+    async fn a_layer_answers_an_unknown_path_only_where_no_docs_are_served() {
+        for (served, status) in [(true, 404), (false, 401)] {
+            let app = ApiRouter::<()>::new()
+                .get("/products", products)
+                .openapi(OpenApi::new().enabled(served))
+                .layer(from_fn(|_: Request, _: Next| async {
+                    StatusCode::UNAUTHORIZED
+                }))
+                .finish(());
+            assert_eq!(get(&app, "/nope").await.status, status, "served: {served}");
+        }
+    }
+
+    #[tokio::test]
     async fn nothing_is_exported_when_a_hook_panics() {
         let target = std::env::temp_dir().join(format!(
             "axum-autodoc-many-panic-{}.json",

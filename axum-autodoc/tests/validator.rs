@@ -202,13 +202,19 @@ async fn a_field_named_after_a_keyword_has_its_plain_name() {
     struct Event {
         #[validate(length(min = 1))]
         r#type: String,
+        #[validate(range(min = 1))]
+        size: u8,
     }
     async fn record(Body(event): Body<Event>) -> String {
-        event.r#type
+        format!("{} {}", event.r#type, event.size)
     }
     let app = ApiRouter::<()>::new().post("/events", record).finish(());
-    let reply = post_json(&app, "/events", &json!({ "type": "" }).to_string()).await;
-    assert_eq!(reply.json()["issues"][0]["path"], "type");
+    let body = json!({ "type": "", "size": 0 }).to_string();
+    let reply = post_json(&app, "/events", &body).await;
+    assert_eq!(
+        reply.json(),
+        refused(&[("size", "range (min: 1)"), ("type", "length (min: 1)")])
+    );
 }
 
 #[tokio::test]
@@ -275,6 +281,10 @@ async fn a_request_that_cannot_be_read_is_malformed() {
 
 #[cfg(not(autodoc_disabled))]
 #[test]
+#[allow(
+    unused_qualifications,
+    reason = "schemars 1.0.0 derives such a path for `required`"
+)]
 fn the_document_has_the_rules_json_schema_can_say() {
     #[derive(Deserialize, Validate, JsonSchema)]
     #[allow(dead_code)]

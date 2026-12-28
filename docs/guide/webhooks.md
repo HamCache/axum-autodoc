@@ -238,12 +238,15 @@ async fn deliver<T: Serialize>(
         .header("x-shop-timestamp", timestamp)
         .body(body)
         .send()
-        .await?;
+        .await
+        .map_err(reqwest::Error::without_url)?;
     Ok(answer.status())
 }
 ```
 
-The signature covers the time and the name of the event as well as the body, so nobody who gets hold of one request can send it again later or under another name.
+The signature covers the time and the name of the event as well as the body, so a request that someone gets hold of cannot be sent under another name, nor sent again once the receiver counts it as too old. The receiver below allows five minutes.
+
+`without_url` keeps the address out of the error, and so out of your log, because a webhook address often holds a token of the receiver.
 
 Build the client once, with the timeout your description promises and with redirects off, and call `deliver` for each address:
 
@@ -304,7 +307,7 @@ export function receive(headers: Headers, body: string, secret: string): void {
 }
 ```
 
-A retry can deliver the same event twice, so keep the `event_id` of what you have handled and skip a repeat.
+A retry can deliver the same event twice, and someone who captured a request can repeat it within the five minutes, so keep the `event_id` of what you have handled and skip a repeat.
 
 `Plain<T>` is the type of the JSON as it arrives. The exported type has a `Date` where the schema says `date-time`, which is what the client gives you after it has read an answer; `JSON.parse` leaves a string there, and `Plain` says so.
 

@@ -26,7 +26,7 @@ pub fn validate<T: Validate>(value: T) -> Result<T, ValidationError> {
 
 fn collect(errors: &ValidationErrors, parent: &str, issues: &mut Vec<Issue>) {
     let mut fields: Vec<_> = errors.errors().iter().collect();
-    fields.sort_unstable_by_key(|(name, _)| *name);
+    fields.sort_unstable_by_key(|(name, _)| plain_name(name));
     for (name, kind) in fields {
         let path = path_of(parent, name);
         match kind {
@@ -47,12 +47,15 @@ fn collect(errors: &ValidationErrors, parent: &str, issues: &mut Vec<Issue>) {
 }
 
 fn path_of(parent: &str, name: &str) -> String {
-    let name = name.strip_prefix("r#").unwrap_or(name);
-    match (parent, name) {
+    match (parent, plain_name(name)) {
         (_, WHOLE_STRUCT | WHOLE_LIST) => parent.to_string(),
-        ("", _) => name.to_string(),
-        _ => format!("{parent}.{name}"),
+        ("", name) => name.to_string(),
+        (_, name) => format!("{parent}.{name}"),
     }
+}
+
+fn plain_name(name: &str) -> &str {
+    name.strip_prefix("r#").unwrap_or(name)
 }
 
 fn message_of(rule: &validator::ValidationError) -> String {

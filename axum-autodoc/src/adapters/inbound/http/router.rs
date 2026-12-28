@@ -1496,7 +1496,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         for hook in self.docs_hooks {
             docs_router = (hook.0)(docs_router);
         }
-        let with_a_plain_404 = docs_router.merge(Router::new());
+        let with_a_plain_404 = docs_router.merge(Router::new().without_v07_checks());
         let router = self.router.merge(with_a_plain_404);
         let mut exported = Ok(());
         for exports in exports {

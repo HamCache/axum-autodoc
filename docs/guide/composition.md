@@ -113,7 +113,7 @@ ApiRouter::new()
     .layer(from_fn(passthrough))
 ```
 
-A layer on an `ApiRouter` does not reach the `404` that axum answers for an unknown path, so that answer has no CORS headers and is missing from a request log. To cover it, set your own `.fallback(..)` before the `.layer(..)`, or add the layer to the router that `finish` returns.
+A layer on an `ApiRouter` does not reach the `404` that axum answers for an unknown path, so that answer has no CORS headers and is missing from a request log. This holds while the app serves its docs. In an app that serves none, because of `.enabled(false)` or a build with `AXUM_AUTODOC_ENABLED=false`, the layer does reach that `404`: a login in it answers `401` to an unknown path. If you serve the docs only in development, the same request then gets two different answers. To get the same one everywhere, set your own `.fallback(..)` before the `.layer(..)`, or add the layer to the router that `finish` returns.
 
 A layer that adds authentication is documented with a guard, `.guard(Detail::new().security(..))`, which describes it without enforcing anything.
 

@@ -500,9 +500,9 @@ impl JwtKeys {
         }
     }
 
-    /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the default `Validation` for the key's algorithm: `exp` and `nbf` checked with a leeway of 60 seconds. Returns the adjusted keys.
+    /// Changes the rules a token is checked against, such as the audience, issuer or leeway, by editing the `Validation` of these keys. It starts as the default for the key's algorithm, with `exp` and `nbf` checked with a leeway of 60 seconds, and a second call edits what the first one left. Returns the adjusted keys.
     ///
-    /// On keys from `from_jwks` the rules apply to every key of the set, and a change to `algorithms` is ignored: each key keeps its own. An audience or issuer you set there is required too: a token that leaves the claim out is refused. On the other keys such a token passes unless you add the claim to `required_spec_claims`.
+    /// On keys from `from_jwks` the rules apply to every key of the set, and a change to `algorithms` is ignored: each key keeps its own. An audience or issuer you set there is required too: a token that leaves the claim out is refused, unless you set `validate_aud` to `false` for the audience. On the other keys such a token passes unless you add the claim to `required_spec_claims`.
     ///
     /// ```
     /// use axum::body::Body;
