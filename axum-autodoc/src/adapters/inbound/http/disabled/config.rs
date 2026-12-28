@@ -1,5 +1,5 @@
 use crate::adapters::outbound::{ScalarRenderer, SwaggerRenderer};
-use crate::domain::{DocsRenderer, SecurityScheme};
+use crate::domain::{DocsRenderer, OpenApiVersion, SecurityScheme};
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
@@ -91,8 +91,19 @@ impl OpenApi {
         self
     }
 
+    /// Sets the `OpenAPI` version the document is written as: 3.2 by default. An older version
+    /// changes what is written to fit it.
+    #[must_use]
+    pub fn spec_version(self, _version: OpenApiVersion) -> Self {
+        self
+    }
+
     /// Sets the document's `openapi` field: `3.2.0` by default, or a `3.1.x` or `3.0.x` version,
     /// which changes what is written to fit that version.
+    #[deprecated(
+        since = "0.3.6",
+        note = "use `spec_version(OpenApiVersion::V3_1)`; removed in 0.4.0"
+    )]
     #[must_use]
     pub fn openapi_version(self, _version: &str) -> Self {
         self

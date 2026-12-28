@@ -1,6 +1,8 @@
 use super::docs::{DocError, DocInput, DocOutput};
+use crate::adapters::inbound::http::Created;
+#[allow(deprecated)]
+use crate::adapters::inbound::http::NoContent;
 use crate::adapters::inbound::http::Status;
-use crate::adapters::inbound::http::{Created, NoContent};
 use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::rejection::{
@@ -47,6 +49,7 @@ impl<T: DocInput, E> DocInput for Result<T, E> {}
 
 impl<T> DocOutput for Json<T> {}
 impl<T> DocOutput for Created<T> {}
+#[allow(deprecated)]
 impl DocOutput for NoContent {}
 impl DocOutput for () {}
 impl DocOutput for String {}

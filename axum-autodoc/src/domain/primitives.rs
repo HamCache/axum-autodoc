@@ -1,5 +1,8 @@
+use super::errors::UnknownOpenApiVersion;
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::fmt;
+use std::str::FromStr;
 
 /// An HTTP method an operation can be documented under.
 ///
@@ -92,6 +95,76 @@ impl Method {
         match self {
             Method::Post | Method::Put | Method::Patch | Method::Delete => true,
             Method::Get | Method::Options | Method::Head | Method::Trace | Method::Connect => false,
+        }
+    }
+}
+
+/// The `OpenAPI` version a document is written as, set with [`OpenApi::spec_version`](crate::OpenApi::spec_version).
+///
+/// Read one from text, such as an environment variable, with `parse`. A third number is accepted and dropped: `3.1.1` reads as `V3_1`, which is written as `3.1.0`.
+///
+/// ```
+/// use axum_autodoc::OpenApiVersion;
+///
+/// assert_eq!("3.1".parse(), Ok(OpenApiVersion::V3_1));
+/// assert_eq!("3.1.1".parse(), Ok(OpenApiVersion::V3_1));
+/// assert_eq!(OpenApiVersion::V3_1.to_string(), "3.1.0");
+/// assert!("2.0".parse::<OpenApiVersion>().is_err());
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum OpenApiVersion {
+    /// `OpenAPI` 3.0, written as `3.0.3`.
+    V3_0,
+    /// `OpenAPI` 3.1, written as `3.1.0`.
+    V3_1,
+    /// `OpenAPI` 3.2, written as `3.2.0`. The default.
+    #[default]
+    V3_2,
+}
+
+impl OpenApiVersion {
+    /// The version number written to the document's `openapi` field.
+    ///
+    /// ```
+    /// use axum_autodoc::OpenApiVersion;
+    ///
+    /// assert_eq!(OpenApiVersion::default().as_str(), "3.2.0");
+    /// assert_eq!(OpenApiVersion::V3_0.as_str(), "3.0.3");
+    /// ```
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OpenApiVersion::V3_0 => "3.0.3",
+            OpenApiVersion::V3_1 => "3.1.0",
+            OpenApiVersion::V3_2 => "3.2.0",
+        }
+    }
+}
+
+impl fmt::Display for OpenApiVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for OpenApiVersion {
+    type Err = UnknownOpenApiVersion;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let unknown = || UnknownOpenApiVersion(text.to_string());
+        let mut numbers = text.splitn(3, '.');
+        let version = match (numbers.next(), numbers.next()) {
+            (Some("3"), Some("0")) => OpenApiVersion::V3_0,
+            (Some("3"), Some("1")) => OpenApiVersion::V3_1,
+            (Some("3"), Some("2")) => OpenApiVersion::V3_2,
+            _ => return Err(unknown()),
+        };
+        let is_number =
+            |patch: &str| !patch.is_empty() && patch.bytes().all(|b| b.is_ascii_digit());
+        if numbers.next().is_none_or(is_number) {
+            Ok(version)
+        } else {
+            Err(unknown())
         }
     }
 }
@@ -311,5 +384,58 @@ mod tests {
     fn parses_methods_case_insensitively() {
         assert_eq!(Method::parse("GET"), Some(Method::Get));
         assert_eq!(Method::parse("nope"), None);
+    }
+
+    #[test]
+    fn reads_a_version_with_or_without_its_third_number() {
+        for (text, version) in [
+            ("3.0", OpenApiVersion::V3_0),
+            ("3.0.3", OpenApiVersion::V3_0),
+            ("3.0.4", OpenApiVersion::V3_0),
+            ("3.1", OpenApiVersion::V3_1),
+            ("3.1.1", OpenApiVersion::V3_1),
+            ("3.2", OpenApiVersion::V3_2),
+            ("3.2.10", OpenApiVersion::V3_2),
+        ] {
+            assert_eq!(text.parse(), Ok(version), "{text}");
+        }
+    }
+
+    #[test]
+    fn rejects_a_version_it_does_not_write() {
+        for text in [
+            "",
+            "3",
+            "3.",
+            "3.3",
+            "3.10",
+            "2.0",
+            "4.0.0",
+            "3.1.",
+            "3.1.x",
+            "3.1.0.0",
+            "3.1.0-rc1",
+            "+3.1",
+            "03.1",
+            " 3.1",
+            "banana",
+        ] {
+            assert_eq!(
+                text.parse::<OpenApiVersion>(),
+                Err(UnknownOpenApiVersion(text.to_string())),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_back_the_number_it_writes() {
+        for version in [
+            OpenApiVersion::V3_0,
+            OpenApiVersion::V3_1,
+            OpenApiVersion::V3_2,
+        ] {
+            assert_eq!(version.to_string().parse(), Ok(version));
+        }
     }
 }

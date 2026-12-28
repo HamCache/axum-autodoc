@@ -6,6 +6,7 @@ use super::state::AppState;
 use axum::Router;
 use axum_autodoc::{ApiRouter, Method, OpenApi};
 
+#[allow(clippy::expect_used)]
 pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
     let mut openapi = OpenApi::new()
         .title("User API")
@@ -16,7 +17,10 @@ pub fn api(export_ts: Option<&str>) -> ApiRouter<AppState> {
         .tag("Users", "User management")
         .tag("Auth", "Access tokens");
     if let Ok(version) = std::env::var("OPENAPI_VERSION") {
-        openapi = openapi.openapi_version(&version);
+        let version = version
+            .parse()
+            .expect("OPENAPI_VERSION must be 3.0, 3.1 or 3.2");
+        openapi = openapi.spec_version(version);
     }
     if let Some(target) = export_ts {
         openapi = openapi.export_ts(target);

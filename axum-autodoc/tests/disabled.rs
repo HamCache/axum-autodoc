@@ -6,8 +6,8 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum_autodoc::{
-    ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, OpenApi, Provider,
-    ScalarRenderer, SwaggerRenderer,
+    ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, OpenApi,
+    OpenApiVersion, Provider, ScalarRenderer, SwaggerRenderer,
 };
 use common::get;
 
@@ -69,6 +69,22 @@ async fn routes_keep_working() {
     assert_eq!(get(&app, "/items/0").await.status, StatusCode::NOT_FOUND);
 }
 
+#[allow(deprecated)]
+async fn remove() -> axum_autodoc::NoContent {
+    documented(axum_autodoc::NoContent)
+}
+
+fn documented<T: axum_autodoc::DocOutput>(value: T) -> T {
+    value
+}
+
+#[tokio::test]
+async fn the_deprecated_no_content_still_answers_204() {
+    let app = ApiRouter::new().get("/gone", remove).finish(());
+
+    assert_eq!(get(&app, "/gone").await.status, StatusCode::NO_CONTENT);
+}
+
 #[tokio::test]
 async fn serves_no_documentation() {
     let app = app();
@@ -106,7 +122,7 @@ async fn every_builder_compiles_as_a_no_op() {
     }
 
     let _openapi = OpenApi::new()
-        .openapi_version("3.1.0")
+        .spec_version(OpenApiVersion::V3_1)
         .license_url("MIT", "https://example.com")
         .terms_of_service("https://example.com/terms")
         .contact("Team", None, None)

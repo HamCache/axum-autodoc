@@ -31,7 +31,7 @@ The words the guide, the API documentation and the error messages use, each with
 
 ## The document
 
-**Document**: The OpenAPI document assembled from the documented routes, OpenAPI 3.2.0 by default, 3.1.x or 3.0.3 with `.openapi_version(..)`. Served as JSON at the spec path. [Read more](/guide/documentation-page).
+**Document**: The OpenAPI document assembled from the documented routes, OpenAPI 3.2.0 by default, 3.1.0 or 3.0.3 with `.spec_version(..)`. Served as JSON at the spec path. [Read more](/guide/documentation-page).
 
 **Operation**: The document's entry for one route and method: parameters, body, responses, security, operation id, summary and tags.
 

@@ -62,7 +62,7 @@ Enable the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | `test-client` |    | `ApiRouter::test_client` for in-memory tests        |
 | `extra`  |         | documents axum-extra 0.12 types                     |
 
-Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.openapi_version(..)`). See [Compatibility](./compatibility).
+Supported: axum 0.8.4 or later 0.8, axum-extra 0.12 behind `extra`, Rust 1.89 or later, and an OpenAPI 3.2.0 document (3.1 and 3.0 with `.spec_version(..)`). See [Compatibility](./compatibility).
 
 ### A slimmer build
 
@@ -268,7 +268,7 @@ It reads four environment variables, each optional:
 | `PORT`            | `3000`       | the port it listens on (all interfaces)                              |
 | `JWT_SECRET`      | `change-me`  | the HMAC secret of its JWTs; it must not be empty, and a real one is at least 32 bytes |
 | `EXPORT_TS`       | `web/api.ts` | where it writes the TypeScript client when it starts (debug builds)  |
-| `OPENAPI_VERSION` | `3.2.0`      | the `openapi` field, for example `3.1.0` or `3.0.3`                  |
+| `OPENAPI_VERSION` | `3.2.0`      | the OpenAPI version: `3.0`, `3.1` or `3.2`, with or without a third number |
 
 ## Where next
 

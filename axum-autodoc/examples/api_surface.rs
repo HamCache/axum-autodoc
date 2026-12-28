@@ -4,14 +4,14 @@ use axum::body::Body as HttpBody;
 use axum::extract::{Path, Request};
 use axum::http::StatusCode;
 use axum::middleware::{Next, from_fn};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, NoContent, Response};
 use axum_autodoc::error::{AuthenticateError, FinishError, SocketError};
 use axum_autodoc::routing::{self, ApiMethodRouter, MethodFilter};
 use axum_autodoc::{
     ApiRouter, Auth, Body, Cookies, Created, Detail, DocContext, DocError, DocInput, DocOutput,
-    DocsPage, DocsRenderer, Documented, EventStream, File, Headers, JwtKeys, Method, NoContent,
-    OpenApi, Params, Provider, Query, ScalarRenderer, SecurityScheme, Socket, SocketConnection,
-    SocketUpgrade, Status, SwaggerRenderer, Upload, api, api_impl,
+    DocsPage, DocsRenderer, Documented, EventStream, File, Headers, JwtKeys, Method, OpenApi,
+    OpenApiVersion, Params, Provider, Query, ScalarRenderer, SecurityScheme, Socket,
+    SocketConnection, SocketUpgrade, Status, SwaggerRenderer, Upload, api, api_impl,
 };
 use axum_extra::either::Either;
 use axum_extra::routing::TypedPath;
@@ -342,7 +342,7 @@ struct Redoc;
 
 impl DocsRenderer for Redoc {
     fn render(&self, page: &DocsPage) -> String {
-        format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+        format!("<redoc spec-url=\"{}\"></redoc>", page.spec_href)
     }
 }
 
@@ -360,7 +360,7 @@ fn openapi() -> OpenApi {
         .title("Surface")
         .version("0.3.0")
         .description("Every public builder")
-        .openapi_version("3.1.0")
+        .spec_version(OpenApiVersion::V3_1)
         .license("MIT")
         .license_url("MIT", "https://opensource.org/license/mit")
         .terms_of_service("https://example.com/terms")

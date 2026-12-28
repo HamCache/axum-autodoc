@@ -45,7 +45,7 @@ _Avoid_: build, into_router
 ### The document
 
 **Document**:
-The OpenAPI document assembled from the documented routes, OpenAPI 3.2.0 by default, 3.1.x or 3.0.3 with `.openapi_version(..)`. Served as JSON at the spec path.
+The OpenAPI document assembled from the documented routes, OpenAPI 3.2.0 by default, 3.1.0 or 3.0.3 with `.spec_version(..)`. Served as JSON at the spec path.
 _Avoid_: spec, raw document, the JSON (all three appear in older pages; `spec_path` and `embed_spec` keep their names)
 
 **Operation**:

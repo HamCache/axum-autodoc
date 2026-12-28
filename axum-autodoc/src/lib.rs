@@ -99,12 +99,14 @@ mod domain;
 
 #[cfg(feature = "extra")]
 pub use adapters::inbound::http::DocTypedHandler;
+#[allow(deprecated)]
+pub use adapters::inbound::http::NoContent;
 pub use adapters::inbound::http::{
     ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
-    NoContent, OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer,
-    Status, SwaggerRenderer,
+    OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,
+    SwaggerRenderer,
 };
-pub use domain::{DocsPage, DocsRenderer, Method, SecurityScheme};
+pub use domain::{DocsPage, DocsRenderer, Method, OpenApiVersion, SecurityScheme};
 
 pub mod openapi {
     //! The `OpenAPI` document as typed values: what [`ApiRouter::document`](crate::ApiRouter)
@@ -179,7 +181,7 @@ pub mod error {
     pub use crate::domain::{ArtifactWriteError, SerializeError};
     pub use crate::domain::{
         InvalidToken, Issue, MalformedRequest, MissingCredentials, PayloadTooLarge,
-        UnsupportedMediaType, ValidationError,
+        UnknownOpenApiVersion, UnsupportedMediaType, ValidationError,
     };
 }
 

@@ -3,13 +3,13 @@ use axum::Json;
 use axum::extract::{FromRef, FromRequestParts, Path};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, NoContent, Response};
 use axum_autodoc::error::AuthenticateError;
 use axum_autodoc::openapi::ParameterLocation;
 use axum_autodoc::routing;
 use axum_autodoc::{
     ApiRouter, Auth, Body, Created, Detail, DocContext, DocError, DocInput, DocsPage, DocsRenderer,
-    JwtKeys, NoContent, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme, api, api_impl,
+    JwtKeys, OpenApi, Provider, Query, ScalarRenderer, SecurityScheme, api, api_impl,
 };
 use garde::Validate;
 use schemars::JsonSchema;
@@ -424,7 +424,7 @@ mod hooks {
 
     impl DocsRenderer for Redoc {
         fn render(&self, page: &DocsPage) -> String {
-            format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+            format!("<redoc spec-url=\"{}\"></redoc>", page.spec_href)
         }
     }
 

@@ -81,6 +81,10 @@ This is not `enabled(false)`. That one keeps the engine and turns the routes off
 | no trace of the docs in the binary              | `AXUM_AUTODOC_ENABLED=false`          |
 | docs for everyone                               | nothing: this is the default          |
 
+## Behind a proxy that strips a prefix
+
+If your proxy forwards `/api/users` to the app as `/users`, the docs page is at `/api/openapi` and finds its document there. Set `.server("/api")` so the requests sent from the page carry the prefix ([Documentation page](/guide/documentation-page#under-a-prefix)).
+
 ## Self-hosted CDN assets
 
 The default docs page loads its JavaScript from a CDN: Scalar from `cdn.jsdelivr.net` and Swagger UI from `unpkg.com`. The versions are pinned (Scalar `@scalar/api-reference` 1.79.0, `swagger-ui-dist` 5.35.0), and the script tag carries a Subresource Integrity hash with `crossorigin="anonymous"`, so a browser refuses a file that is not the one the crate was released with. A weekly CI job refetches the pinned files and checks the hashes.

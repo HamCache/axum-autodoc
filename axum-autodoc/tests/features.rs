@@ -5,8 +5,9 @@ mod common;
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
+use axum::response::NoContent;
 use axum_autodoc::{
-    ApiRouter, Detail, NoContent, OpenApi, Provider, ScalarRenderer, SwaggerRenderer,
+    ApiRouter, Detail, OpenApi, OpenApiVersion, Provider, ScalarRenderer, SwaggerRenderer,
 };
 use common::{get, spec};
 use schemars::JsonSchema;
@@ -124,7 +125,7 @@ async fn flattens_query_and_path_structs() {
 #[tokio::test]
 async fn writes_document_metadata() {
     let s = spec(&app(OpenApi::new()
-        .openapi_version("3.1.0")
+        .spec_version(OpenApiVersion::V3_1)
         .terms_of_service("https://example.com/terms")
         .contact(
             "Team",

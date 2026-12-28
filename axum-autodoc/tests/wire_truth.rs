@@ -235,6 +235,7 @@ async fn out_created() -> Created<User> {
     Created(user().0)
 }
 
+#[allow(deprecated)]
 async fn out_crate_no_content() -> axum_autodoc::NoContent {
     axum_autodoc::NoContent
 }

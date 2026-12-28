@@ -29,7 +29,7 @@ Path parameters always match the route template: every `{name}` segment is docum
 
 | In the signature                        | In the document                                   |
 | --------------------------------------- | ------------------------------------------------- |
-| `Json<T>` / `Created<T>` / `NoContent`  | `200` / `201` / `204`                             |
+| `Json<T>` / `Created<T>` / axum's `NoContent` | `200` / `201` / `204`                       |
 | `Form<T>`                               | `200` as `application/x-www-form-urlencoded` with `T`'s schema |
 | `impl IntoResponse`                     | what `#[api(response(.., body = ..))]` names, see below |
 | `Status<201, T>`                        | the responses of `T`, with its success status moved to `201` |
@@ -320,7 +320,7 @@ async fn matched(path: MatchedPath, original: OriginalUri) -> String {
 | `ErasedJson`                           | `200` as `application/json` with an open schema, plus a `500` as plain text |
 | `Attachment<T>`                        | as `T`                                                       |
 | `Either` to `Either8` as a response    | every side's responses; the media types of a shared status become a `oneOf`, and the response headers of a shared status are merged (a header is required only when every side requires it), and the description of a shared status is the last side's non-empty one |
-| `axum::response::NoContent`            | `204` with no content and no `content-type`, as the crate's own `NoContent` does; both stay |
+| `axum::response::NoContent`            | `204` with no content and no `content-type`, as the crate's own `NoContent` does. The crate's type is deprecated in favor of axum's |
 | `JavaScript<T>`                        | what `T` documents with every content type replaced by `application/javascript`, a string body (feature `extra`) |
 | `Css<T>`                               | what `T` documents with every content type replaced by `text/css`, a string body (feature `extra`) |
 | `Wasm<T>`                              | what `T` documents with every content type replaced by `application/wasm`, a binary string body (feature `extra`) |

@@ -11,7 +11,7 @@ faq:
   - q: "When should I use utoipa or aide instead of axum-autodoc?"
     a: "Use utoipa when you want the contract written by hand next to each handler, or when the service is not built on axum. Use aide when you already build on it or like its code-first transform functions. axum-autodoc is axum only and at version 0.3, so its API may still change."
   - q: "Which versions of axum, Rust and OpenAPI does it support?"
-    a: "axum 0.8.4 or later 0.8, Rust 1.89 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .openapi_version(..). The crate is at 0.3: a breaking change comes with a deprecation cycle first, but its API may still change before 1.0."
+    a: "axum 0.8.4 or later 0.8, Rust 1.89 or later and an OpenAPI 3.2.0 document by default. OpenAPI 3.1 and 3.0 are available with .spec_version(..). The crate is at 0.3: a breaking change comes with a deprecation cycle first, but its API may still change before 1.0."
 ---
 
 # Why axum-autodoc

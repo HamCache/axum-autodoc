@@ -22,6 +22,7 @@ async fn axum_no_content() -> NoContent {
     NoContent
 }
 
+#[allow(deprecated)]
 async fn crate_no_content() -> axum_autodoc::NoContent {
     axum_autodoc::NoContent
 }

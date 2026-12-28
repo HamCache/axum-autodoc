@@ -725,3 +725,25 @@
 .ad-cta :focus-visible {
   outline-color: var(--ad-gold);
 }
+
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarSearch .DocSearch-Button {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Search-Icon {
+    margin-right: 0;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder,
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBarMenu .VPNavBarMenuLink.VPLink,
+  .VPNavBarMenu .VPFlyout .button {
+    padding-inline: 8px;
+  }
+}

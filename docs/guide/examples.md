@@ -1,11 +1,11 @@
 ---
 title: "axum-autodoc examples: run commands, ports and what each one shows"
-description: "An index of the twelve runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
+description: "An index of the thirteen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
 ---
 
 # Examples
 
-Every example is a program in [`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples) that the guide's snippets are checked against, so what the pages show is code that builds. Run them from the repository root; the docs page of a served example is at `/openapi` on its port.
+Every example is a program in [`axum-autodoc/examples`](https://github.com/HamCache/axum-autodoc/tree/main/axum-autodoc/examples) that the guide's snippets are checked against, so what the pages show is code that builds. Run them from the repository root; the docs page of a served example is at `/openapi` on its port (`/api/openapi` for `mounted`).
 
 ```sh
 git clone https://github.com/HamCache/axum-autodoc
@@ -26,22 +26,23 @@ cargo run -p axum-autodoc --example hello
 | `responses`    | `cargo run -p axum-autodoc --example responses --features extra`                 | 3006  | every response form: tuples of parts, bodies, headers, your own `DocOutput` |
 | `errors`       | `cargo run -p axum-autodoc --example errors`                                     | 3007  | every error type in a `Result`, axum's rejections and your own `DocError` |
 | `inputs`       | `cargo run -p axum-autodoc --example inputs --features extra,multipart`          | 3008  | axum's and axum-extra's extractors, raw bodies, `Either` and your own rejection |
+| `mounted`      | `cargo run -p axum-autodoc --example mounted`                                    | 3009  | an API nested under `/api` in a plain axum router; its docs page is at `/api/openapi` |
 | `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
 | `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |
 | `api_surface`  | `cargo run -p axum-autodoc --example api_surface --all-features`                 | none  | every public builder, macro and extractor, checked in the enabled and the disabled build, then it exits |
 
-`readme`, `event_stream`, `websocket`, `upload`, `typed_paths`, `responses`, `errors` and `inputs` build their router in a function, `fn app() -> Result<Router, Box<dyn Error>>`, ending in `try_finish(..)?`, and `main` binds the port above to it. Every served example but one binds `127.0.0.1`, so only your own machine reaches it; `users` binds `0.0.0.0`, which is every network interface of the machine.
+`readme`, `event_stream`, `websocket`, `upload`, `typed_paths`, `responses`, `errors`, `inputs` and `mounted` build their router in a function, `fn app() -> Result<Router, Box<dyn Error>>`, that calls `try_finish(..)?`, and `main` binds the port above to it. Every served example but one binds `127.0.0.1`, so only your own machine reaches it; `users` binds `0.0.0.0`, which is every network interface of the machine.
 
 ## Which one to open
 
 - **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
 - **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads four environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it), `OPENAPI_VERSION` (the OpenAPI version of the document, default 3.2.0) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
-- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
+- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`), [serving under a prefix](/guide/documentation-page#under-a-prefix) (`mounted`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
 - **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
 
 ## What a run looks like
 
-For a served example, the program starts, binds its port and prints the address. Open the docs page, then the document at `/openapi/json` and the client at `/client.ts`:
+For a served example, the program starts, binds its port and prints the address. Open the docs page, then the document at `/openapi/json` and the client at `/client.ts` (for `mounted`, `/api/openapi/json` and `/api/client.ts`):
 
 ```sh
 cargo run -p axum-autodoc --example hello

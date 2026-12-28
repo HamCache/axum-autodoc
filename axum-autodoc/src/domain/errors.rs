@@ -192,6 +192,22 @@ pub struct MissingCredentials;
 #[error("invalid token: {0}")]
 pub struct InvalidToken(pub String);
 
+/// A text that names no `OpenAPI` version the crate writes. The inner text is what was read.
+///
+/// Parsing an [`OpenApiVersion`](crate::OpenApiVersion) returns it. The versions are 3.0, 3.1 and 3.2, with or without a third number:
+///
+/// ```
+/// use axum_autodoc::OpenApiVersion;
+/// use axum_autodoc::error::UnknownOpenApiVersion;
+///
+/// let error = "2.0".parse::<OpenApiVersion>().unwrap_err();
+/// assert_eq!(error, UnknownOpenApiVersion("2.0".to_string()));
+/// assert_eq!(error.to_string(), "unknown OpenAPI version `2.0`, expected 3.0, 3.1 or 3.2");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("unknown OpenAPI version `{0}`, expected 3.0, 3.1 or 3.2")]
+pub struct UnknownOpenApiVersion(pub String);
+
 /// The `OpenAPI` document could not be turned into text. The inner text is the serializer's message.
 ///
 /// `try_finish` returns it inside `FinishError::Serialize`, before any route is served:

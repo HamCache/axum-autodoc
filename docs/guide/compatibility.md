@@ -32,7 +32,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 | axum             | 0.8.4 or later 0.8 (`Router::reset_fallback` first appears in 0.8.4)     |
 | axum-extra       | 0.12, behind the `extra` feature                                          |
 | Rust             | 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x |
-| OpenAPI document | 3.2.0 by default; any 3.1.x and 3.0.x with `.openapi_version(..)`         |
+| OpenAPI document | 3.2.0 by default; 3.1.0 and 3.0.3 with `.spec_version(..)`                |
 
 ## axum-extra
 
@@ -63,9 +63,18 @@ The [coverage tables](/guide/inference#axum-and-axum-extra-coverage) list each t
 
 ## OpenAPI versions
 
-The document is OpenAPI 3.2.0. `.openapi_version("3.1.1")` (the 0.1 default), `.openapi_version("3.1.0")` or `.openapi_version("3.0.3")` writes that version instead, and each version is a valid document of its own: CI lints the users example served as 3.2.0, 3.1.0 and 3.0.3 with Redocly.
+The document is OpenAPI 3.2.0. `.spec_version(OpenApiVersion::V3_1)` writes 3.1.0 and `.spec_version(OpenApiVersion::V3_0)` writes 3.0.3 instead, and each version is a valid document of its own: CI lints the users example served as 3.2.0, 3.1.0 and 3.0.3 with Redocly.
 
-Only `3.0.x`, `3.1.x` and `3.2.x` are supported. The method takes any string and does not reject one: it is written to `openapi` as given, and the crate reads its first two numbers to pick the shapes below, so a string that is not `3.<minor>…` is written as given, with shapes that make a valid document of no version (the license loses `identifier`, and mutualTLS security schemes are dropped, as they are for any version that is not 3.x). Use only a `3.0.x`, `3.1.x` or `3.2.x` string.
+`OpenApiVersion` also parses from text, for a version read from the environment. The users example does this:
+
+```rust
+    if let Ok(version) = std::env::var("OPENAPI_VERSION") {
+        let version = version.parse().expect("OPENAPI_VERSION must be 3.0, 3.1 or 3.2");
+        openapi = openapi.spec_version(version);
+    }
+```
+
+It reads `3.0`, `3.1` and `3.2`, with or without a third number, and any other text is an `error::UnknownOpenApiVersion`. The third number is not kept: `3.1.1` is read as `V3_1` and written as `3.1.0`. If a consumer needs another one, set it in a [`transform`](/guide/documentation-page#transform-the-document). `OpenApi::openapi_version`, which takes a string, is deprecated ([Upgrading](/guide/upgrading#what-0-4-0-removes)).
 
 | Output                                         | 3.2              | 3.1                  | 3.0                        |
 | ---------------------------------------------- | ---------------- | -------------------- | -------------------------- |

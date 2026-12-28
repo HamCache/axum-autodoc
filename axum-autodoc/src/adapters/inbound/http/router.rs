@@ -245,7 +245,8 @@ impl Served {
 /// ```
 /// use axum::Json;
 /// use axum::extract::Path;
-/// use axum_autodoc::{ApiRouter, Detail, Method, NoContent, OpenApi, SecurityScheme};
+/// use axum::response::NoContent;
+/// use axum_autodoc::{ApiRouter, Detail, Method, OpenApi, SecurityScheme};
 ///
 /// async fn list_users() -> Json<Vec<String>> {
 ///     Json(Vec::new())
@@ -1239,7 +1240,9 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             static_text(spec.clone(), "application/json"),
         )];
         let embedded_spec = self.openapi.embed_spec.then_some(spec.as_str());
-        if let Some(page) = publish.docs_page(&document, &spec_path, embedded_spec) {
+        if let Some(page) =
+            publish.docs_page(&document, &self.openapi.path, &spec_path, embedded_spec)
+        {
             docs.push((
                 self.openapi.path.clone(),
                 static_text(page, "text/html; charset=utf-8"),

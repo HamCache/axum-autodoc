@@ -4,9 +4,13 @@
 pub struct DocsPage {
     /// The page's title, written into the HTML `<title>`.
     pub title: String,
-    /// The URL the page loads the document from: the spec path.
+    /// The spec path as configured, such as `/openapi/json`. It has no mount prefix, so a page served under one should link to `spec_href` instead.
     pub spec_url: String,
-    /// The document as JSON text when the page holds it inline (`embed_spec(true)`); `None` when the page fetches it from `spec_url`.
+    /// The link from the page to the document, relative to the page, such as `openapi/json`, so it also resolves when the app is nested under a prefix or sits behind a proxy that strips one.
+    ///
+    /// It does not reach the document when the page is opened with a trailing slash its path does not have, when a proxy serves the page at a path of another depth, or when the page or the document is at `/` in an app nested under a prefix. For a page on a wildcard path (`/docs/{*page}`) it is the same as `spec_url`.
+    pub spec_href: String,
+    /// The document as JSON text when the page holds it inline (`embed_spec(true)`); `None` when the page fetches it.
     pub embedded_spec: Option<String>,
 }
 
@@ -25,7 +29,7 @@ pub struct DocsPage {
 ///
 /// impl DocsRenderer for Redoc {
 ///     fn render(&self, page: &DocsPage) -> String {
-///         format!("<redoc spec-url=\"{}\"></redoc>", page.spec_url)
+///         format!("<redoc spec-url=\"{}\"></redoc>", page.spec_href)
 ///     }
 /// }
 ///

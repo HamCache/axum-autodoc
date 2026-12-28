@@ -31,3 +31,5 @@ AXUM_AUTODOC_ENABLED=false cargo test --workspace --all-features
 - Fixtures pin documents byte for byte. When a comparison fails, fix the code; recapture only when the document was meant to change (see `CONTRIBUTING.md`).
 - A user-visible change gets a line under `## [Unreleased]` in `CHANGELOG.md`.
 - The MSRV is Rust 1.89.
+
+@.hamcache/memory/MEMORY.md
