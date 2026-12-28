@@ -161,10 +161,12 @@ async fn map_docs_layers_only_the_docs_routes() {
         get(&app, "/openapi/json").await.status,
         StatusCode::UNAUTHORIZED
     );
-    assert_eq!(
-        get(&app, "/client.ts").await.status,
-        StatusCode::UNAUTHORIZED
-    );
+    let client = get(&app, "/client.ts").await.status;
+    if cfg!(feature = "ts") {
+        assert_eq!(client, StatusCode::UNAUTHORIZED);
+    } else {
+        assert_eq!(client, StatusCode::NOT_FOUND);
+    }
     let api = get(&app, "/ping").await;
     assert_eq!((api.status, api.body.as_str()), (StatusCode::OK, "pong"));
 }

@@ -229,7 +229,19 @@ async fn a_key_that_was_never_configured_lets_nobody_in() {
         let reply = ask(&app, "/header", &[("x-api-key", key)]).await;
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
     }
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    for (path, headers) in [
+        ("/query?api_key=", &[][..]),
+        ("/cookie", &[("cookie", &b"key="[..])]),
+        ("/cookie", &[("cookie", b"key=\"\"")]),
+    ] {
+        let reply = ask(&app, path, headers).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{path} {headers:?}");
+    }
+    assert_eq!(
+        calls.load(Ordering::Relaxed),
+        1,
+        "verify never sees an empty key"
+    );
 }
 
 #[test]
