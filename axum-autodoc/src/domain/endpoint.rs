@@ -109,6 +109,7 @@ impl EndpointMeta {
 pub struct Endpoint {
     pub method: Method,
     pub path: RoutePath,
+    pub webhook: Option<String>,
     pub operation: Operation,
     pub handler: Option<String>,
     pub meta: EndpointMeta,
@@ -120,10 +121,18 @@ impl Endpoint {
         Self {
             method,
             path,
+            webhook: None,
             operation,
             handler: None,
             meta: EndpointMeta::default(),
             security_schemes: BTreeMap::new(),
+        }
+    }
+
+    pub fn webhook(name: &str, operation: Operation) -> Self {
+        Self {
+            webhook: Some(name.to_string()),
+            ..Self::new(Method::Post, RoutePath::parse("/"), operation)
         }
     }
 }

@@ -241,8 +241,8 @@ The raw document is at `/openapi/json` and the TypeScript client at `/client.ts`
 
 | Method              | Returns                                    | When to use                                              |
 | ------------------- | ------------------------------------------ | -------------------------------------------------------- |
-| `finish(state)`     | `axum::Router`                             | A document that cannot be serialized, a failed `export_ts` or `export_spec` and a route conflict are printed to stderr and the server starts anyway (without docs routes when the document could not be serialized). |
-| `try_finish(state)` | `Result<Router, error::FinishError>`       | The build should stop on any of those three, returned as `FinishError::Serialize`, `Export` or `RouteConflict`. |
+| `finish(state)`     | `axum::Router`                             | A document that cannot be serialized, a failed `export_ts` or `export_spec`, a route conflict and a [webhook](/guide/webhooks) name used twice are printed to stderr and the server starts anyway (without docs routes when the document could not be serialized). |
+| `try_finish(state)` | `Result<Router, error::FinishError>`       | The build should stop on any of those, returned as `FinishError::Serialize`, `Export`, `RouteConflict` or `WebhookConflict`. |
 | `document()`        | `openapi::Document`                        | You only need the document, for a test or a CLI.         |
 
 `typescript_client(&document)` renders the client from a document you already have:

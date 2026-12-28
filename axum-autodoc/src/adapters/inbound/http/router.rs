@@ -5,8 +5,8 @@ use super::routing::{ApiMethodRouter, MethodFilter, PendingEndpoint, on};
 use crate::adapters::outbound::{FsArtifactWriter, JsonSpecSerializer, Schemas};
 use crate::application::{DocumentService, ExportClientError, PublishService};
 use crate::domain::{
-    ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, RoutePath, SerializeError,
-    SpecSerializer,
+    ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, Operation, RequestBody,
+    RoutePath, SerializeError, SpecSerializer,
 };
 use axum::Router;
 use axum::body::Bytes;
@@ -59,6 +59,12 @@ pub enum FinishError {
         /// The docs route's path, the first one in conflict.
         path: String,
     },
+    /// Two webhooks have the same name. `finish` documents the one added first.
+    #[error("webhook {name} is declared more than once")]
+    WebhookConflict {
+        /// The name, the first one declared again.
+        name: String,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -85,6 +91,19 @@ impl Scope {
                 },
                 ScopeEntry::Guard(detail) => detail.clone().resolve(schemas),
             });
+        }
+        meta
+    }
+
+    fn tags(&self) -> EndpointMeta {
+        let mut meta = EndpointMeta::default();
+        for entry in &self.entries {
+            if let ScopeEntry::Tag(tag) = entry {
+                meta.merge(EndpointMeta {
+                    tags: vec![tag.clone()],
+                    ..EndpointMeta::default()
+                });
+            }
         }
         meta
     }
@@ -497,8 +516,59 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         endpoint
     }
 
-    /// Applies route details to the routes the last call added: a route, a group, a typed route,
-    /// `nest` or `merge`.
+    /// Documents a request your API sends to its users' servers: a `POST` named `name` with a
+    /// `T` as its JSON body. Nothing is served and nothing is sent; your code still makes the call.
+    ///
+    /// `T`'s schema is the one it serializes to. `detail` gives the summary, tags, security and
+    /// the answers you expect; without an answer in it, the webhook documents a `200`. The name
+    /// takes no prefix from a group or [`nest`](Self::nest). A [`tag`](Self::tag) scope applies to
+    /// a webhook and a [`guard`](Self::guard) does not, because it describes calls to your API.
+    ///
+    /// An `OpenAPI` 3.1 or 3.2 document lists it under `webhooks`; 3.0 has no such field and
+    /// leaves it out. Two webhooks with one name are a
+    /// [`FinishError::WebhookConflict`](crate::error::FinishError::WebhookConflict).
+    ///
+    /// ```
+    /// use axum_autodoc::{ApiRouter, Detail, Method};
+    /// use schemars::JsonSchema;
+    /// use serde::Serialize;
+    ///
+    /// #[derive(Serialize, JsonSchema)]
+    /// struct UserCreated {
+    ///     id: u32,
+    /// }
+    ///
+    /// let document = ApiRouter::<()>::new()
+    ///     .webhook::<UserCreated>("user.created", Detail::new().summary("A user signed up"))
+    ///     .document();
+    ///
+    /// let webhook = &document.webhooks["user.created"][&Method::Post];
+    /// assert_eq!(webhook.summary.as_deref(), Some("A user signed up"));
+    /// assert!(document.components.schemas.contains_key("UserCreated"));
+    /// ```
+    #[must_use]
+    pub fn webhook<T: JsonSchema>(mut self, name: &str, detail: Detail) -> Self {
+        let operation = Operation {
+            request_body: Some(RequestBody::json(self.schemas.output::<T>())),
+            ..Operation::default()
+        };
+        let mut endpoint = Endpoint::webhook(name, operation);
+        endpoint.meta = self.scope.tags();
+        endpoint.meta.merge(detail.resolve(&mut self.schemas));
+        self.last = vec![self.endpoints.len()];
+        self.endpoints.push(endpoint);
+        self
+    }
+
+    fn routes_from(&self, start: usize) -> Vec<usize> {
+        (start..self.endpoints.len())
+            .filter(|index| self.endpoints[*index].webhook.is_none())
+            .collect()
+    }
+
+    /// Applies route details to what the last call added: a route, a group, a typed route, a
+    /// webhook, `nest` or `merge`. After a group, `nest` or `merge` it reaches the routes in it and
+    /// not the webhooks.
     #[must_use]
     pub fn detail(mut self, detail: &Detail) -> Self {
         let meta = detail.clone().resolve(&mut self.schemas);
@@ -594,7 +664,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let mut inner = build(self);
         inner.scope = outer;
         inner.rescope();
-        inner.last = (start..inner.endpoints.len()).collect();
+        inner.last = inner.routes_from(start);
         inner
     }
 
@@ -971,7 +1041,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Adds `T`'s schema to `components.schemas` even when no route uses it, such as the payload
-    /// your webhooks send.
+    /// of a message queue. For a payload you send over HTTP, use [`webhook`](Self::webhook).
     ///
     /// ```
     /// use axum_autodoc::ApiRouter;
@@ -1067,7 +1137,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let offset = self.endpoints.len();
         let base = self.parts.len();
         if let Some(prefix) = prefix {
-            for endpoint in &mut endpoints {
+            for endpoint in endpoints.iter_mut().filter(|e| e.webhook.is_none()) {
                 endpoint.path = RoutePath::nested(prefix.raw(), endpoint.path.raw());
             }
         }
@@ -1086,8 +1156,12 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
                 None => claim,
             }));
         self.endpoints.extend(endpoints);
-        self.last = (offset..self.endpoints.len()).collect();
+        self.last = self.routes_from(offset);
         self.overlay(self.last.clone(), self.scope.meta.clone(), Placement::Under);
+        let webhooks = (offset..self.endpoints.len())
+            .filter(|index| self.endpoints[*index].webhook.is_some())
+            .collect();
+        self.overlay(webhooks, self.scope.tags(), Placement::Under);
     }
 
     /// Assembles the document from the documented routes, without serving anything.
@@ -1273,10 +1347,11 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let mut taken: HashSet<String> = self
             .endpoints
             .iter()
+            .filter(|endpoint| endpoint.webhook.is_none())
             .map(|endpoint| endpoint.path.raw().to_string())
             .chain(self.served.iter().filter_map(Served::exact))
             .collect();
-        let mut conflict = None;
+        let mut conflict = repeated_webhook(&self.endpoints);
         let mut docs_router = Router::new();
         for (path, route) in docs {
             let nested = self.served.iter().any(|claim| claim.covers(&path));
@@ -1312,6 +1387,17 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         let outcome = conflict.map_or_else(|| client_export.and(spec_export), Err);
         (router.with_state(state), outcome)
     }
+}
+
+fn repeated_webhook(endpoints: &[Endpoint]) -> Option<FinishError> {
+    let mut names = HashSet::new();
+    endpoints
+        .iter()
+        .filter_map(|endpoint| endpoint.webhook.as_deref())
+        .find(|name| !names.insert(*name))
+        .map(|name| FinishError::WebhookConflict {
+            name: name.to_string(),
+        })
 }
 
 fn describe_new_responses(endpoint: &mut Endpoint) {

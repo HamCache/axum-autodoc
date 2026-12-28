@@ -39,13 +39,13 @@ With `false`, these are not compiled:
 
 Your code compiles unchanged:
 
-- every builder is still there and does nothing: `OpenApi` (`transform`, `export_spec` and the rest), `Detail`, `nest`, `merge`, `model`, `schema_settings`, `map_docs`, the `routing` method routers, `Provider::custom`, `#[api]` options, `#[api_impl]` and `Documented`, with `DocError`, `#[derive(DocError)]` and `DocContext`,
+- every builder is still there and does nothing: `OpenApi` (`transform`, `export_spec` and the rest), `Detail`, `nest`, `merge`, `model`, `webhook`, `schema_settings`, `map_docs`, the `routing` method routers, `Provider::custom`, `#[api]` options, `#[api_impl]` and `Documented`, with `DocError`, `#[derive(DocError)]` and `DocContext`,
 - `nest`, `merge` and the method routers still route; services, fallbacks and layers pass straight to axum as always,
 - `ScalarRenderer` and `SwaggerRenderer` are the same types as with docs on (same builders and public fields, `DocsRenderer`), so `Provider::custom(..)` and a renderer wrapping one compile in both builds,
 - `Body`, `Query` and `Params` still validate,
 - `Auth` and `ApiKey` still authenticate.
 
-Only the APIs that read the generated document or export it are unavailable: `ApiRouter::document`, `typescript_client`, `DocContext::operation`, the `error` types `ClientDisabled`, `ExportClientError`, `ArtifactWriteError` and `SerializeError`, the `Serialize` and `Export` variants of `FinishError` (it keeps only `RouteConflict`), and the `openapi` module's document types (`Document`, `Operation`, `Json` and the rest; `Method`, `ParameterLocation`, `SecurityScheme`, `OAuthFlows` and `OAuthFlow` stay). `examples/api_surface.rs` calls every other public builder, macro and extractor, and CI runs it in both builds (`cargo run -p axum-autodoc --example api_surface --all-features`, then the same with `AXUM_AUTODOC_ENABLED=false`).
+Only the APIs that read the generated document or export it are unavailable: `ApiRouter::document`, `typescript_client`, `DocContext::operation`, the `error` types `ClientDisabled`, `ExportClientError`, `ArtifactWriteError` and `SerializeError`, the `Serialize` and `Export` variants of `FinishError` (it keeps `RouteConflict` and `WebhookConflict`), and the `openapi` module's document types (`Document`, `Operation`, `Json` and the rest; `Method`, `ParameterLocation`, `SecurityScheme`, `OAuthFlows` and `OAuthFlow` stay). `examples/api_surface.rs` calls every other public builder and macro, and every extractor but `ApiKey` and those of `with_validator`, and CI runs it in both builds (`cargo run -p axum-autodoc --example api_surface --all-features`, then the same with `AXUM_AUTODOC_ENABLED=false`).
 
 ## Which mode am I in?
 

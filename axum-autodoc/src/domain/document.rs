@@ -68,6 +68,13 @@ pub struct Document {
     /// The operations of each path, keyed by the path template, for example `/users/{id}`.
     #[serde(serialize_with = "serialize_paths")]
     pub paths: BTreeMap<String, PathItem>,
+    /// The requests the API sends to its users' servers, keyed by the name given to
+    /// `ApiRouter::webhook`. Written in a 3.1 or 3.2 document; 3.0 has no place for them.
+    #[serde(
+        skip_serializing_if = "skip_webhooks",
+        serialize_with = "serialize_paths"
+    )]
+    pub webhooks: BTreeMap<String, PathItem>,
     /// The schemas and security schemes the operations refer to by name.
     #[serde(skip_serializing_if = "Components::is_empty")]
     pub components: Components,
@@ -94,6 +101,7 @@ impl Document {
             servers: Vec::new(),
             tags: Vec::new(),
             paths: BTreeMap::new(),
+            webhooks: BTreeMap::new(),
             components: Components::default(),
             security: None,
             external_docs: None,
@@ -113,7 +121,8 @@ impl Document {
             .collect()
     }
 
-    /// Every operation with its path and method, in path order and then method order.
+    /// Every operation with its path and method, in path order and then method order. Webhooks are
+    /// not among them; read [`webhooks`](Self::webhooks).
     ///
     /// ```
     /// use axum::Json;
@@ -226,6 +235,10 @@ fn has_additional_operations(version: Version) -> bool {
     version.is_3_2_or_later()
 }
 
+fn has_webhooks(version: Version) -> bool {
+    version.is_3_1_or_later()
+}
+
 fn has_device_authorization(version: Version) -> bool {
     version.is_3_2_or_later()
 }
@@ -303,6 +316,10 @@ fn serialize_schema<S: serde::Serializer>(schema: &Json, serializer: S) -> Resul
 
 fn skip_license_identifier(identifier: Option<&str>) -> bool {
     identifier.is_none() || !writes(has_license_identifier)
+}
+
+fn skip_webhooks(webhooks: &BTreeMap<String, PathItem>) -> bool {
+    webhooks.is_empty() || !writes(has_webhooks)
 }
 
 #[expect(
@@ -1059,6 +1076,15 @@ pub struct RequestBody {
     /// The body's media types, keyed by content type.
     #[serde(serialize_with = "serialize_content")]
     pub content: BTreeMap<String, MediaType>,
+}
+
+impl RequestBody {
+    pub(crate) fn json(schema: Json) -> Self {
+        Self {
+            required: true,
+            content: BTreeMap::from([("application/json".to_string(), MediaType::new(schema))]),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

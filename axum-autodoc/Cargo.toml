@@ -140,10 +140,15 @@ path = "examples/users/main.rs"
 test = true
 required-features = ["macros", "garde", "jwt", "ts", "multipart", "sse", "ws", "test-client"]
 
-[lints]
-workspace = true
-
 [[example]]
 name = "validator"
 path = "examples/validator.rs"
 required-features = ["macros", "validator", "test-client"]
+
+[[example]]
+name = "webhooks"
+path = "examples/webhooks.rs"
+required-features = ["macros"]
+
+[lints]
+workspace = true

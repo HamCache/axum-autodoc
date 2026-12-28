@@ -27,6 +27,17 @@ impl OperationId {
         Self(id)
     }
 
+    pub fn from_webhook(name: &str) -> Self {
+        let name = pascal(name);
+        let mut chars = name.chars();
+        match chars.next() {
+            Some(first) if first.is_ascii_alphabetic() => {
+                Self(first.to_ascii_lowercase().to_string() + chars.as_str())
+            }
+            _ => Self(format!("webhook{name}")),
+        }
+    }
+
     pub fn custom(id: &str) -> Self {
         Self(id.to_string())
     }
@@ -87,6 +98,16 @@ mod tests {
     fn strips_generic_arguments() {
         let id = OperationId::from_handler("app::search<app::InMemory>");
         assert_eq!(id.map(|i| i.0), Some("search".to_string()));
+    }
+
+    #[test]
+    fn turns_webhook_names_into_ids() {
+        let id = |name| OperationId::from_webhook(name).0;
+        assert_eq!(id("user.created"), "userCreated");
+        assert_eq!(id("userCreated"), "userCreated");
+        assert_eq!(id("order-paid_v2"), "orderPaidV2");
+        assert_eq!(id("2fa.enabled"), "webhook2faEnabled");
+        assert_eq!(id("สร้าง"), "webhook");
     }
 
     #[test]

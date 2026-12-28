@@ -99,7 +99,7 @@ To avoid the link altogether, put the document inside the page with `.embed_spec
 
 ## Leaving routes out
 
-`exclude_paths` takes exact paths or prefixes ending in `*`, `exclude_methods` takes method names and `exclude_tags` drops every route with one of those tags. A route marked `#[api(hide)]` or `Detail::new().hide()` is left out the same way. Excluded routes are still served; only the document skips them, together with any schema nothing else uses.
+`exclude_paths` takes exact paths or prefixes ending in `*`, `exclude_methods` takes method names and `exclude_tags` drops every route with one of those tags. A route marked `#[api(hide)]` or `Detail::new().hide()` is left out the same way. Excluded routes are still served; only the document skips them, together with any schema nothing else uses. `exclude_tags` and `.hide()` also leave out [webhooks](/guide/webhooks#names-and-routers).
 
 ```rust
 OpenApi::new()
@@ -171,7 +171,7 @@ Pass it with `Provider::custom(Redoc)`. `DocsRenderer` and `DocsPage` are public
 
 ## Transform the document
 
-Anything OpenAPI has that this crate does not model, such as webhooks, callbacks, links, `x-tagGroups` or the 3.2 `$self`, is one `transform` away. It runs on the serialized JSON of the chosen version before the document is served, exported to a file or embedded in the page, and several run in the order you call them:
+Anything OpenAPI has that this crate does not model, such as callbacks, links, `x-tagGroups` or the 3.2 `$self`, is one `transform` away. ([Webhooks](/guide/webhooks) have a method of their own.) It runs on the serialized JSON of the chosen version before the document is served, exported to a file or embedded in the page, and several run in the order you call them:
 
 ```rust
 fn openapi_hooks() -> OpenApi {

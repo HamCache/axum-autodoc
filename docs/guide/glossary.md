@@ -37,6 +37,8 @@ The words the guide, the API documentation and the error messages use, each with
 
 **Operation id**: An operation's `operationId`: the handler's function name with generic arguments stripped, deduplicated across modules; an explicit `operation_id` always wins. [Read more](/guide/route-details).
 
+**Webhook**: A request the API sends to its users' servers, documented with `ApiRouter::webhook`: a `POST` with a name instead of a path. Written under `webhooks` in a 3.1 or 3.2 document; the crate neither serves nor sends it. [Read more](/guide/webhooks).
+
 **Inference**: Reading an operation's parameters, body, responses and security from the handler's signature, so nothing is said twice. A handler whose argument or return type cannot describe itself does not compile. [Read more](/guide/inference).
 
 **Route details**: The metadata inference cannot see: summary, description, tags, operation id, `deprecated`, `hide`, security and extra responses, attached with `#[api(..)]` (which also reads `///` comments and `#[deprecated]`) or with a `Detail` through `.detail(..)` or a guard. [Read more](/guide/route-details).

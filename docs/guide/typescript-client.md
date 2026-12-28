@@ -227,7 +227,7 @@ chat.close();
 - Documented header parameters are typed in `options.headers`.
 - A path segment that is also an HTTP method name, or is named `subscribe`, gets a `$` prefix: `/items/get` becomes `api.items.$get.get()`.
 - CONNECT and TRACE operations are left out of the client, because the Fetch standard forbids those methods. The document still lists them.
-- A schema published with [`model`](/guide/composition#models) is exported as a type, even when no route uses it.
+- A schema published with [`model`](/guide/composition#models) is exported as a type, even when no route uses it. So is the payload of a [webhook](/guide/webhooks#receive-it-in-typescript), which has no call.
 - Cookie parameters are listed in the JSDoc only, since the browser manages cookies and the client cannot send them; send them with `fetch: { credentials: "include" }`.
 - A route whose status is only known at run time has a `default` response, which the client types as `Ok<number, T> | Err<number, T>`, so `status` is any number and you narrow on the statuses listed beside it.
 - The output passes `tsc --strict` with `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noUnusedLocals`, whatever the API, because it exports its runtime helpers. It only needs the standard `fetch`, `Headers` and `URLSearchParams`, and CI runs it under Bun.

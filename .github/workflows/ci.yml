@@ -266,7 +266,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100
       - uses: Swatinem/rust-cache@v2
       - uses: oven-sh/setup-bun@v2
-      - run: cargo build -p axum-autodoc --example users --all-features
+      - run: cargo build -p axum-autodoc --example users --example webhooks --all-features
       - run: bun install --frozen-lockfile
         working-directory: e2e
       - name: Redocly lint of the served document for each OpenAPI version
@@ -278,6 +278,20 @@ jobs:
             server=$!
             for i in $(seq 1 50); do curl -sf http://localhost:3000/openapi/json > /dev/null && break; sleep 0.2; done
             (cd e2e && OPENAPI_VERSION="$version" API_URL=http://localhost:3000 bun run lint:version) || status=1
+            kill "$server"
+            wait "$server" 2>/dev/null || true
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Redocly lint of a document with webhooks
+        run: |
+          status=0
+          for version in 3.2.0 3.1.0; do
+            echo "::group::OpenAPI $version"
+            OPENAPI_VERSION="$version" PORT=3010 target/debug/examples/webhooks &
+            server=$!
+            for i in $(seq 1 50); do curl -sf http://localhost:3010/openapi/json > /dev/null && break; sleep 0.2; done
+            (cd e2e && OPENAPI_VERSION="$version" API_URL=http://localhost:3010 bun run lint:version && jq -e '.webhooks | length == 2' openapi.json) || status=1
             kill "$server"
             wait "$server" 2>/dev/null || true
             echo "::endgroup::"

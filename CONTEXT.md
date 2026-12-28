@@ -56,6 +56,10 @@ _Avoid_: endpoint (the code's `Endpoint` type), published operation
 An operation's `operationId`: the handler's function name with generic arguments stripped, deduplicated across modules; an explicit `operation_id` always wins.
 _Avoid_: handler name, route name
 
+**Webhook**:
+A request the API sends to its users' servers, documented with `ApiRouter::webhook`: a `POST` with a name instead of a path. Written under `webhooks` in a 3.1 or 3.2 document; the crate neither serves nor sends it.
+_Avoid_: callback, event route
+
 **Inference**:
 Reading an operation's parameters, body, responses and security from the handler's signature, so nothing is said twice. A handler whose argument or return type cannot describe itself does not compile.
 _Avoid_: generation, reflection

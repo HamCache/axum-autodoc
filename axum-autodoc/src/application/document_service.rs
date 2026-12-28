@@ -33,11 +33,15 @@ impl DocumentService {
         let mut ids = OperationIds::reserving(&kept);
         let mut used_tags: Vec<String> = Vec::new();
 
-        for endpoint in kept {
+        let (webhooks, routes): (Vec<Endpoint>, Vec<Endpoint>) = kept
+            .into_iter()
+            .partition(|endpoint| endpoint.webhook.is_some());
+        for endpoint in routes.into_iter().chain(webhooks) {
             let id = ids.assign(&endpoint);
             let Endpoint {
                 method,
                 path,
+                webhook,
                 mut operation,
                 meta,
                 security_schemes,
@@ -45,7 +49,6 @@ impl DocumentService {
             } = endpoint;
             operation.operation_id = Some(id.as_str().to_string());
             apply_meta(&mut operation, meta, &id);
-            reconcile_path_params(&mut operation, &path);
             for (name, scheme) in security_schemes {
                 document
                     .components
@@ -58,11 +61,22 @@ impl DocumentService {
                     used_tags.push(tag.clone());
                 }
             }
-            document
-                .paths
-                .entry(path.template().to_string())
-                .or_default()
-                .insert(method, operation);
+            if let Some(name) = webhook {
+                if operation.responses.is_empty() {
+                    operation.add_response(200, Response::empty("OK"));
+                }
+                document
+                    .webhooks
+                    .entry(name)
+                    .or_insert_with(|| BTreeMap::from([(method, operation)]));
+            } else {
+                reconcile_path_params(&mut operation, &path);
+                document
+                    .paths
+                    .entry(path.template().to_string())
+                    .or_default()
+                    .insert(method, operation);
+            }
         }
 
         if !document.components.security_schemes.is_empty() {
@@ -204,7 +218,8 @@ fn reachable_schemas(
     models: &BTreeSet<String>,
 ) -> BTreeMap<String, Json> {
     let mut pending: Vec<String> = models.iter().cloned().collect();
-    for operation in document.paths.values().flat_map(|item| item.values()) {
+    let items = document.paths.values().chain(document.webhooks.values());
+    for operation in items.flat_map(|item| item.values()) {
         operation.for_each_schema(|schema| {
             pending.extend(schema.refs().into_iter().filter_map(component_name));
         });
@@ -244,7 +259,10 @@ impl OperationIds {
     }
 
     fn assign(&mut self, endpoint: &Endpoint) -> OperationId {
-        let route = OperationId::from_route(endpoint.method, endpoint.path.template());
+        let route = endpoint.webhook.as_deref().map_or_else(
+            || OperationId::from_route(endpoint.method, endpoint.path.template()),
+            OperationId::from_webhook,
+        );
         let explicit = endpoint
             .meta
             .operation_id

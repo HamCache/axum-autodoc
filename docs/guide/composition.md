@@ -137,7 +137,7 @@ cargo run -p axum-autodoc --example typed_paths --features extra
 
 ## Models
 
-Only schemas reachable from a documented route are published, so a payload used only on a WebSocket or an event stream, or a type the frontend wants, needs `model::<T>()`:
+Only schemas reachable from a documented route are published, so a payload used only on a WebSocket or an event stream, or a type the frontend wants, needs `model::<T>()`. A payload you post to your users' servers has its own method, [`webhook`](/guide/webhooks).
 
 ```rust
 .model::<Profile>()

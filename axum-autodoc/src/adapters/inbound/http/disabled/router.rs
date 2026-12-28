@@ -25,6 +25,12 @@ pub enum FinishError {
         /// The docs route's path, the first one in conflict.
         path: String,
     },
+    /// Two webhooks have the same name; never returned in the disabled build.
+    #[error("webhook {name} is declared more than once")]
+    WebhookConflict {
+        /// The name, the first one declared again.
+        name: String,
+    },
 }
 
 /// The disabled build's `ApiRouter`: it serves every route as axum would and documents nothing.
@@ -108,6 +114,12 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         T: 'static,
     {
         self.route(path, routing::on(MethodFilter::of(method), handler))
+    }
+
+    /// Takes a webhook and ignores it.
+    #[must_use]
+    pub fn webhook<T: JsonSchema>(self, _name: &str, _detail: Detail) -> Self {
+        self
     }
 
     /// Takes route details and ignores them.

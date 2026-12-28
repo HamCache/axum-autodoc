@@ -44,6 +44,7 @@ const sidebar = [
       { text: "Uploads", link: "/guide/uploads" },
       { text: "Event streams", link: "/guide/event-streams" },
       { text: "WebSockets", link: "/guide/websockets" },
+      { text: "Webhooks", link: "/guide/webhooks" },
     ],
   },
   {

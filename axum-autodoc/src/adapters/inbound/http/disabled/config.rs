@@ -247,7 +247,7 @@ impl OpenApi {
     }
 
     /// Rewrites the serialized document before it is served, exported or embedded, for what the
-    /// crate does not model (webhooks, callbacks, `x-tagGroups`). Several run in the order they are
+    /// crate does not model (callbacks, links, `x-tagGroups`). Several run in the order they are
     /// added. The TypeScript client is rendered before the transforms and does not see them.
     #[must_use]
     pub fn transform(self, _transform: impl Fn(&mut Value) + Send + Sync + 'static) -> Self {

@@ -158,6 +158,7 @@ Every topic has a page on the [documentation site](https://axum-autodoc.hamcache
 - [Error responses](https://axum-autodoc.hamcache.work/guide/error-responses): `#[derive(DocError)]` and your own error bodies.
 - [Validation](https://axum-autodoc.hamcache.work/guide/validation) and [headers and cookies](https://axum-autodoc.hamcache.work/guide/validation#headers-and-cookies): `garde` or `validator` on `Body`, `Query`, `Params`, `Headers` and `Cookies`.
 - [Uploads](https://axum-autodoc.hamcache.work/guide/uploads), [event streams](https://axum-autodoc.hamcache.work/guide/event-streams) and [WebSockets](https://axum-autodoc.hamcache.work/guide/websockets).
+- [Webhooks](https://axum-autodoc.hamcache.work/guide/webhooks): `ApiRouter::webhook` documents the requests your API sends.
 - [Auth](https://axum-autodoc.hamcache.work/guide/auth): `Auth<C>`, `JwtKeys`, security schemes and API keys.
 - [Testing](https://axum-autodoc.hamcache.work/guide/testing): `ApiRouter::test_client`.
 - [TypeScript client](https://axum-autodoc.hamcache.work/guide/typescript-client): `export_ts`, `createClient` and the call shape.
