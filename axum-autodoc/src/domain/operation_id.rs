@@ -52,23 +52,31 @@ impl OperationId {
     }
 
     pub fn summary(&self) -> String {
-        let mut words: Vec<String> = Vec::new();
-        for part in self.0.split(['_', '-']).filter(|p| !p.is_empty()) {
-            let mut word = String::new();
-            for c in part.chars() {
-                if c.is_ascii_uppercase() && !word.is_empty() {
-                    words.push(std::mem::take(&mut word));
-                }
-                word.push(c.to_ascii_lowercase());
-            }
-            words.push(word);
-        }
-        let sentence = words.join(" ");
-        let mut chars = sentence.chars();
-        chars.next().map_or_else(String::new, |first| {
-            first.to_ascii_uppercase().to_string() + chars.as_str()
-        })
+        in_words(&self.0, |c| matches!(c, '_' | '-'))
     }
+}
+
+pub fn webhook_summary(name: &str) -> String {
+    in_words(name, |c| c.is_ascii() && !c.is_ascii_alphanumeric())
+}
+
+fn in_words(text: &str, separates: impl Fn(char) -> bool) -> String {
+    let mut words: Vec<String> = Vec::new();
+    for part in text.split(separates).filter(|p| !p.is_empty()) {
+        let mut word = String::new();
+        for c in part.chars() {
+            if c.is_ascii_uppercase() && !word.is_empty() {
+                words.push(std::mem::take(&mut word));
+            }
+            word.push(c.to_ascii_lowercase());
+        }
+        words.push(word);
+    }
+    let sentence = words.join(" ");
+    let mut chars = sentence.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_ascii_uppercase().to_string() + chars.as_str()
+    })
 }
 
 fn pascal(text: &str) -> String {
@@ -119,6 +127,15 @@ mod tests {
             "Get users by id"
         );
         assert_eq!(OperationId::custom("list-users").summary(), "List users");
+    }
+
+    #[test]
+    fn turns_webhook_names_into_summaries() {
+        assert_eq!(webhook_summary("user.created"), "User created");
+        assert_eq!(webhook_summary("userCreated"), "User created");
+        assert_eq!(webhook_summary("order-paid_v2"), "Order paid v2");
+        assert_eq!(webhook_summary("2fa.enabled"), "2fa enabled");
+        assert_eq!(webhook_summary("สร้าง.แล้ว"), "สร้าง แล้ว");
     }
 
     #[test]

@@ -5,14 +5,15 @@ description: "Every item axum-autodoc 0.4 removes, with the code before and afte
 
 # Upgrading from 0.3
 
-0.4 removes six items, and each one has printed a deprecation warning since 0.3.6 or earlier. **If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on 0.4 with no edit.** Do the work on 0.3.6, where the old and the new code both compile.
+0.4 removes six items, and each one has printed a deprecation warning since 0.3.6 or earlier. **If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on 0.4 with no edit**, apart from the cases listed next. Do the work on 0.3.6, where the old and the new code both compile.
 
-Two things need a search, because `cargo check` on 0.3.6 does not report them. Step 2 has the commands:
+`cargo check` on 0.3.6 does not report three things. Step 2 has the searches for the first two:
 
 - **A use that hides its warning**: code under `allow(deprecated)`, or code in a doc comment.
 - **A call of `ApiRouter::route_method`**, which 0.4 deprecates and 0.3.6 does not warn about. It still works on 0.4. It stops your build only if you turn warnings into errors, with `#![deny(warnings)]`, `#![deny(deprecated)]` or `-D warnings`.
+- **`use axum_autodoc::*` beside another `*` import** that has one of the [new root names](#new-names-in-the-crate-root). The compiler reports the name as ambiguous on 0.4.
 
-At run time one thing changes: [which layers reach the `404` of an unknown path](#the-404-of-an-unknown-path). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
+At run time two things change: [which layers reach the `404` of an unknown path](#the-404-of-an-unknown-path), and [which tags `exclude_tags` reads](#exclude-tags-reads-every-tag). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
 
 Coming from 0.2? Follow [Upgrading from 0.2](/guide/upgrading) to 0.3.6 first, then this page.
 
@@ -117,7 +118,7 @@ curl -fsS http://localhost:3000/openapi/json > after.json
 diff before.json after.json && echo "same document"
 ```
 
-Expect `same document`, and no error from `curl`. The one edit on this page that can change the document is `openapi_version` with a number other than `3.2.0`, `3.1.0` or `3.0.3`. It has [its own way to compare](#openapi-openapi-version). Any other difference is a bug. [Open an issue](https://github.com/HamCache/axum-autodoc/issues) with the two documents.
+Expect `same document`, and no error from `curl`. The one edit on this page that can change the document is `openapi_version` with a number other than `3.2.0`, `3.1.0` or `3.0.3`. It has [its own way to compare](#openapi-openapi-version). A route that is gone from the document, and from the client, has a tag that [`exclude_tags` did not read before](#exclude-tags-reads-every-tag). Any other difference is a bug. [Open an issue](https://github.com/HamCache/axum-autodoc/issues) with the two documents.
 
 If you saved the TypeScript client in step 1, compare it too:
 
@@ -414,15 +415,22 @@ Two fixes change what a caller gets for a path your app does not have. They matt
 | a layer in `map_docs`, such as a login for the docs | the layer answered for every unknown path, for example `401` | your app's own `404` |
 | a layer on the whole app with `ApiRouter::layer`, such as CORS, a request log or a login | the layer did not see an unknown path | the layer wraps it, as in axum. With a login there, an unknown path is now a `401` |
 
-### Two small things to know
+### `exclude_tags` reads every tag
 
+A route can also get a tag from an extractor or a return type of yours that calls `cx.operation().add_tag("Internal")`. On 0.3.6 the document showed that tag, but `exclude_tags(["Internal"])` did not see it and left the route in. On 0.4 the route leaves the document and the TypeScript client, as every other route with the tag does. It is still served.
 
-- **The text of a route conflict changed.** `finish` now prints `documentation route /openapi/json is also used by another route`. Change a log filter or a test that looks for the old words. `FinishError::RouteConflict` itself is the same.
-- **The crate root has new names**: `ApiKey`, `ApiKeyAuth`, `ApiKeyLocation` and `api_key_matches`. If you write `use axum_autodoc::*` beside another `*` import that has one of them, the compiler calls the name ambiguous. Import the one you mean by name.
+If your callers use such a route through the client, give it another tag, or take the tag out of `exclude_tags`.
+
+### The text of a route conflict
+
+`finish` now prints `documentation route /openapi/json is also used by another route`. Change a log filter or a test that looks for the old words. `FinishError::RouteConflict` itself is the same.
+### New names in the crate root
+
+The root now has `ApiKey`, `ApiKeyAuth`, `ApiKeyLocation` and `api_key_matches`. If you write `use axum_autodoc::*` beside another `*` import that has one of them, the compiler calls the name ambiguous. Import the one you mean by name.
 
 ## If you cannot upgrade now
 
-`axum-autodoc = "0.3"` never moves to 0.4 by itself, because Cargo treats 0.3 and 0.4 as incompatible. Your build stays on 0.3.6 until you edit `Cargo.toml`.
+`axum-autodoc = "0.3"` never moves to 0.4 by itself, because Cargo treats 0.3 and 0.4 as incompatible. Your build stays on 0.3.6 until you edit `Cargo.toml`. Security fixes go into the latest minor release only ([Security policy](https://github.com/HamCache/axum-autodoc/blob/main/SECURITY.md)), so plan the move: 0.3 gets none once 0.4 is out.
 
 ## If the build fails on 0.4
 

@@ -40,7 +40,7 @@ pub use errors::{ArtifactWriteError, SerializeError};
 #[cfg(not(autodoc_disabled))]
 pub use json::Json;
 #[cfg(not(autodoc_disabled))]
-pub use operation_id::OperationId;
+pub use operation_id::{OperationId, webhook_summary};
 #[cfg(not(autodoc_disabled))]
 pub use ports::{ArtifactWriter, ClientRenderer, SpecSerializer};
 pub use ports::{DocsPage, DocsRenderer};

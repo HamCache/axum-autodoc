@@ -194,7 +194,7 @@ A webhook gets only the security you put on it. The empty requirement that marks
 
 ## Send it
 
-Post a value of the same type, so the document and the request cannot differ. This function signs the body as the scheme above describes. It uses four more crates:
+Post a value of the same type, so the document and the request cannot differ. This function goes in the same file, and signs the body as the scheme above describes. It uses four more crates:
 
 ```toml
 hmac = "0.13"
@@ -206,7 +206,6 @@ serde_json = "1"
 <!-- unchecked -->
 ```rust
 use hmac::{Hmac, KeyInit, Mac};
-use serde::Serialize;
 use sha2::Sha256;
 
 async fn deliver<T: Serialize>(
@@ -238,26 +237,36 @@ async fn deliver<T: Serialize>(
 }
 ```
 
-Build the client once, with the timeout your description promises, and call `deliver` for each address:
+Build the client once, with the timeout your description promises and with redirects off, and call `deliver` for each address:
 
 <!-- unchecked -->
 ```rust
-let client = reqwest::Client::builder()
-    .timeout(std::time::Duration::from_secs(10))
-    .build()?;
-let paid = OrderPaid {
-    event_id: "evt_1".to_string(),
-    order_id: 1,
-    amount: 4500,
-};
-let status = deliver(&client, address, secret, "order.paid", &paid).await?;
+fn webhook_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+}
+
+async fn order_was_paid(client: &reqwest::Client, address: &str, secret: &[u8]) {
+    let paid = OrderPaid {
+        event_id: "evt_1".to_string(),
+        order_id: 1,
+        amount: 4500,
+    };
+    match deliver(client, address, secret, "order.paid", &paid).await {
+        Ok(status) if status.is_success() => {}
+        Ok(status) => eprintln!("{address} answered {status}"),
+        Err(error) => eprintln!("{address} did not answer: {error}"),
+    }
+}
 ```
 
 What is left is yours to build, because it depends on your service:
 
 - **Where it runs.** Call it from a background task or a queue, not from the handler, so a slow receiver does not slow your API down.
 - **Sending again.** `deliver` tries once. If your description promises more, keep the event until a `2xx` comes back or the time is up, and stop on a `410`.
-- **Where it may go.** The address comes from a user, so refuse private and local addresses before you post to it, or a user can make your service call machines inside your network.
+- **Where it may go.** The address comes from a user, so a user can try to make your service call machines inside your network. Accept `https` only, resolve the name, refuse private and local addresses, and connect to the address you checked: with reqwest, do it in a [`dns_resolver`](https://docs.rs/reqwest/0.13/reqwest/struct.ClientBuilder.html#method.dns_resolver) of your own, and refuse a URL whose host is an IP address, which skips the resolver. Keep redirects off, because reqwest follows up to ten by default and a public address can redirect to a private one.
 
 ## Receive it in TypeScript
 

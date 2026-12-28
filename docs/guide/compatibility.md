@@ -22,6 +22,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 | `serde_json` | 1.0.127 | |
 | `bytes` | 1.9.0 | |
 | `thiserror` | 2.0.7 | |
+| `subtle` | 2.6 | compares API keys in constant time |
 | `jsonwebtoken` | 12 | with the `jwt` feature |
 | `garde` | 0.23 | with the `garde` feature |
 | `validator` | 0.21 | with the `validator` feature |

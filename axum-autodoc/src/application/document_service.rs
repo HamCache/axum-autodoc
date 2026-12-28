@@ -1,6 +1,6 @@
 use crate::domain::{
     Document, DocumentConfig, Endpoint, EndpointMeta, Json, Operation, OperationId, Parameter,
-    ParameterLocation, Response, ResponseMeta, RoutePath, Tag, component_name,
+    ParameterLocation, Response, ResponseMeta, RoutePath, Tag, component_name, webhook_summary,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -57,10 +57,9 @@ impl DocumentService {
                 ..
             } = endpoint;
             operation.operation_id = Some(id.as_str().to_string());
-            let summary = webhook.as_deref().map_or_else(
-                || id.summary(),
-                |name| OperationId::from_webhook(name).summary(),
-            );
+            let summary = webhook
+                .as_deref()
+                .map_or_else(|| id.summary(), webhook_summary);
             apply_meta(&mut operation, meta, summary);
             for (name, scheme) in security_schemes {
                 document

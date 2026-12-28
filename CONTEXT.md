@@ -162,7 +162,7 @@ The TypeScript source the crate generates from the document, served at `/client.
 _Avoid_: SDK, Eden (Eden is Elysia's client the generated one imitates)
 
 **Export**:
-Writing an artifact to a file when the router is finished, in debug builds only: the client with `export_ts`. A failure is printed by `finish` or returned by `try_finish`.
+Writing an artifact to a file when the router is finished, in debug builds only unless `export_in_release(true)`: the client with `export_ts` or the document with `export_spec`. A failure is printed by `finish` or returned by `try_finish`.
 _Avoid_: codegen, generate
 
 **Test client**:
@@ -178,7 +178,7 @@ _Avoid_: disabled docs (that is the run-time `OpenApi::enabled(false)`, which on
 - An **ApiRouter** holds **documented routes**, **served-only routes** and **groups**; **finish** adds the **docs routes**.
 - Each **documented route** yields one **operation** per method, built by **inference** from its **inputs**, **output** and **typed error**, plus its **route details**.
 - A **hidden route** and an **excluded route** are served but have no **operation** in the **document**.
-- **Validated extractors** and **Auth** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
+- **Validated extractors**, **Auth** and **ApiKey** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
 
 ## Flagged ambiguities
 

@@ -108,7 +108,7 @@ The words the guide, the API documentation and the error messages use, each with
 - An **ApiRouter** holds **documented routes**, **served-only routes** and **groups**; **finish** adds the **docs routes**.
 - Each **documented route** yields one **operation** per method, built by **inference** from its **inputs**, **output** and **typed error**, plus its **route details**.
 - A **hidden route** and an **excluded route** are served but have no **operation** in the **document**.
-- **Validated extractors** and **Auth** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
+- **Validated extractors**, **Auth** and **ApiKey** answer failures with a **request rejection**; axum's own extractors with an **axum rejection**.
 
 
 ## Words that mean more than one thing

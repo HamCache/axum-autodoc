@@ -95,7 +95,44 @@
       "title": "API",
       "version": "1.0.0"
     },
-    "paths": {}
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
   },
   "documented.a_shared_path_is_a_route_conflict.served.0": {
     "openapi": "3.2.0",

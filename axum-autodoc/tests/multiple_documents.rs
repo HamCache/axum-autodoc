@@ -269,6 +269,7 @@ mod documented {
                     .without_v07_checks()
                     .route("/:literal", axum::routing::get(|| async { "literal" }))
             })
+            .merge(ApiRouter::new().get("/products", products))
             .try_finish(())
             .unwrap();
         assert_eq!(get(&app, "/:literal").await.body, "literal");
