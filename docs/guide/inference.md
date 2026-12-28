@@ -16,6 +16,7 @@ Every extractor and return type in a handler signature describes itself. This pa
 | `Query<T>` (axum or validated)          | query parameters with `required` taken from the schema, plus `400`  |
 | `Body<T>`, `Query<T>`, `Params<T>`      | `400` (and `413`, `415` for bodies) with `RequestRejection`         |
 | `Auth<C>` / `Option<Auth<C>>`           | `bearerAuth` security scheme, `security` and `401` |
+| `ApiKey<T>` / `Option<ApiKey<T>>`       | the `apiKey` security scheme `T` names, `security` and `401` |
 | `Headers<T>` / `Cookies<T>`             | one `header` or `cookie` parameter per field, plus `400`; header names match in any case ([Validation](/guide/validation#headers-and-cookies)) |
 | `Upload<T>`                             | a `multipart/form-data` body, `File` fields as binary strings, plus `400`, `413`, `415` ([Uploads](/guide/uploads)) |
 | `Multipart`, `WebSocketUpgrade`         | a `multipart/form-data` object body, a `101` response |

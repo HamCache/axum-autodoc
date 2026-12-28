@@ -240,7 +240,7 @@ These keys are skipped, and the rest of the set is used:
 - a key whose `use` is something other than `sig`, or whose `key_ops` does not list `verify` (a key that leaves both out is kept),
 - an unknown type or `alg` (also `Ed25519` as an `alg`: only its older name `EdDSA` is supported), or a curve other than P-256, P-384 and Ed25519,
 - a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
-- an RSA key shorter than 2048 bits,
+- an RSA key shorter than 2048 or longer than 8192 bits,
 - a key that lacks a member, does not decode or is not a point on its curve.
 
 To see what was kept, print the keys, with `println!("{:?}", jwt.current())` in the code above. The output has each `kid` and algorithm and no key material:
@@ -395,7 +395,25 @@ A scheme only describes your API and checks nothing. To check the access tokens 
 
 ## API keys
 
-`ApiKey<T>` reads a key from a header, a query parameter or a cookie, checks it with your code and gives the handler the caller it belongs to. It needs no feature.
+`ApiKey<T>` reads a key from a header, a query parameter or a cookie, checks it with your code and gives the handler the caller it belongs to. It needs axum-autodoc 0.4 and no feature. The steps below make one program, with these crates and imports (`sha2` is for [one key per customer](#one-key-per-customer) only):
+
+```toml
+axum = "0.8"
+axum-autodoc = "0.4"
+sha2 = "0.11"
+tokio = { version = "1", features = ["full"] }
+```
+
+<!-- unchecked -->
+```rust
+use axum::Json;
+use axum::extract::FromRef;
+use axum::http::StatusCode;
+use axum_autodoc::{ApiKey, ApiKeyAuth, ApiKeyLocation, ApiRouter, api, api_key_matches};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
+```
 
 **1. Say who a key belongs to.** Implement `ApiKeyAuth` for the type that stands for the caller. This one has a single key, set in the configuration:
 
@@ -425,9 +443,15 @@ impl ApiKeyAuth for Partner {
 | `LOCATION` | `ApiKeyLocation::Header`, `Query` or `Cookie`. `Header` is the safest: a query string is often written to access logs, and a browser sends a cookie on its own, so routes that change something need protection against cross-site requests too |
 | `verify` | `Ok(Some(caller))` lets the request in, `Ok(None)` answers `401`, and an `Err` is sent as it is |
 
-**2. Give the router the state `verify` reads:**
+**2. Put what `verify` reads in the router's state:**
 
 ```rust
+#[derive(Clone)]
+struct AppState {
+    partner: PartnerKey,
+    customers: CustomerKeys,
+}
+
 impl FromRef<AppState> for PartnerKey {
     fn from_ref(state: &AppState) -> Self {
         state.partner.clone()
@@ -444,11 +468,36 @@ async fn report(ApiKey(_partner): ApiKey<Partner>) -> &'static str {
 }
 ```
 
-A client sends it as `curl -H 'x-api-key: partner-secret' http://localhost:3000/report`.
+**4. Build the state when the service starts.** Read the key from the environment, not from the source code:
+
+<!-- unchecked -->
+```rust
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let state = AppState {
+        partner: PartnerKey(std::env::var("PARTNER_KEY")?),
+        customers: CustomerKeys(Arc::new(RwLock::new(HashMap::new()))),
+    };
+    let app = ApiRouter::new()
+        .get("/report", report)
+        .get("/me", me)
+        .get("/prices", prices)
+        .finish(state);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+```
+
+`customers`, `/me` and `/prices` belong to the next two sections; leave them out if you have one key only. Start the service with `PARTNER_KEY=partner-secret cargo run` and call it:
+
+```sh
+curl -H 'x-api-key: partner-secret' http://localhost:3000/report
+```
 
 ### One key per customer
 
-When every customer has a key, `verify` looks the key up, and the handler gets the customer. If the store can fail, answer with an error status through `?`, so an outage does not look like a wrong key:
+When every customer has a key, `verify` looks up who it belongs to, and the handler gets the customer. Store the SHA-256 hash of each key, not the key, and look up the hash of the key you were given. A stolen copy of the table then holds no usable key, and the time a lookup takes says nothing about the key itself. A fast hash is enough because an API key is long and random. It is not enough for a password.
 
 ```rust
 #[derive(Clone)]
@@ -457,7 +506,7 @@ struct Customer {
 }
 
 #[derive(Clone)]
-struct CustomerKeys(Arc<RwLock<HashMap<String, Customer>>>);
+struct CustomerKeys(Arc<RwLock<HashMap<[u8; 32], Customer>>>);
 
 impl ApiKeyAuth for Customer {
     type State = CustomerKeys;
@@ -466,14 +515,23 @@ impl ApiKeyAuth for Customer {
     const LOCATION: ApiKeyLocation = ApiKeyLocation::Header;
 
     async fn verify(key: &str, keys: &CustomerKeys) -> axum::response::Result<Option<Self>> {
+        let hash: [u8; 32] = Sha256::digest(key).into();
         let keys = keys
             .0
             .read()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        Ok(keys.get(key).cloned())
+        Ok(keys.get(&hash).cloned())
+    }
+}
+
+impl FromRef<AppState> for CustomerKeys {
+    fn from_ref(state: &AppState) -> Self {
+        state.customers.clone()
     }
 }
 ```
+
+`CustomerKeys` is a map in memory here, filled when you create a key: `keys.0.write()`, then `insert(Sha256::digest(&new_key).into(), customer)`. With a database, make `State` your connection pool and query by the hash in `verify`, which is `async`. When the store fails, return an error status through `?`, as above, so an outage does not look like a wrong key.
 
 The crate cannot see which errors `verify` returns, so document that status on the route:
 
@@ -483,8 +541,6 @@ async fn me(ApiKey(customer): ApiKey<Customer>) -> Json<String> {
     Json(customer.name)
 }
 ```
-
-In a database, store a SHA-256 hash of each key and look up the hash of the key you were given. A stolen copy of the table then holds no usable key. A fast hash is enough because an API key is long and random; it is not enough for a password.
 
 ### Optional keys
 
@@ -504,7 +560,7 @@ async fn prices(customer: Option<ApiKey<Customer>>) -> String {
 | ------- | :---------: | :-----------------: |
 | a key `verify` accepts | the caller | `Some(caller)` |
 | no key | `401` missing credentials | `None` |
-| a wrong or empty key, or one that is not text | `401` invalid API key | `401` invalid API key |
+| a wrong or empty key, or a header that is not text | `401` invalid API key | `401` invalid API key |
 | `verify` returns `Err` | that answer | that answer |
 
 When a request carries the key twice, the first one counts. `verify` is never called with an empty key.
@@ -523,15 +579,19 @@ The scheme is written under `components.securitySchemes`, and each route that ta
 { "partnerKey": { "type": "apiKey", "name": "x-api-key", "in": "header" } }
 ```
 
-`ApiKey<T>` combines with `Auth<C>`, `Option` and `Either` as [above](#how-security-requirements-combine): two required keys in one handler are both needed.
+To answer a refused key yourself, take `Result<ApiKey<T>, ApiKeyRejection>` in the handler. `ApiKeyRejection` is in `axum_autodoc::error` and has the variants `Missing`, `Invalid` and `Failed`, the last holding the response `verify` returned. Document the statuses you answer, as [Error responses](/guide/error-responses) says.
+
+The generated TypeScript client sends a header key when you give it one: `createClient(url, { headers: { "x-api-key": key } })`. It has no typed place for a key in the query string, and a cookie is up to the browser (`fetch: { credentials: "include" }`).
+
+`ApiKey<T>` combines with `Auth<C>`, `Option` and `Either` as [above](#how-security-requirements-combine): two required keys in one handler are both needed. In an `Either`, a side that fails lets the other side try, so a `503` from `verify` is replaced by the answer of the last side.
 
 ### Comparing keys
 
-Compare a key with `api_key_matches(given, expected)`, not `==`. `==` stops at the first wrong byte, and the time it takes can tell an attacker how much of a guess was right. `api_key_matches` takes the same time for every wrong key of the right length. An empty `expected` matches nothing, so a key you forgot to configure lets nobody in.
+When you hold the expected key itself, compare with `api_key_matches(given, expected)`, not `==`. `==` stops at the first wrong byte, and the time it takes can tell an attacker how much of a guess was right. `api_key_matches` takes the same time for every wrong key of the right length. An empty `expected` matches nothing, so a key you forgot to configure lets nobody in.
 
 Do not write the key to a log, and do not derive `Debug` on a type that holds it.
 
-`examples/api_key.rs` has all of this and calls each route with a right, a wrong and no key:
+`examples/api_key.rs` has these three routes and calls each with a right, a wrong and no key:
 
 ```bash
 cargo run -p axum-autodoc --example api_key --features test-client
@@ -539,23 +599,13 @@ cargo run -p axum-autodoc --example api_key --features test-client
 
 ### Write the extractor yourself
 
-For a key that `ApiKeyAuth` cannot describe, such as one split over two headers, write the extractor and declare the scheme in its `DocInput`. This is the same check by hand:
+When `ApiKeyAuth` does not fit, such as for a key split over two headers or a refusal with another body, write the extractor and declare the scheme in its `DocInput`. This one checks a single header and answers a bare `401`:
 
 ```rust
 struct ApiKey;
 
 #[derive(Clone)]
 struct ExpectedApiKey(String);
-
-fn same_bytes(left: &[u8], right: &[u8]) -> bool {
-    let mut difference = left.len() ^ right.len();
-    for index in 0..left.len().max(right.len()) {
-        let a = left.get(index).copied().unwrap_or(0);
-        let b = right.get(index).copied().unwrap_or(0);
-        difference |= usize::from(a ^ b);
-    }
-    difference == 0
-}
 
 impl<S> FromRequestParts<S> for ApiKey
 where
@@ -572,7 +622,8 @@ where
         let key = parts
             .headers
             .get("x-api-key")
-            .filter(|value| same_bytes(value.as_bytes(), expected.0.as_bytes()))
+            .and_then(|value| value.to_str().ok())
+            .filter(|given| api_key_matches(given, &expected.0))
             .map(|_| Self)
             .ok_or(StatusCode::UNAUTHORIZED);
         ready(key)
@@ -593,4 +644,4 @@ impl DocInput for ApiKey {
 }
 ```
 
-Routes that take `ApiKey` get `security: [{ apiKeyAuth: [] }]`, and the scheme appears under `components.securitySchemes`. `ParameterLocation` is in `axum_autodoc::openapi`, and `SecurityScheme` at the crate root. The extractor compares the header with the key in the router state (`FromRef`) in constant time and answers `401` on a mismatch; a real service would look the key up in its own store the same way.
+Routes that take `ApiKey` get `security: [{ apiKeyAuth: [] }]`, and the scheme appears under `components.securitySchemes`. `ParameterLocation` is in `axum_autodoc::openapi`, and `SecurityScheme` at the crate root. The extractor compares the header with the key in the router state (`FromRef`) and answers `401` on a mismatch.

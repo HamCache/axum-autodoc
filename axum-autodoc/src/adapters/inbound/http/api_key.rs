@@ -1,10 +1,10 @@
-use super::cookies::cookie_pairs;
+use super::cookies::cookie_value;
 use super::rejection::{RejectionKind, RequestRejection};
 use super::{DocContext, DocInput};
 use crate::domain::{MissingCredentials, ParameterLocation, SecurityScheme};
 use axum::extract::{FromRef, FromRequestParts, OptionalFromRequestParts, Query};
-use axum::http::StatusCode;
 use axum::http::request::Parts;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use std::borrow::Cow;
 use std::future::Future;
@@ -37,9 +37,9 @@ impl From<ApiKeyLocation> for ParameterLocation {
 /// How an API key is sent, documented and checked. Implement it for the type that says who the caller is, and take [`ApiKey<T>`] in a handler.
 ///
 /// ```
-/// use axum::extract::FromRef;
 /// use axum::http::StatusCode;
 /// use axum_autodoc::{ApiKeyAuth, ApiKeyLocation};
+/// use sha2::{Digest, Sha256};
 /// use std::collections::HashMap;
 /// use std::sync::{Arc, RwLock};
 ///
@@ -49,7 +49,7 @@ impl From<ApiKeyLocation> for ParameterLocation {
 /// }
 ///
 /// #[derive(Clone)]
-/// struct CustomerKeys(Arc<RwLock<HashMap<String, Customer>>>);
+/// struct CustomerKeys(Arc<RwLock<HashMap<[u8; 32], Customer>>>);
 ///
 /// impl ApiKeyAuth for Customer {
 ///     type State = CustomerKeys;
@@ -58,8 +58,9 @@ impl From<ApiKeyLocation> for ParameterLocation {
 ///     const LOCATION: ApiKeyLocation = ApiKeyLocation::Header;
 ///
 ///     async fn verify(key: &str, keys: &CustomerKeys) -> axum::response::Result<Option<Self>> {
+///         let hash: [u8; 32] = Sha256::digest(key).into();
 ///         let keys = keys.0.read().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-///         Ok(keys.get(key).cloned())
+///         Ok(keys.get(&hash).cloned())
 ///     }
 /// }
 /// ```
@@ -78,7 +79,7 @@ pub trait ApiKeyAuth: Sized + Send + 'static {
 
     /// Finds who `key` belongs to. `Ok(None)` answers 401. An `Err` is sent as it is, so a store that is down can answer 503 with `StatusCode::SERVICE_UNAVAILABLE` and `?`.
     ///
-    /// It is never called with an empty key. Compare a key with [`api_key_matches`], not `==`, and do not log it.
+    /// It is never called with an empty key. Compare a key with [`api_key_matches`], not `==`, look a key up by its hash, and do not log it.
     fn verify(
         key: &str,
         state: &Self::State,
@@ -177,28 +178,26 @@ pub fn api_key_matches(given: &str, expected: &str) -> bool {
 
 enum Given<'a> {
     Nothing,
-    Unreadable,
+    Unusable,
     Key(Cow<'a, str>),
 }
 
 fn given_key<T: ApiKeyAuth>(parts: &Parts) -> Given<'_> {
-    let key = match T::LOCATION {
-        ApiKeyLocation::Header => match parts.headers.get(T::NAME) {
-            Some(value) => match std::str::from_utf8(value.as_bytes()) {
-                Ok(key) => Some(Cow::Borrowed(key)),
-                Err(_) => return Given::Unreadable,
-            },
-            None => None,
-        },
-        ApiKeyLocation::Query => query_value(parts, T::NAME).map(Cow::Owned),
-        ApiKeyLocation::Cookie => cookie_pairs(&parts.headers)
-            .find(|(name, _)| *name == T::NAME)
-            .map(|(_, key)| Cow::Borrowed(key)),
+    let sent = match T::LOCATION {
+        ApiKeyLocation::Header => parts.headers.get(T::NAME).map(HeaderValue::as_bytes),
+        ApiKeyLocation::Cookie => cookie_value(&parts.headers, T::NAME),
+        ApiKeyLocation::Query => {
+            return match query_value(parts, T::NAME) {
+                None => Given::Nothing,
+                Some(key) if key.is_empty() => Given::Unusable,
+                Some(key) => Given::Key(Cow::Owned(key)),
+            };
+        }
     };
-    match key {
+    match sent.map(std::str::from_utf8) {
         None => Given::Nothing,
-        Some(key) if key.is_empty() => Given::Unreadable,
-        Some(key) => Given::Key(key),
+        Some(Err(_) | Ok("")) => Given::Unusable,
+        Some(Ok(key)) => Given::Key(Cow::Borrowed(key)),
     }
 }
 
@@ -217,7 +216,7 @@ where
 {
     let key = match given_key::<T>(parts) {
         Given::Nothing => return Ok(None),
-        Given::Unreadable => return Err(ApiKeyRejection::Invalid),
+        Given::Unusable => return Err(ApiKeyRejection::Invalid),
         Given::Key(key) => key,
     };
     let state = T::State::from_ref(state);

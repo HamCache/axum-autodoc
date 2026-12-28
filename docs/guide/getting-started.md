@@ -55,6 +55,7 @@ Enable the `garde` features your rules use (`email`, `url`, `pattern`, …).
 | `macros` |   yes   | `#[api]`, `#[api_impl]` and `#[derive(DocError)]`   |
 | `ts`     |   yes   | TypeScript client at `/client.ts` and `export_ts`   |
 | `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>` with validation  |
+| `validator` |      | the same extractors in `with_validator`, for types that use the `validator` crate |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
 | `multipart` |      | `Upload<T>` and `File` (adds `garde`)               |
 | `sse`    |         | `EventStream<T>` for server-sent events             |

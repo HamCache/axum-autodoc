@@ -124,6 +124,7 @@ features your rules use (`email`, `url`, `pattern`, …).
 | `macros` |   ✅    | `#[api]` for summaries, descriptions, tags and more |
 | `ts`     |   ✅    | TypeScript client at `/client.ts` and `export_ts`   |
 | `garde`  |         | `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` with validation |
+| `validator` |      | the same extractors in `with_validator`, for types that use the `validator` crate |
 | `jwt`    |         | `Auth<C>` bearer extractor and `JwtKeys`            |
 | `multipart` |      | `Upload<T>` and `File` for multipart forms (adds `garde`) |
 | `sse`    |         | `EventStream<T>` for server-sent events             |
@@ -155,7 +156,7 @@ Every topic has a page on the [documentation site](https://axum-autodoc.hamcache
 - [Route details](https://axum-autodoc.hamcache.work/guide/route-details): `#[api]`, `Detail`, typed responses, groups and guards.
 - [Composing routers](https://axum-autodoc.hamcache.work/guide/composition): `nest`, `merge`, typed paths and models.
 - [Error responses](https://axum-autodoc.hamcache.work/guide/error-responses): `#[derive(DocError)]` and your own error bodies.
-- [Validation](https://axum-autodoc.hamcache.work/guide/validation) and [headers and cookies](https://axum-autodoc.hamcache.work/guide/validation#headers-and-cookies): `garde` on `Body`, `Query`, `Params`, `Headers` and `Cookies`.
+- [Validation](https://axum-autodoc.hamcache.work/guide/validation) and [headers and cookies](https://axum-autodoc.hamcache.work/guide/validation#headers-and-cookies): `garde` or `validator` on `Body`, `Query`, `Params`, `Headers` and `Cookies`.
 - [Uploads](https://axum-autodoc.hamcache.work/guide/uploads), [event streams](https://axum-autodoc.hamcache.work/guide/event-streams) and [WebSockets](https://axum-autodoc.hamcache.work/guide/websockets).
 - [Auth](https://axum-autodoc.hamcache.work/guide/auth): `Auth<C>`, `JwtKeys`, security schemes and API keys.
 - [Testing](https://axum-autodoc.hamcache.work/guide/testing): `ApiRouter::test_client`.

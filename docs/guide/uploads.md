@@ -5,7 +5,7 @@ description: "Upload<T> reads a multipart/form-data body into one validated stru
 
 # Uploads
 
-With the `multipart` feature, `Upload<T>` reads a `multipart/form-data` body into one struct, validates it and documents it. It turns on `garde`.
+With the `multipart` feature, `Upload<T>` reads a `multipart/form-data` body into one struct, validates it and documents it. It turns on `garde`. For a form type that uses the `validator` crate, turn on `validator` too and take `Upload` from [`with_validator`](/guide/validation#with-the-validator-crate).
 
 ```toml
 axum-autodoc = { version = "0.4", features = ["multipart"] }

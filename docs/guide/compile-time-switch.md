@@ -43,7 +43,7 @@ Your code compiles unchanged:
 - `nest`, `merge` and the method routers still route; services, fallbacks and layers pass straight to axum as always,
 - `ScalarRenderer` and `SwaggerRenderer` are the same types as with docs on (same builders and public fields, `DocsRenderer`), so `Provider::custom(..)` and a renderer wrapping one compile in both builds,
 - `Body`, `Query` and `Params` still validate,
-- `Auth` still authenticates.
+- `Auth` and `ApiKey` still authenticate.
 
 Only the APIs that read the generated document or export it are unavailable: `ApiRouter::document`, `typescript_client`, `DocContext::operation`, the `error` types `ClientDisabled`, `ExportClientError`, `ArtifactWriteError` and `SerializeError`, the `Serialize` and `Export` variants of `FinishError` (it keeps only `RouteConflict`), and the `openapi` module's document types (`Document`, `Operation`, `Json` and the rest; `Method`, `ParameterLocation`, `SecurityScheme`, `OAuthFlows` and `OAuthFlow` stay). `examples/api_surface.rs` calls every other public builder, macro and extractor, and CI runs it in both builds (`cargo run -p axum-autodoc --example api_surface --all-features`, then the same with `AXUM_AUTODOC_ENABLED=false`).
 

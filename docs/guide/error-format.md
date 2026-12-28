@@ -14,7 +14,7 @@ The extractors that check a request answer a failure with one JSON body, the sam
 | `Body<T>`                                   | `400` `malformed` or `validation`, `413`, `415`    |
 | `Upload<T>`                                 | the same as `Body<T>`                              |
 | `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` | `400` `malformed` or `validation`          |
-| `Auth<C>`                                   | `401` `unauthorized`                               |
+| `Auth<C>`, `ApiKey<T>`                      | `401` `unauthorized`                               |
 
 axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answer with axum's plain-text `400`, `413`, `415` or `422`, which the document records as `text/plain` responses. [Error responses](/guide/error-responses) covers your own errors.
 
@@ -31,7 +31,7 @@ axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answe
 | ------------------ | ---------------- | -------------------------------------------------------------------- |
 | `error`            | string           | the kind, one of the values below; decides the status                |
 | `issues`           | array            | every failure found, one entry each                                  |
-| `issues[].path`    | string           | where the failure is, as garde prints it (`address.city`); empty when the whole request failed |
+| `issues[].path`    | string           | where the failure is, such as `address.city` or `addresses[0].city`; empty when the whole request failed |
 | `issues[].message` | string           | what failed, in words                                                |
 
 A client can switch on `error` and show the `issues`; a `message` is text for a person, not for a program. `RejectionKind`, `RequestRejection` and `RequestIssue` are `#[non_exhaustive]` in Rust, so a `match` on a kind needs a `_ =>` arm.
@@ -40,11 +40,11 @@ A client can switch on `error` and show the `issues`; a `message` is text for a 
 
 | `error`                  | Status | When                                                              |
 | ------------------------ | :----: | ----------------------------------------------------------------- |
-| `validation`             | `400`  | the value parsed, and a garde rule failed; one issue for each rule |
+| `validation`             | `400`  | the value parsed, and a garde or validator rule failed; one issue for each rule |
 | `malformed`              | `400`  | a part of the request could not be read: bad JSON, a missing field, a non-number in a number, a header that is not text |
 | `unsupported_media_type` | `415`  | the body's `Content-Type` is not the one the extractor reads        |
 | `payload_too_large`      | `413`  | the body is over the size limit                                     |
-| `unauthorized`           | `401`  | `Auth` found no usable token, or the token did not check out        |
+| `unauthorized`           | `401`  | `Auth` found no usable token or the token did not check out, or `ApiKey` found no key or a wrong one        |
 
 `validation` is the only kind with more than one issue.
 

@@ -1,11 +1,11 @@
 ---
-title: "Validation in axum with garde and OpenAPI schemas"
-description: "One axum request struct that deserializes, validates with garde and documents its rules in the OpenAPI schema, with structured 400 validation errors."
+title: "Validation in axum with garde or validator and OpenAPI schemas"
+description: "One axum request struct that deserializes, validates with garde or validator and documents its rules in the OpenAPI schema, with structured 400 validation errors."
 ---
 
 # Validation
 
-With the `garde` feature, one struct gives you deserialization, validation and the schema, like `t.Object` in Elysia.
+With the `garde` feature, one struct gives you deserialization, validation and the schema, like `t.Object` in Elysia. If your types already use the `validator` crate, read this page for how the extractors work and [With the validator crate](#with-the-validator-crate) for what to write.
 
 ```toml
 axum-autodoc = { version = "0.4", features = ["garde"] }
@@ -138,3 +138,120 @@ Each field becomes one `in: header` or `in: cookie` parameter, `required` when t
 ::: info Cookies in the TypeScript client
 A browser manages cookies, so the client does not send them. They stay in the JSDoc of the call. Headers are typed in `options.headers`.
 :::
+
+## With the validator crate
+
+The same six extractors exist for types that derive `Validate` from the [`validator`](https://docs.rs/validator) crate. Turn on the `validator` feature, which needs axum-autodoc 0.4. The `garde` feature is not needed:
+
+```toml
+axum = "0.8"
+axum-autodoc = { version = "0.4", features = ["validator"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+validator = { version = "0.21", features = ["derive"] }
+```
+
+Take the extractors from `axum_autodoc::with_validator` instead of the crate root:
+
+```rust
+use axum_autodoc::with_validator::{Body, Query};
+use axum_autodoc::{ApiRouter, Created, api};
+use schemars::JsonSchema;
+use serde::Deserialize;
+```
+
+```rust
+use validator::{Validate, ValidationError};
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct NewUser {
+    #[validate(length(min = 1, max = 50))]
+    name: String,
+    #[validate(email(message = "not a valid email"))]
+    email: String,
+    #[validate(custom(function = "not_reserved"))]
+    login: String,
+    #[validate(nested)]
+    addresses: Vec<Address>,
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct Address {
+    #[validate(length(min = 1))]
+    city: String,
+}
+
+fn not_reserved(login: &str) -> Result<(), ValidationError> {
+    if login == "admin" {
+        return Err(ValidationError::new("reserved"));
+    }
+    Ok(())
+}
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct Options {
+    #[validate(range(min = 1, max = 30))]
+    trial_days: Option<u32>,
+}
+
+#[api(summary = "Create a user")]
+async fn create_user(Query(options): Query<Options>, Body(user): Body<NewUser>) -> Created<String> {
+    let days = options.trial_days.unwrap_or(14);
+    Created(format!(
+        "{} ({}, {}, {} addresses), {days} trial days",
+        user.name,
+        user.email,
+        user.login,
+        user.addresses.len()
+    ))
+}
+```
+
+`Body`, `Query`, `Params`, `Headers` and `Cookies` are there, and `Upload` when the `multipart` feature is on too. `multipart` turns on `garde`, so an app that takes uploads compiles both libraries. They read a request, answer a failure and write the document exactly as the ones above, so everything else on this page holds for them. An app can use both sets, even in one handler.
+
+To move handlers that check by hand, replace `Json<T>` and the `payload.validate()` call with `Body<T>`.
+
+### What a failed rule says
+
+This body breaks four rules:
+
+```json
+{ "name": "", "email": "ann", "login": "admin", "addresses": [{ "city": "Trang" }, { "city": "" }] }
+```
+
+The answer is `400` with one issue for each, sorted by field:
+
+```json
+{
+  "error": "validation",
+  "issues": [
+    { "path": "addresses[1].city", "message": "length (min: 1)" },
+    { "path": "email", "message": "not a valid email" },
+    { "path": "login", "message": "reserved" },
+    { "path": "name", "message": "length (min: 1, max: 50)" }
+  ]
+}
+```
+
+- **`path`** is the Rust name of the field, also when serde renames it. A rule on the whole struct, `#[validate(schema(..))]`, has the path of that struct, which is empty for the body itself.
+- **`message`** is the `message` of the rule. validator has no text of its own, so without a `message` you get the name of the rule with its limits, and for a custom function the code you gave to `ValidationError::new`. Write a `message` for every rule a person will read.
+- The value that was sent is never in the answer, so a password that is too short does not end up in a log. Your own `message` is sent as you wrote it.
+
+### Which rules the document shows
+
+| Rule | In the schema |
+| ---- | ------------- |
+| `length(min, max, equal)` | `minLength` and `maxLength`, or `minItems` and `maxItems` on a list |
+| `range(min, max)` | `minimum` and `maximum` |
+| `email`, `url` | `format: email`, `format: uri` |
+| `contains(pattern)`, `regex(path)` | `pattern` |
+| `required` | the field is required and not nullable |
+| `range(exclusive_min, exclusive_max)`, `does_not_contain`, `must_match`, `custom`, `schema`, `ip`, `credit_card`, `non_control_character` | nothing: the rule runs, but clients do not see it. Say it in the field's doc comment, which becomes its description |
+
+A rule with arguments (`custom(function = "..", use_context)`) needs a value at the call, which an extractor cannot give. Such a type does not implement `Validate`, so it does not compile here: call its `validate_with_args` in the handler.
+
+Run the example, which sends that body and prints the answer:
+
+```bash
+cargo run -p axum-autodoc --example validator --features validator,test-client
+```

@@ -99,6 +99,7 @@ jobs:
         include:
           - { name: default and no features, sets: "default none" }
           - { name: garde and jwt alone, sets: "garde jwt" }
+          - { name: validator alone and with multipart, sets: "validator validator,multipart" }
           - { name: macros and ts alone, sets: "macros ts" }
           - { name: extra and sse alone, sets: "extra sse" }
           - { name: ws and multipart alone, sets: "ws multipart" }
@@ -314,6 +315,8 @@ jobs:
           JWT_PUBLIC_KEY: axum-autodoc/tests/keys/rsa-test-public.pem
       - name: api_key accepts and refuses keys
         run: cargo run -p axum-autodoc --example api_key --features test-client
+      - name: validator refuses a body and names every failed rule
+        run: cargo run -p axum-autodoc --example validator --features validator,test-client
       - name: jwks follows a key rotation
         run: cargo run -p axum-autodoc --example jwks --features jwt,test-client
         env:

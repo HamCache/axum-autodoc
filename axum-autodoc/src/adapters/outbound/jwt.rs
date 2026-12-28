@@ -3,7 +3,9 @@ use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::jwk::{
     AlgorithmParameters, CommonParameters, EllipticCurve, Jwk, JwkSet, KeyOperations, PublicKeyUse,
 };
-use jsonwebtoken::{Algorithm, AlgorithmFamily, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{
+    Algorithm, AlgorithmFamily, DecodingKey, DecodingKeyKind, EncodingKey, Header, Validation,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::collections::HashSet;
@@ -96,8 +98,6 @@ pub enum InvalidJwks {
     DuplicateKeyId(String),
 }
 
-const SHORTEST_RSA_MODULUS: usize = 2048_usize.div_ceil(6);
-
 enum Keys {
     Own(Box<OwnKey>),
     Set(Vec<SetKey>),
@@ -122,6 +122,7 @@ impl SetKey {
         let algorithm = signature_algorithm(jwk)?;
         let decoding = DecodingKey::from_jwk(jwk).ok()?;
         let usable = has_expected_length(&decoding, algorithm)
+            && is_strong_rsa(&decoding)
             && jsonwebtoken::crypto::verify("", b"", &decoding, algorithm).is_ok();
         usable.then(|| Self {
             id: jwk.common.key_id.clone(),
@@ -666,12 +667,27 @@ fn has_expected_length(decoding: &DecodingKey, algorithm: Algorithm) -> bool {
         .is_ok_and(|bytes| bytes.len() == expected)
 }
 
+fn is_strong_rsa(decoding: &DecodingKey) -> bool {
+    let DecodingKeyKind::RsaModulusExponent { n, e } = decoding.kind() else {
+        return true;
+    };
+    let bits = |number: &[u8]| {
+        let zeros = number.iter().take_while(|byte| **byte == 0).count();
+        let first = number
+            .get(zeros)
+            .map_or(8, |byte| byte.leading_zeros() as usize);
+        (number.len() - zeros) * 8 - if zeros == number.len() { 0 } else { first }
+    };
+    let is_odd = |number: &[u8]| number.last().is_some_and(|byte| byte % 2 == 1);
+    (2048..=8192).contains(&bits(n)) && is_odd(n) && (2..=33).contains(&bits(e)) && is_odd(e)
+}
+
 fn signature_algorithm(jwk: &Jwk) -> Option<Algorithm> {
     if !may_verify(&jwk.common) {
         return None;
     }
     let inferred = match &jwk.algorithm {
-        AlgorithmParameters::RSA(key) if key.n.len() >= SHORTEST_RSA_MODULUS => Algorithm::RS256,
+        AlgorithmParameters::RSA(_) => Algorithm::RS256,
         AlgorithmParameters::EllipticCurve(key) => match key.curve {
             EllipticCurve::P256 => Algorithm::ES256,
             EllipticCurve::P384 => Algorithm::ES384,

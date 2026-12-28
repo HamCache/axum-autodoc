@@ -24,6 +24,7 @@ The crate declares the lowest version of each dependency it is built and tested 
 | `thiserror` | 2.0.7 | |
 | `jsonwebtoken` | 12 | with the `jwt` feature |
 | `garde` | 0.23 | with the `garde` feature |
+| `validator` | 0.21 | with the `validator` feature |
 | `syn` | 3.0.10 | in `axum-autodoc-macros` |
 | `proc-macro2` | 1.0.91 | in `axum-autodoc-macros` |
 | `quote` | 1.0.35 | in `axum-autodoc-macros` |

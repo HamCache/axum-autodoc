@@ -8,7 +8,7 @@ description: "How the axum-autodoc crate is organised as a hexagon: a typed Open
 axum-autodoc is one library crate built as a hexagon, plus `axum-autodoc-macros`, the proc-macro crate behind `#[api]`, `#[api_impl]` and `#[derive(DocError)]` that the `macros` feature turns on. Dependencies of the library point inward:
 
 ```text
-adapters (axum, schemars, serde_json, garde, jsonwebtoken, Scalar, Swagger UI, TypeScript, fs)
+adapters (axum, schemars, serde_json, garde, validator, jsonwebtoken, Scalar, Swagger UI, TypeScript, fs)
    ↓
 application (document assembly, publishing, authentication)
    ↓
@@ -32,7 +32,7 @@ The use cases:
 | Direction | Adapter                                                              |
 | --------- | -------------------------------------------------------------------- |
 | inbound   | axum: `ApiRouter`, the method routers of `routing`, extractors, `DocContext`, `#[api]` metadata |
-| outbound  | schemars schemas, serde_json serializer, Scalar and Swagger UI pages, TypeScript client, `jsonwebtoken` verifier, garde validation, file writer |
+| outbound  | schemars schemas, serde_json serializer, Scalar and Swagger UI pages, TypeScript client, `jsonwebtoken` verifier, garde and validator validation, file writer |
 
 Renderers, serializers, token verifiers and file writers are ports, so each can be swapped or tested with a mock.
 

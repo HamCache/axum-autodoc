@@ -180,9 +180,10 @@ The error types behind the body are in `axum_autodoc::error`, so a handler can t
 
 | Type              | An extractor that fails with it              | Variants                                                        |
 | ----------------- | -------------------------------------------- | --------------------------------------------------------------- |
-| `BodyRejection`   | `Body<T>` and `Upload<T>` (feature `garde`, `multipart`) | `Malformed`, `UnsupportedMediaType`, `PayloadTooLarge`, `Validation` |
-| `InputRejection`  | `Query<T>`, `Params<T>`, `Headers<T>` and `Cookies<T>` (feature `garde`) | `Malformed`, `Validation`                         |
+| `BodyRejection`   | `Body<T>` and `Upload<T>` (feature `garde` or `validator`, `multipart`) | `Malformed`, `UnsupportedMediaType`, `PayloadTooLarge`, `Validation` |
+| `InputRejection`  | `Query<T>`, `Params<T>`, `Headers<T>` and `Cookies<T>` (feature `garde` or `validator`) | `Malformed`, `Validation`                         |
 | `AuthenticateError` | `Auth<C>` (feature `jwt`)                  | `Missing`, `Invalid`                                            |
+| `ApiKeyRejection` | `ApiKey<T>`                                  | `Missing`, `Invalid`, `Failed` (the response `verify` returned, sent as it is) |
 
 Each one, and the four failures inside them (`MalformedRequest`, `ValidationError`, `PayloadTooLarge`, `UnsupportedMediaType`), implements `IntoResponse` with this same body. As with the `Auth<C>` rejection above, a `Result` input keeps the extractor's body and parameters and drops its `4xx` responses, so document what you answer instead.
 

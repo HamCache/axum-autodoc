@@ -315,9 +315,28 @@ fn unusable_keys() -> Vec<(&'static str, Value)> {
         ),
         ("text that is not base64", rsa_with(json!({ "n": "***" }))),
         (
-            "an RSA key of 1024 bits",
-            rsa_with(json!({ "n": "s".repeat(171) })),
+            "an RSA key of 1032 bits",
+            rsa_with(json!({ "n": "_".repeat(172) })),
         ),
+        (
+            "an RSA key of 1032 bits behind zeros",
+            rsa_with(json!({ "n": "A".repeat(172) + &"_".repeat(172) })),
+        ),
+        (
+            "an RSA key of 8208 bits",
+            rsa_with(json!({ "n": "_".repeat(1368) })),
+        ),
+        (
+            "an even RSA modulus",
+            rsa_with(json!({ "n": "_".repeat(343) + "-" })),
+        ),
+        ("an RSA exponent of 1", rsa_with(json!({ "e": "AQ" }))),
+        ("an even RSA exponent", rsa_with(json!({ "e": "AQAC" }))),
+        (
+            "an RSA key without an exponent",
+            rsa_with(json!({ "e": "" })),
+        ),
+        ("a long RSA exponent", rsa_with(json!({ "e": "AQAAAAAB" }))),
         ("an RSA key without a modulus", rsa_with(json!({ "n": "" }))),
         (
             "a point that is not on the curve",

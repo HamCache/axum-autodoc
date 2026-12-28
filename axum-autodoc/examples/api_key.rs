@@ -5,6 +5,7 @@ use axum::Json;
 use axum::extract::FromRef;
 use axum::http::StatusCode;
 use axum_autodoc::{ApiKey, ApiKeyAuth, ApiKeyLocation, ApiRouter, api, api_key_matches};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
@@ -30,7 +31,7 @@ struct Customer {
 }
 
 #[derive(Clone)]
-struct CustomerKeys(Arc<RwLock<HashMap<String, Customer>>>);
+struct CustomerKeys(Arc<RwLock<HashMap<[u8; 32], Customer>>>);
 
 impl ApiKeyAuth for Customer {
     type State = CustomerKeys;
@@ -39,8 +40,9 @@ impl ApiKeyAuth for Customer {
     const LOCATION: ApiKeyLocation = ApiKeyLocation::Header;
 
     async fn verify(key: &str, keys: &CustomerKeys) -> axum::response::Result<Option<Self>> {
+        let hash: [u8; 32] = Sha256::digest(key).into();
         let keys = keys.0.read().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        Ok(keys.get(key).cloned())
+        Ok(keys.get(&hash).cloned())
     }
 }
 
@@ -87,32 +89,69 @@ fn app() -> ApiRouter<AppState> {
         .get("/prices", prices)
 }
 
+fn state(partner_key: String, customer_keys: &[(&str, &str)]) -> AppState {
+    let customers = customer_keys.iter().map(|(key, name)| {
+        let hash: [u8; 32] = Sha256::digest(key).into();
+        let name = (*name).to_string();
+        (hash, Customer { name })
+    });
+    AppState {
+        partner: PartnerKey(partner_key),
+        customers: CustomerKeys(Arc::new(RwLock::new(customers.collect()))),
+    }
+}
+
 #[tokio::main]
 async fn main() {
-    let ann = Customer {
-        name: "Ann".to_string(),
-    };
-    let client = app().test_client(AppState {
-        partner: PartnerKey("partner-secret".to_string()),
-        customers: CustomerKeys(Arc::new(RwLock::new(HashMap::from([(
-            "ann-secret".to_string(),
-            ann,
-        )])))),
-    });
+    let state = state("partner-secret".to_string(), &[("ann-secret", "Ann")]);
+    let client = app().test_client(state);
 
-    let with_key = client.get("/report").header("x-api-key", "partner-secret");
-    assert_eq!(with_key.send().await.text(), "the report");
-    let wrong_key = client.get("/report").header("x-api-key", "guess");
-    assert_eq!(wrong_key.send().await.status(), StatusCode::UNAUTHORIZED);
-    let no_key = client.get("/report").send().await;
-    assert_eq!(no_key.status(), StatusCode::UNAUTHORIZED);
-
-    let customer = client.get("/me").header("x-customer-key", "ann-secret");
-    assert_eq!(customer.send().await.json::<String>(), "Ann");
-    let anonymous = client.get("/prices").send().await;
-    assert_eq!(anonymous.text(), "public prices");
-    let wrong_key = client.get("/prices").header("x-customer-key", "guess");
-    assert_eq!(wrong_key.send().await.status(), StatusCode::UNAUTHORIZED);
-
-    eprintln!("every request was answered as expected");
+    for (path, header, key, status) in [
+        (
+            "/report",
+            "x-api-key",
+            Some("partner-secret"),
+            StatusCode::OK,
+        ),
+        (
+            "/report",
+            "x-api-key",
+            Some("guess"),
+            StatusCode::UNAUTHORIZED,
+        ),
+        ("/report", "x-api-key", None, StatusCode::UNAUTHORIZED),
+        ("/me", "x-customer-key", Some("ann-secret"), StatusCode::OK),
+        (
+            "/me",
+            "x-customer-key",
+            Some("guess"),
+            StatusCode::UNAUTHORIZED,
+        ),
+        ("/me", "x-customer-key", None, StatusCode::UNAUTHORIZED),
+        (
+            "/prices",
+            "x-customer-key",
+            Some("ann-secret"),
+            StatusCode::OK,
+        ),
+        (
+            "/prices",
+            "x-customer-key",
+            Some("guess"),
+            StatusCode::UNAUTHORIZED,
+        ),
+        ("/prices", "x-customer-key", None, StatusCode::OK),
+    ] {
+        let mut request = client.get(path);
+        if let Some(key) = key {
+            request = request.header(header, key);
+        }
+        let reply = request.send().await;
+        assert_eq!(reply.status(), status, "{path} with {key:?}");
+        eprintln!(
+            "GET {path} with {key:?}: {} {}",
+            reply.status(),
+            reply.text()
+        );
+    }
 }

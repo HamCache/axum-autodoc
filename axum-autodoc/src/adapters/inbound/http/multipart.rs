@@ -1,14 +1,13 @@
-use super::rejection::RequestRejection;
-use super::validated::BodyRejection;
-use super::{DocContext, DocInput};
-use crate::adapters::outbound::validate;
+#[cfg(not(autodoc_disabled))]
+use super::DocContext;
+use super::DocInput;
+use super::reading::BodyRejection;
 #[cfg(not(autodoc_disabled))]
 use crate::domain::Json;
 use crate::domain::{MalformedRequest, PayloadTooLarge, UnsupportedMediaType};
 use axum::body::Bytes;
 use axum::extract::{FromRequest, Multipart, Request};
 use axum::http::{StatusCode, header};
-use garde::Validate;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
 use serde::de::value::{MapDeserializer, SeqDeserializer, StringDeserializer};
@@ -19,37 +18,7 @@ use std::fmt;
 
 type DeError = de::value::Error;
 
-/// A validated extractor for a `multipart/form-data` body: reads the parts into `T`, runs
-/// garde's validation, then calls the handler.
-///
-/// Text fields, numbers, booleans and lists are plain fields; a file is a [`File`], a `Vec<File>`
-/// takes several under one name and an `Option<File>` makes one optional. Documented as a
-/// required `multipart/form-data` body, and a request rejection for 400, 413 and 415.
-///
-/// ```
-/// use axum_autodoc::{ApiRouter, File, Upload};
-/// use garde::Validate;
-/// use schemars::JsonSchema;
-/// use serde::Deserialize;
-///
-/// #[derive(Deserialize, Validate, JsonSchema)]
-/// struct NewAvatar {
-///     #[garde(length(min = 1))]
-///     name: String,
-///     #[garde(skip)]
-///     image: File,
-/// }
-///
-/// async fn upload(Upload(form): Upload<NewAvatar>) -> String {
-///     format!("{}: {} bytes", form.name, form.image.bytes.len())
-/// }
-///
-/// let app: axum::Router = ApiRouter::new().post("/avatars", upload).finish(());
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Upload<T>(pub T);
-
-/// A file part of an [`Upload`] form, documented as `{ "type": "string", "format": "binary" }`.
+/// A file part of an [`Upload`](crate::Upload) form, documented as `{ "type": "string", "format": "binary" }`.
 ///
 /// ```
 /// use axum_autodoc::{ApiRouter, File, Upload};
@@ -474,39 +443,24 @@ fn is_multipart(req: &Request) -> bool {
         })
 }
 
-impl<S, T> FromRequest<S> for Upload<T>
+pub(super) async fn read_form<S, T>(req: Request, state: &S) -> Result<T, BodyRejection>
 where
     S: Send + Sync,
-    T: DeserializeOwned + Validate,
-    T::Context: Default,
+    T: DeserializeOwned,
 {
-    type Rejection = BodyRejection;
-
-    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        if !is_multipart(&req) {
-            return Err(UnsupportedMediaType("multipart/form-data".to_string()).into());
-        }
-        let multipart = Multipart::from_request(req, state)
-            .await
-            .map_err(|e| MalformedRequest(e.body_text()))?;
-        let fields = collect(multipart).await?;
-        let value = T::deserialize(MapDeserializer::new(
-            fields.into_iter().map(|(name, parts)| (name, Field(parts))),
-        ))
-        .map_err(|e: DeError| {
-            MalformedRequest(format!("Failed to deserialize multipart form: {e}"))
-        })?;
-        Ok(Self(validate(value)?))
+    if !is_multipart(&req) {
+        return Err(UnsupportedMediaType("multipart/form-data".to_string()).into());
     }
-}
-
-impl<T: JsonSchema> DocInput for Upload<T> {
-    fn describe(cx: &mut DocContext<'_>) {
-        cx.body::<T>("multipart/form-data");
-        RequestRejection::document(cx, 400);
-        RequestRejection::document(cx, 413);
-        RequestRejection::document(cx, 415);
-    }
+    let multipart = Multipart::from_request(req, state)
+        .await
+        .map_err(|e| MalformedRequest(e.body_text()))?;
+    let fields = collect(multipart).await?;
+    T::deserialize(MapDeserializer::new(
+        fields.into_iter().map(|(name, parts)| (name, Field(parts))),
+    ))
+    .map_err(|e: DeError| {
+        MalformedRequest(format!("Failed to deserialize multipart form: {e}")).into()
+    })
 }
 
 #[cfg(not(autodoc_disabled))]

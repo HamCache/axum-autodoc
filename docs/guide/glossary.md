@@ -62,9 +62,9 @@ The words the guide, the API documentation and the error messages use, each with
 
 **DocContext**: What every `describe` receives, through which an input, output or typed error adds bodies, parameters, responses and security requirements to its operation. [Read more](/guide/custom-extractors#doccontext).
 
-**Validated extractor**: `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation, then calls the handler, answering failures with a request rejection. [Read more](/guide/validation).
+**Validated extractor**: `Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation (or validator's, for the ones in `with_validator`), then calls the handler, answering failures with a request rejection. [Read more](/guide/validation).
 
-**Request rejection**: The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors and `Auth` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document. [Read more](/guide/error-format).
+**Request rejection**: The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors, `Auth` and `ApiKey` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document. [Read more](/guide/error-format).
 
 **axum rejection**: The plain-text 400, 413, 415 or 422 that axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answer with, documented as text responses. [Read more](/guide/error-responses).
 
@@ -75,7 +75,7 @@ The words the guide, the API documentation and the error messages use, each with
 
 **JwtKeys**: The keys `Auth` verifies with and `sign` issues with: HMAC, asymmetric, or verifier-only (which cannot sign), held in state through `FromRef` together with the validation rules. [Read more](/guide/auth#keys-in-state).
 
-**Security scheme**: A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth`; others are declared with `SecurityScheme`. [Read more](/guide/auth#security-schemes).
+**Security scheme**: A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth` and the scheme of an `ApiKeyAuth` type by `ApiKey`; others are declared with `SecurityScheme`. [Read more](/guide/auth#security-schemes).
 
 **Security requirement**: An operation's `security` list of alternatives: every scheme inside one object is needed, any one object is enough, and the anonymous `{}` stays only when nothing is required. [Read more](/guide/auth#how-security-requirements-combine).
 
@@ -98,7 +98,7 @@ The words the guide, the API documentation and the error messages use, each with
 
 **Test client**: The in-memory client from `ApiRouter::test_client(state)`: calls routes without a server and panics when a route answers with a status its operation does not document and, after `check_bodies()`, with a JSON body that does not match its schema. [Read more](/guide/testing).
 
-**Disabled build**: A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation and `Auth` still run, and only the APIs that read the document are missing. [Read more](/guide/compile-time-switch).
+**Disabled build**: A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation, `Auth` and `ApiKey` still run, and only the APIs that read the document are missing. [Read more](/guide/compile-time-switch).
 
 
 ## How the terms relate

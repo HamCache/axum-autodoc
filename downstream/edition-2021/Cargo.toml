@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-axum-autodoc = { path = "../../axum-autodoc", features = ["default", "check-bodies", "extra", "macros", "garde", "jwt", "multipart", "sse", "test-client", "ts", "ws"] }
+axum-autodoc = { path = "../../axum-autodoc", features = ["default", "check-bodies", "extra", "macros", "garde", "jwt", "multipart", "sse", "test-client", "ts", "validator", "ws"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }

@@ -101,12 +101,13 @@ async fn ask(app: &Router, path: &str, headers: &[(&str, &[u8])]) -> common::Rep
 
 type Sent = (&'static str, &'static [(&'static str, &'static [u8])]);
 
-const RIGHT: [Sent; 7] = [
+const RIGHT: [Sent; 8] = [
     ("/header", &[("x-api-key", b"k 1+2")]),
     ("/query?api_key=k%201%2B2", &[]),
     ("/query?other=1&api_key=k+1%2B2", &[]),
     ("/query?api%5Fkey=k%201%2B2", &[]),
     ("/cookie", &[("cookie", b"theme=dark; key=k 1+2")]),
+    ("/cookie", &[("cookie", b"theme=\xff; key=k 1+2")]),
     (
         "/cookie",
         &[("cookie", b"theme=dark"), ("cookie", b"key=\"k 1+2\"")],
@@ -151,7 +152,7 @@ async fn a_request_without_a_key_is_refused_and_verify_is_not_called() {
     );
 }
 
-const WRONG: [Sent; 9] = [
+const WRONG: [Sent; 11] = [
     ("/header", &[("x-api-key", b"wrong")]),
     ("/header", &[("x-api-key", b"")]),
     ("/header", &[("x-api-key", b"\xff")]),
@@ -160,6 +161,8 @@ const WRONG: [Sent; 9] = [
     ("/query?api_key=", &[]),
     ("/query?api_key=wrong&api_key=k", &[]),
     ("/cookie", &[("cookie", b"key=")]),
+    ("/cookie", &[("cookie", b"key=\"\"")]),
+    ("/cookie", &[("cookie", b"key=\xff")]),
     ("/cookie", &[("cookie", b"key=wrong; key=k")]),
 ];
 

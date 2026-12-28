@@ -102,11 +102,11 @@ What every `describe` receives, through which an input, output or typed error ad
 _Avoid_: doc builder
 
 **Validated extractor**:
-`Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation, then calls the handler, answering failures with a request rejection.
+`Body<T>`, `Query<T>`, `Params<T>`, `Headers<T>`, `Cookies<T>` or `Upload<T>`: deserializes, runs garde's validation (or validator's, for the ones in `with_validator`), then calls the handler, answering failures with a request rejection.
 _Avoid_: garde extractor, typed extractor
 
 **Request rejection**:
-The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors and `Auth` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document.
+The JSON body (`RequestRejection`: an `error` kind and `issues`) that validated extractors, `Auth` and `ApiKey` answer with: `validation` or `malformed` 400, `unsupported_media_type` 415, `payload_too_large` 413, `unauthorized` 401. Published in the document.
 _Avoid_: validation error (that is one kind only)
 
 **axum rejection**:
@@ -124,7 +124,7 @@ The keys `Auth` verifies with and `sign` issues with: HMAC, asymmetric, or verif
 _Avoid_: JWT secret (only HMAC keys are secrets)
 
 **Security scheme**:
-A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth`; others are declared with `SecurityScheme`.
+A named way to authenticate under `components.securitySchemes`. `bearerAuth` is added by `Auth` and the scheme of an `ApiKeyAuth` type by `ApiKey`; others are declared with `SecurityScheme`.
 _Avoid_: auth scheme
 
 **Security requirement**:
@@ -166,7 +166,7 @@ The in-memory client from `ApiRouter::test_client(state)`: calls routes without 
 _Avoid_: client (that is the generated TypeScript client)
 
 **Disabled build**:
-A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation and `Auth` still run, and only the APIs that read the document are missing.
+A binary built with `AXUM_AUTODOC_ENABLED=false`: the documentation engine is left out, the user's code still compiles, builders do nothing, validation, `Auth` and `ApiKey` still run, and only the APIs that read the document are missing.
 _Avoid_: disabled docs (that is the run-time `OpenApi::enabled(false)`, which only turns the docs routes off), compiled out
 
 ## Relationships

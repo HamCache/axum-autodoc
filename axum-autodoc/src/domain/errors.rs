@@ -2,7 +2,7 @@ use thiserror::Error;
 
 /// One validation rule that a request value failed.
 ///
-/// You meet it inside a [`ValidationError`]: the `Body`, `Query`, `Params`, `Headers` and `Cookies` extractors reject a value that fails a garde rule with one `Issue` per failed rule, which `error.issues` lists. Read `path` to find the field and `message` to say what is wrong with it.
+/// You meet it inside a [`ValidationError`]: the `Body`, `Query`, `Params`, `Headers` and `Cookies` extractors reject a value that fails a rule with one `Issue` per failed rule, which `error.issues` lists. Read `path` to find the field and `message` to say what is wrong with it.
 ///
 /// ```
 /// # #[tokio::main(flavor = "current_thread")]
@@ -43,13 +43,13 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Issue {
-    /// Where the failure is, as garde prints the path, for example `address.city`.
+    /// Where the failure is, for example `address.city`.
     pub path: String,
     /// The message of the rule that failed.
     pub message: String,
 }
 
-/// Every rule a request value failed, collected from garde's validation.
+/// Every rule a request value failed, collected from garde's or validator's validation.
 ///
 /// A validated extractor answers it as a request rejection of kind `validation` with status 400.
 ///
