@@ -1150,13 +1150,13 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
 
     /// Configures the schemars settings of this router's request and response schema generators.
     ///
-    /// Call it before the first route, guard, detail or model. The settings reach this router's
+    /// Call it before the first route, webhook, guard, detail or model. The settings reach this router's
     /// registry only: a router passed to [`nest`](Self::nest) or [`merge`](Self::merge) keeps its
     /// own, so call `schema_settings` on it too.
     ///
     /// # Panics
     ///
-    /// Panics when a route, guard or model was added before it, or a detail already generated a
+    /// Panics when a route, webhook, guard or model was added before it, or a detail already generated a
     /// schema.
     ///
     /// ```
@@ -1176,7 +1176,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
                 && self.models.is_empty()
                 && !self.scope.guarded()
                 && self.schemas.is_empty(),
-            "ApiRouter::schema_settings must be called before the first route, guard, detail or model"
+            "ApiRouter::schema_settings must be called before the first route, webhook, guard, detail or model"
         );
         self.schemas.configure(&configure);
         self

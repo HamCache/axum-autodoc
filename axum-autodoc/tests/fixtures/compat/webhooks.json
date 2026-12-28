@@ -901,8 +901,29 @@
     "webhooks": {
       "named": {
         "post": {
-          "summary": "On named",
+          "summary": "Named",
           "operationId": "onNamed",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCreated"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      },
+      "order.paid": {
+        "post": {
+          "summary": "Order paid",
+          "operationId": "orderPaid",
           "requestBody": {
             "required": true,
             "content": {
@@ -922,7 +943,7 @@
       },
       "user.created": {
         "post": {
-          "summary": "User created2",
+          "summary": "User created",
           "operationId": "userCreated2",
           "requestBody": {
             "required": true,
@@ -943,7 +964,7 @@
       },
       "userCreated": {
         "post": {
-          "summary": "User created3",
+          "summary": "User created",
           "operationId": "userCreated3",
           "requestBody": {
             "required": true,

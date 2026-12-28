@@ -307,6 +307,7 @@ mod documented {
             .webhook::<UserCreated>("user.created", Detail::new())
             .webhook::<UserCreated>("userCreated", Detail::new())
             .webhook::<UserCreated>("named", Detail::new().operation_id("onNamed"))
+            .webhook::<UserCreated>("order.paid", Detail::new().operation_id("userCreated"))
             .get("/created", userCreated);
 
         let document = json_of(&router);
@@ -319,6 +320,23 @@ mod documented {
         assert_eq!(id("user.created"), "userCreated2");
         assert_eq!(id("userCreated"), "userCreated3");
         assert_eq!(id("named"), "onNamed");
+        assert_eq!(id("order.paid"), "orderPaid");
+        let summary = |name: &str| document["webhooks"][name]["post"]["summary"].clone();
+        assert_eq!(summary("user.created"), "User created");
+        assert_eq!(summary("userCreated"), "User created");
+        assert_eq!(summary("named"), "Named");
+    }
+
+    #[test]
+    fn an_id_given_to_a_webhook_is_not_taken_by_an_earlier_one() {
+        let document = ApiRouter::<()>::new()
+            .webhook::<OrderPaid>("order.paid", Detail::new())
+            .webhook::<OrderPaid>("named", Detail::new().operation_id("orderPaid"))
+            .document();
+
+        let id = |name: &str| document.webhooks[name][&Method::Post].operation_id.clone();
+        assert_eq!(id("order.paid").as_deref(), Some("orderPaid2"));
+        assert_eq!(id("named").as_deref(), Some("orderPaid"));
     }
 
     #[tokio::test]

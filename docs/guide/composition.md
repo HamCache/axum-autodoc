@@ -147,7 +147,7 @@ The schema is registered under its schemars name in the serialize form, is never
 
 ## Schema settings
 
-`schema_settings` changes how schemars writes both the request and the response schemas, after the defaults. It is the first call on the router, because it panics once a route, guard, detail or model exists, a guard or model that only carries inline schemas included:
+`schema_settings` changes how schemars writes both the request and the response schemas, after the defaults. It is the first call on the router, because it panics once a route, webhook, guard, detail or model exists, a guard or model that only carries inline schemas included:
 
 ```rust
 .schema_settings(|settings: &mut SchemaSettings| {

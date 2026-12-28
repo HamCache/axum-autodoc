@@ -508,6 +508,11 @@ fn router() -> ApiRouter<JwtKeys> {
         .schema_settings(|settings: &mut SchemaSettings| settings.inline_subschemas = false)
         .openapi(openapi())
         .model::<Event>()
+        .webhook::<Event>("event.sent", Detail::new().tag("Events"))
+        .add_openapi(
+            OpenApi::new().path("/second/openapi").client_path(None),
+            |docs| docs,
+        )
         .map_docs(|docs| docs.layer(from_fn(passthrough)))
         .get("/health", health)
         .post("/items", create)

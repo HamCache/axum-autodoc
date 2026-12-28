@@ -228,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `Body`, `Query`, `Params`, `Headers` and `Cookies` are there, and `Upload` when the `multipart` feature is on too. `multipart` turns on `garde`, so an app that takes uploads compiles both libraries. They read a request, answer a failure and write the document exactly as the ones above, so everything else on this page holds for them. An app can use both sets, even in one handler.
 
-To move a handler that checks by hand, replace `Json<T>` and the `payload.validate()` call with `Body<T>`, and derive `JsonSchema` on the type. Your callers will see one change: a body with a missing or mistyped field gets a `400` with this crate's JSON body, where axum's `Json<T>` answers a `422` in plain text.
+To move a handler that checks by hand, replace `Json<T>` and the `payload.validate()` call with `Body<T>`, and derive `JsonSchema` on the type. Your callers will see other answers when a request is refused. Each one now has this crate's [JSON body](/guide/error-format): a failed rule, in place of the body your handler built; bad JSON (`400`), a wrong content type (`415`) and a body that is too large (`413`), in place of axum's plain text; and a missing or mistyped field, which is a `400` where axum's `Json<T>` answers `422`.
 
 ### What a failed rule says
 
@@ -273,10 +273,13 @@ validator does not run every rule each time, so a caller can fix one issue and t
 | `required` | the field is required and not nullable |
 | `range(exclusive_min, exclusive_max)`, `does_not_contain`, `must_match`, `custom`, `schema`, `credit_card`, `non_control_character` | nothing: the rule runs, but clients do not see it. Say it in the field's doc comment, which becomes its description |
 
-`credit_card` needs validator's `card` feature. `regex` takes a static, and the [`regex`](https://docs.rs/regex) crate:
+`credit_card` needs validator's `card` feature. `regex` takes a static, and the [`regex`](https://docs.rs/regex) crate (`regex = "1"`):
 
 <!-- unchecked -->
 ```rust
+use regex::Regex;
+use std::sync::LazyLock;
+
 static SLUG: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z-]+$").unwrap());
 
 #[derive(Deserialize, Validate, JsonSchema)]
@@ -308,11 +311,11 @@ struct NewPost {
   }
   ```
 
-- **`the trait bound T: Validate is not satisfied`, on a type with `#[validate(context = ..)]`.** Its rules need a value from your code, which an extractor cannot give. Take axum's `Json<T>` in the handler, call `validate_with_args(&context)` and answer a failure with [an error of your own](/guide/error-responses).
+- **`the trait bound T: Validate is not satisfied`, on a type with `#[validate(context = ..)]`.** Its rules need a value from your code, which an extractor cannot give. Take axum's `Json<T>` in the handler, call `validate_with_args(&context)`, a method of the trait `validator::ValidateArgs`, and answer a failure with [an error of your own](/guide/error-responses).
 
 ### Run it
 
-The example sends that body, prints the answer and exits:
+The example is in the repository. It sends that body, prints the answer and exits:
 
 ```bash
 cargo run -p axum-autodoc --example validator --features validator,test-client

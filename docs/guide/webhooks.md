@@ -11,7 +11,26 @@ It documents the request and does nothing else. It adds no route, and it does no
 
 ## Declare one
 
-**1. Write the payload as a type** that derives `Serialize` and `JsonSchema`. Its doc comments become the descriptions:
+The steps below make one program, with these crates and imports:
+
+```toml
+axum = "0.8"
+axum-autodoc = "0.4"
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+```
+
+```rust
+use axum::Json;
+use axum::http::StatusCode;
+use axum_autodoc::openapi::ParameterLocation;
+use axum_autodoc::{ApiRouter, Detail, OpenApi, OpenApiVersion, SecurityScheme, api};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+```
+
+**1. Write each payload as a type** that derives `Serialize` and `JsonSchema`. Its doc comments become the descriptions:
 
 ```rust
 /// Sent once for each order, after the payment is confirmed.
@@ -23,6 +42,13 @@ struct OrderPaid {
     /// The amount in the smallest unit of the currency.
     amount: u64,
 }
+
+#[derive(Serialize, JsonSchema)]
+struct OrderShipped {
+    event_id: String,
+    order_id: u32,
+    tracking_number: Option<String>,
+}
 ```
 
 **2. Say what every webhook of yours has in common.** This is a [`Detail`](/guide/route-details), the type you give to `.detail(..)` on a route:
@@ -32,7 +58,7 @@ fn signed(summary: &str) -> Detail {
     Detail::new()
         .summary(summary)
         .description(
-            "Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
+            "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
         )
         .security("signature")
         .response(204, "Received")
@@ -40,7 +66,24 @@ fn signed(summary: &str) -> Detail {
 }
 ```
 
-**3. Add it to the router** with the payload type, a name and the detail. `Detail::new()` is enough when you have nothing to say:
+**3. Add each one to the router** with the payload type, a name and the detail. `Detail::new()` is enough when you have nothing to say. The program has one route too, to show the two side by side:
+
+```rust
+#[derive(Deserialize, JsonSchema)]
+struct NewOrder {
+    /// What the customer bought.
+    item: String,
+}
+
+#[api(summary = "Place an order")]
+#[api(response(400, "The item is empty"))]
+async fn create_order(Json(order): Json<NewOrder>) -> Result<StatusCode, StatusCode> {
+    if order.item.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(StatusCode::CREATED)
+}
+```
 
 ```rust
 fn app(version: OpenApiVersion) -> ApiRouter {
@@ -73,13 +116,29 @@ fn app(version: OpenApiVersion) -> ApiRouter {
 }
 ```
 
-The document then has:
+**4. Serve it** as any other app:
+
+```rust
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let version = std::env::var("OPENAPI_VERSION").unwrap_or_else(|_| "3.2".to_string());
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".to_string());
+    let app = app(version.parse()?).try_finish(())?;
+    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await?;
+    eprintln!("docs at http://localhost:{port}/openapi");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+```
+
+The document then has this, and the same for `order.shipped`:
 
 ```json
 "webhooks": {
   "order.paid": {
     "post": {
       "summary": "An order was paid",
+      "description": "The `x-shop-event` header has the name of the event. Answer with a 2xx status within 10 seconds. Any other answer is sent again for 24 hours.",
       "tags": ["Orders"],
       "operationId": "orderPaid",
       "requestBody": {
@@ -98,7 +157,7 @@ The document then has:
 }
 ```
 
-That is [`examples/webhooks.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/webhooks.rs). Run it and open `http://localhost:3000/openapi`:
+That is [`examples/webhooks.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/webhooks.rs). To run it, clone the repository, then open `http://localhost:3000/openapi`:
 
 ```bash
 cargo run -p axum-autodoc --example webhooks
@@ -121,7 +180,7 @@ A `.detail(..)` right after `.webhook(..)` adds to it, as it does after a route.
 
 ### Signatures and other headers
 
-Describe a signature header as a [security scheme](/guide/auth#security-schemes), as `signature` above does: an API key in a header, whose description says how the value is made. Put it on each webhook with `.security("signature")`. There is no field for other headers, so name them in the description.
+Describe a signature header as a [security scheme](/guide/auth#security-schemes), as `signature` above does: an API key in a header, whose description says how the value is made. Put it on each webhook with `.security("signature")`. There is no field for other headers, so name them in the description, as `signed` does with `x-shop-event`.
 
 A webhook gets only the security you put on it. The empty requirement that marks a public route is not written on a webhook, and neither is the security of a `guard`.
 
@@ -135,7 +194,7 @@ A webhook gets only the security you put on it. The empty requirement that marks
 
 ## Send it
 
-Post a value of the same type, so the document and the request cannot differ. This function signs the body as the scheme above describes. It uses three more crates:
+Post a value of the same type, so the document and the request cannot differ. This function signs the body as the scheme above describes. It uses four more crates:
 
 ```toml
 hmac = "0.13"
@@ -179,11 +238,30 @@ async fn deliver<T: Serialize>(
 }
 ```
 
-Call it from a background task or a queue, not from the handler, so a slow receiver does not slow your API down. Build the client once with a timeout, as your description promises: `reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?`. The address comes from a user, so refuse private and local addresses before you post to it, or a user can make your service call machines inside your network.
+Build the client once, with the timeout your description promises, and call `deliver` for each address:
+
+<!-- unchecked -->
+```rust
+let client = reqwest::Client::builder()
+    .timeout(std::time::Duration::from_secs(10))
+    .build()?;
+let paid = OrderPaid {
+    event_id: "evt_1".to_string(),
+    order_id: 1,
+    amount: 4500,
+};
+let status = deliver(&client, address, secret, "order.paid", &paid).await?;
+```
+
+What is left is yours to build, because it depends on your service:
+
+- **Where it runs.** Call it from a background task or a queue, not from the handler, so a slow receiver does not slow your API down.
+- **Sending again.** `deliver` tries once. If your description promises more, keep the event until a `2xx` comes back or the time is up, and stop on a `410`.
+- **Where it may go.** The address comes from a user, so refuse private and local addresses before you post to it, or a user can make your service call machines inside your network.
 
 ## Receive it in TypeScript
 
-The generated client exports the payload types. It has no function for a webhook, because the receiver is called and does not call. Import the type in the server that receives it:
+The generated client, which your app serves at `/client.ts` and [`export_ts`](/guide/typescript-client) writes to a file, exports the payload types. It has no function for a webhook, because the receiver is called and does not call. Import the type in the server that receives it, where `body` is the text of the request:
 
 <!-- unchecked -->
 ```ts

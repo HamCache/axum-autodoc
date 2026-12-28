@@ -30,14 +30,23 @@ impl DocumentService {
             .into_iter()
             .filter(|endpoint| !self.config.exclusion.excludes(endpoint))
             .collect();
-        let mut ids = OperationIds::reserving(&kept);
         let mut used_tags: Vec<String> = Vec::new();
 
         let (webhooks, routes): (Vec<Endpoint>, Vec<Endpoint>) = kept
             .into_iter()
             .partition(|endpoint| endpoint.webhook.is_some());
-        for endpoint in routes.into_iter().chain(webhooks) {
-            let id = ids.assign(&endpoint);
+        let mut ids = OperationIds::reserving(&routes);
+        let mut named: Vec<(OperationId, Endpoint)> = routes
+            .into_iter()
+            .map(|endpoint| (ids.assign(&endpoint), endpoint))
+            .collect();
+        ids.reserve(&webhooks);
+        named.extend(
+            webhooks
+                .into_iter()
+                .map(|endpoint| (ids.assign(&endpoint), endpoint)),
+        );
+        for (id, endpoint) in named {
             let Endpoint {
                 method,
                 path,
@@ -48,7 +57,11 @@ impl DocumentService {
                 ..
             } = endpoint;
             operation.operation_id = Some(id.as_str().to_string());
-            apply_meta(&mut operation, meta, &id);
+            let summary = webhook.as_deref().map_or_else(
+                || id.summary(),
+                |name| OperationId::from_webhook(name).summary(),
+            );
+            apply_meta(&mut operation, meta, summary);
             for (name, scheme) in security_schemes {
                 document
                     .components
@@ -127,7 +140,7 @@ impl DocumentService {
     }
 }
 
-fn apply_meta(operation: &mut Operation, meta: EndpointMeta, id: &OperationId) {
+fn apply_meta(operation: &mut Operation, meta: EndpointMeta, default_summary: String) {
     let EndpointMeta {
         summary,
         description,
@@ -142,7 +155,7 @@ fn apply_meta(operation: &mut Operation, meta: EndpointMeta, id: &OperationId) {
         operation.summary = summary;
     }
     if operation.summary.is_none() {
-        operation.summary = Some(id.summary());
+        operation.summary = Some(default_summary);
     }
     if description.is_some() {
         operation.description = description;
@@ -244,14 +257,20 @@ struct OperationIds {
 
 impl OperationIds {
     fn reserving(endpoints: &[Endpoint]) -> Self {
-        let reserved = endpoints
-            .iter()
-            .filter_map(|e| e.meta.operation_id.as_deref().map(OperationId::custom))
-            .collect();
-        Self {
+        let mut ids = Self {
             used: HashSet::new(),
-            reserved,
-        }
+            reserved: HashSet::new(),
+        };
+        ids.reserve(endpoints);
+        ids
+    }
+
+    fn reserve(&mut self, endpoints: &[Endpoint]) {
+        self.reserved.extend(
+            endpoints
+                .iter()
+                .filter_map(|e| e.meta.operation_id.as_deref().map(OperationId::custom)),
+        );
     }
 
     fn is_free(&self, id: &OperationId, explicit: bool) -> bool {
