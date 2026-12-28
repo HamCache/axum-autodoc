@@ -12,6 +12,7 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 
 - `TestClient::check_bodies()`, behind the new `check-bodies` feature: `send` panics when a JSON response body does not match the schema documented for its status. It is off until you call it, and `test-client` alone compiles nothing new. [Testing](https://axum-autodoc.hamcache.work/guide/testing#check-the-bodies-too) says what is checked and what is not.
 - The module `axum_autodoc::with_validator`, behind the new `validator` feature: `Body`, `Query`, `Params`, `Headers`, `Cookies` and `Upload` for types that derive `Validate` from the `validator` crate, with the same answers and documentation as the garde ones. [Validation](https://axum-autodoc.hamcache.work/guide/validation#with-the-validator-crate) shows what each rule says and which ones the document has.
+- `ApiRouter::add_openapi(openapi, protect)` serves one more document of the same routes, with its own paths, filters, page, client, exports and protection, such as an internal reference beside a public one. See [More than one document](https://axum-autodoc.hamcache.work/guide/documentation-page#more-than-one-document).
 - `ApiRouter::webhook::<T>(name, detail)` documents a request your API sends, under `webhooks` in a 3.1 or 3.2 document, and the TypeScript client exports its payload type. `Document` has a `webhooks` field, and a name used twice is `FinishError::WebhookConflict`. See [Webhooks](https://axum-autodoc.hamcache.work/guide/webhooks).
 - `ApiKey<T>`, an extractor for an API key in a header, a query parameter or a cookie, with the trait `ApiKeyAuth` that names the key and checks it, `ApiKeyLocation`, `api_key_matches` for a comparison in constant time, and `axum_autodoc::error::ApiKeyRejection`. It documents its own security scheme and the `401`. [Authentication](https://axum-autodoc.hamcache.work/guide/auth#api-keys) has the steps.
 - `JwtKeys::from_jwks(&JwkSet)`: verify-only keys from the JWKS an identity provider publishes. The key is chosen by the token's `kid` and the algorithm comes from the key. A set it cannot use gives the new `axum_autodoc::error::InvalidJwks`. [Authentication](https://axum-autodoc.hamcache.work/guide/auth#keys-from-an-identity-provider) shows how to load the set and follow a key rotation.
@@ -21,6 +22,10 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 ### Deprecated
 
 - `ApiRouter::route_method(method, path, handler)`: use `.get(path, handler)` and its siblings, or `.route(path, routing::on(method.into(), handler))` when the method is a value at run time. It is removed in 0.5.0.
+
+### Changed
+
+- `FinishError::RouteConflict` reads "documentation route /openapi/json is also used by another route", because the other route can now be one of a second document. `finish` prints the same text.
 
 ### Removed
 

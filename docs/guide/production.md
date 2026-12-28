@@ -78,6 +78,7 @@ This is not `enabled(false)`. That one keeps the engine and turns the routes off
 | ----------------------------------------------- | ------------------------------------- |
 | docs on in development, off in production       | `enabled(cfg!(debug_assertions))` or a setting you read |
 | docs for staff only                             | `map_docs` with your login            |
+| public docs, and more for staff                 | a second document with `add_openapi` ([Documentation page](/guide/documentation-page#more-than-one-document)) |
 | no trace of the docs in the binary              | `AXUM_AUTODOC_ENABLED=false`          |
 | docs for everyone                               | nothing: this is the default          |
 
@@ -131,7 +132,7 @@ If you commit `openapi.json` and the client, a pull request shows the API change
 
 ## A short checklist
 
-- Decide the docs routes' audience: public, protected with `map_docs`, off with `enabled(false)` or compiled out.
+- Decide the docs routes' audience: public, protected with `map_docs`, split in two with `add_openapi`, off with `enabled(false)` or compiled out.
 - Keep the JWT secret out of the source and make it at least as long as the algorithm needs ([Authentication](/guide/auth)).
 - Self-host the page assets if your policy forbids a third-party script, and remember that a custom `.cdn(..)` has no integrity hash.
 - Export the client and the document in CI and fail the job on a diff.

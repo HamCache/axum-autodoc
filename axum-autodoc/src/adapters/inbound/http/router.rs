@@ -2,7 +2,7 @@ use super::config::{Detail, OpenApi, Transform};
 use super::context::{DocContext, describe_status};
 use super::handler::DocHandler;
 use super::routing::{ApiMethodRouter, MethodFilter, PendingEndpoint, on};
-use crate::adapters::outbound::{FsArtifactWriter, JsonSpecSerializer, Schemas};
+use crate::adapters::outbound::{Composition, FsArtifactWriter, JsonSpecSerializer, Schemas};
 use crate::application::{DocumentService, ExportClientError, PublishService};
 use crate::domain::{
     ClientRenderer, Document, Endpoint, EndpointMeta, Json, Method, Operation, RequestBody,
@@ -52,9 +52,10 @@ pub enum FinishError {
     /// An export (`export_ts` or `export_spec`) failed.
     #[error(transparent)]
     Export(#[from] ExportClientError),
-    /// A route of yours uses a docs route's path: the docs page, the spec path or the client.
-    /// `finish` serves your route and leaves the colliding docs route out.
-    #[error("route {path} is used by both the documentation and your routes")]
+    /// A docs route's path (the docs page, the spec path or the client) is used by a route of
+    /// yours, or by a document added before it with `add_openapi`. `finish` serves the other route
+    /// and leaves the colliding docs route out.
+    #[error("documentation route {path} is also used by another route")]
     RouteConflict {
         /// The docs route's path, the first one in conflict.
         path: String,
@@ -121,6 +122,17 @@ impl<S> std::fmt::Debug for DocsHook<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("DocsHook(..)")
     }
+}
+
+#[derive(Debug)]
+struct ExtraDocument<S> {
+    openapi: OpenApi,
+    hook: DocsHook<S>,
+}
+
+struct Published<S> {
+    routes: Vec<(String, MethodRouter<S>)>,
+    exported: Result<(), FinishError>,
 }
 
 struct TransformedSpec {
@@ -361,6 +373,7 @@ pub struct ApiRouter<S = ()> {
     pub(super) last: Vec<usize>,
     pub(super) served: Vec<Served>,
     openapi: OpenApi,
+    extra_documents: Vec<ExtraDocument<S>>,
     pub(super) scope: Scope,
 }
 
@@ -404,6 +417,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             last: Vec::new(),
             served: Vec::new(),
             openapi: OpenApi::default(),
+            extra_documents: Vec::new(),
             scope: Scope::default(),
         }
     }
@@ -412,6 +426,76 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     #[must_use]
     pub fn openapi(mut self, openapi: OpenApi) -> Self {
         self.openapi = openapi;
+        self
+    }
+
+    /// Serves one more document of the same routes, with its own paths, filters, page, client and
+    /// exports, for example an internal reference beside the public one. `protect` receives a
+    /// router holding only this document's routes, to put them behind a layer; return it as it is
+    /// to add nothing.
+    ///
+    /// Give `openapi` a `path` and a `client_path` of its own: a path another document or route
+    /// uses is a
+    /// [`FinishError::RouteConflict`](crate::error::FinishError::RouteConflict). Hide routes from
+    /// one document with `exclude_tags`, `exclude_paths` or `exclude_methods` on it; a route left
+    /// out takes the schemas only it uses with it. A [`model`](Self::model) is in every document.
+    ///
+    /// [`map_docs`](Self::map_docs) wraps the routes of every document, after `protect`.
+    /// [`document`](Self::document) returns the one from [`openapi`](Self::openapi). On a router
+    /// passed to [`nest`](Self::nest) or [`merge`](Self::merge) it is ignored, as `openapi(..)` is.
+    ///
+    /// ```
+    /// use axum::body::Body;
+    /// use axum::extract::Request;
+    /// use axum::http::StatusCode;
+    /// use axum::middleware::{self, Next};
+    /// use axum::response::{IntoResponse, Response};
+    /// use axum_autodoc::{ApiRouter, OpenApi};
+    /// use tower::ServiceExt;
+    ///
+    /// async fn staff_only(request: Request, next: Next) -> Response {
+    ///     if request.headers().contains_key("x-staff") {
+    ///         next.run(request).await
+    ///     } else {
+    ///         StatusCode::UNAUTHORIZED.into_response()
+    ///     }
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() -> Result<(), axum_autodoc::error::FinishError> {
+    /// let app: axum::Router = ApiRouter::new()
+    ///     .openapi(OpenApi::new().title("Public API").exclude_tags(["Internal"]))
+    ///     .add_openapi(
+    ///         OpenApi::new()
+    ///             .title("Internal API")
+    ///             .path("/internal/openapi")
+    ///             .client_path(Some("/internal/client.ts")),
+    ///         |docs| docs.layer(middleware::from_fn(staff_only)),
+    ///     )
+    ///     .try_finish(())?;
+    /// # #[cfg(not(autodoc_disabled))]
+    /// # {
+    ///
+    /// let status = async |path: &str| {
+    ///     let request = Request::get(path).body(Body::empty()).unwrap();
+    ///     app.clone().oneshot(request).await.unwrap().status()
+    /// };
+    /// assert_eq!(status("/openapi/json").await, StatusCode::OK);
+    /// assert_eq!(status("/internal/openapi/json").await, StatusCode::UNAUTHORIZED);
+    /// # }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn add_openapi(
+        mut self,
+        openapi: OpenApi,
+        protect: impl FnOnce(Router<S>) -> Router<S> + Send + 'static,
+    ) -> Self {
+        self.extra_documents.push(ExtraDocument {
+            openapi,
+            hook: DocsHook(Box::new(protect)),
+        });
         self
     }
 
@@ -1002,7 +1086,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Hands a router holding only the docs routes to `map` when the router is finished, for
-    /// example to put them behind a layer. Only the outermost router's hooks run.
+    /// example to put them behind a layer. The routes of every document added with
+    /// [`add_openapi`](Self::add_openapi) are among them. Only the outermost router's hooks run.
     ///
     /// ```
     /// use axum::body::Body;
@@ -1164,7 +1249,9 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self.overlay(webhooks, self.scope.tags(), Placement::Under);
     }
 
-    /// Assembles the document from the documented routes, without serving anything.
+    /// Assembles the document from the documented routes, without serving anything. It is the
+    /// document set with [`openapi`](Self::openapi), not one from
+    /// [`add_openapi`](Self::add_openapi).
     ///
     /// ```
     /// use axum::Json;
@@ -1179,6 +1266,32 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// assert!(document.paths["/users"].contains_key(&Method::Get));
     /// ```
     pub fn document(&self) -> Document {
+        assemble(&self.openapi, self.compose())
+    }
+
+    fn documents(&self, wanted: impl Fn(&OpenApi) -> bool) -> Vec<Option<Document>> {
+        let extra = self.extra_documents.iter().map(|extra| &extra.openapi);
+        let configs: Vec<&OpenApi> = std::iter::once(&self.openapi).chain(extra).collect();
+        let mut left = configs.iter().filter(|config| wanted(config)).count();
+        let mut composition = (left > 0).then(|| self.compose());
+        configs
+            .into_iter()
+            .map(|config| {
+                if !wanted(config) {
+                    return None;
+                }
+                left -= 1;
+                let composition = if left == 0 {
+                    composition.take()
+                } else {
+                    composition.clone()
+                };
+                composition.map(|composition| assemble(config, composition))
+            })
+            .collect()
+    }
+
+    fn compose(&self) -> Composition {
         #[cfg(all(test, feature = "ts"))]
         counters::DOCUMENTS.with(|count| count.set(count.get() + 1));
         let own = (
@@ -1210,11 +1323,7 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         for endpoint in &mut composition.endpoints {
             describe_new_responses(endpoint);
         }
-        DocumentService::new(self.openapi.document.clone()).assemble_with_models(
-            composition.endpoints,
-            composition.components,
-            &composition.pinned,
-        )
+        composition
     }
 
     /// Turns the router into the `axum::Router` to serve, with the docs routes added and `state`
@@ -1240,7 +1349,8 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///     .finish(AppState);
     /// ```
     pub fn finish(self, state: S) -> Router {
-        let (router, outcome) = self.build(state, None);
+        let documents = self.documents(|openapi| openapi.enabled);
+        let (router, outcome) = self.build(state, documents);
         if let Err(error) = outcome {
             eprintln!("axum-autodoc: {error}");
         }
@@ -1261,20 +1371,26 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// # Ok::<(), axum_autodoc::error::FinishError>(())
     /// ```
     pub fn try_finish(self, state: S) -> Result<Router, FinishError> {
-        let (router, outcome) = self.build(state, None);
+        let documents = self.documents(|openapi| openapi.enabled);
+        let (router, outcome) = self.build(state, documents);
         outcome.map(|()| router)
     }
 
     /// Finishes the router with `state` and returns a test client that calls it in memory and
-    /// checks each answer's status against the document.
+    /// checks each answer's status against the document, the first one that has the route when
+    /// there are several.
     #[cfg(feature = "test-client")]
     pub fn test_client(self, state: S) -> super::test_client::TestClient {
-        let document = self.document();
-        #[cfg(feature = "check-bodies")]
-        let components = super::body_check::component_schemas(&document);
-        let routes = document
-            .operations()
-            .map(|(path, method, operation)| {
+        let documents = self.documents(|_| true);
+        let mut seen = HashSet::new();
+        let mut routes = Vec::new();
+        for document in documents.iter().flatten() {
+            #[cfg(feature = "check-bodies")]
+            let components = super::body_check::component_schemas(document);
+            for (path, method, operation) in document.operations() {
+                if !seen.insert((path, method)) {
+                    continue;
+                }
                 let route = super::test_client::TestRoute::new(
                     method.as_str(),
                     path,
@@ -1285,65 +1401,21 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
                     &operation.responses,
                     &components,
                 ));
-                route
-            })
-            .collect();
-        let (app, outcome) = self.build(state, Some(document));
+                routes.push(route);
+            }
+        }
+        let (app, outcome) = self.build(state, documents);
         if let Err(error) = outcome {
             eprintln!("axum-autodoc: {error}");
         }
         super::test_client::TestClient::new(app, routes)
     }
 
-    fn build(self, state: S, document: Option<Document>) -> (Router, Result<(), FinishError>) {
-        if !self.openapi.enabled {
-            return (self.router.with_state(state), Ok(()));
-        }
-        let document = document.unwrap_or_else(|| self.document());
-        let mut serializer: Arc<dyn SpecSerializer> = Arc::new(JsonSpecSerializer);
-        if !self.openapi.transforms.is_empty() {
-            serializer = Arc::new(TransformedSpec {
-                inner: serializer,
-                transforms: self.openapi.transforms.clone(),
-            });
-        }
-        let publish = PublishService::new(
-            serializer,
-            self.openapi.provider.renderer(),
-            client_renderer(),
-            Arc::new(FsArtifactWriter),
-        );
-        let spec_path = self.openapi.resolved_spec_path();
-        let spec = match publish.spec(&document) {
-            Ok(spec) => spec,
-            Err(error) => return (self.router.with_state(state), Err(error.into())),
-        };
-
-        let exports = self.openapi.exports_enabled(cfg!(debug_assertions));
-        let exporting_client = exports && self.openapi.export_ts.is_some();
-        let client = (self.openapi.client_path.is_some() || exporting_client)
-            .then(|| publish.client(&document));
-
-        let mut docs = vec![(
-            spec_path.clone(),
-            static_text(spec.clone(), "application/json"),
-        )];
-        let embedded_spec = self.openapi.embed_spec.then_some(spec.as_str());
-        if let Some(page) =
-            publish.docs_page(&document, &self.openapi.path, &spec_path, embedded_spec)
-        {
-            docs.push((
-                self.openapi.path.clone(),
-                static_text(page, "text/html; charset=utf-8"),
-            ));
-        }
-        if let (Some(path), Some(Ok(client))) = (&self.openapi.client_path, &client) {
-            docs.push((
-                path.clone(),
-                static_text(client.clone(), "text/plain; charset=utf-8"),
-            ));
-        }
-
+    fn build(
+        self,
+        state: S,
+        documents: Vec<Option<Document>>,
+    ) -> (Router, Result<(), FinishError>) {
         let mut taken: HashSet<String> = self
             .endpoints
             .iter()
@@ -1351,42 +1423,132 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
             .map(|endpoint| endpoint.path.raw().to_string())
             .chain(self.served.iter().filter_map(Served::exact))
             .collect();
+        let mut unserializable = None;
         let mut conflict = repeated_webhook(&self.endpoints);
+        let mut exported = Ok(());
+        let mut published_any = false;
         let mut docs_router = Router::new();
-        for (path, route) in docs {
-            let nested = self.served.iter().any(|claim| claim.covers(&path));
-            if !nested && taken.insert(path.clone()) {
-                docs_router = docs_router.route(&path, route);
-            } else {
-                conflict.get_or_insert(FinishError::RouteConflict { path });
+
+        let main = std::iter::once((self.openapi, None));
+        let extra = self.extra_documents.into_iter();
+        let configs = main.chain(extra.map(|extra| (extra.openapi, Some(extra.hook))));
+        for ((openapi, hook), document) in configs.zip(documents) {
+            let Some(document) = document.filter(|_| openapi.enabled) else {
+                continue;
+            };
+            let published = match publish(&openapi, &document) {
+                Ok(published) => published,
+                Err(error) => {
+                    unserializable.get_or_insert(FinishError::from(error));
+                    continue;
+                }
+            };
+            published_any = true;
+            exported = exported.and(published.exported);
+            let mut own = Router::new();
+            let mut routed = false;
+            for (path, route) in published.routes {
+                let nested = self.served.iter().any(|claim| claim.covers(&path));
+                if !nested && taken.insert(path.clone()) {
+                    own = own.route(&path, route);
+                    routed = true;
+                } else {
+                    conflict.get_or_insert(FinishError::RouteConflict { path });
+                }
             }
+            if let Some(hook) = hook.filter(|_| routed) {
+                own = (hook.0)(own);
+            }
+            docs_router = docs_router.merge(own);
+        }
+        if !published_any {
+            return (
+                self.router.with_state(state),
+                unserializable.map_or(Ok(()), Err),
+            );
         }
         for hook in self.docs_hooks {
             docs_router = (hook.0)(docs_router);
         }
         let router = self.router.merge(docs_router);
-
-        let client_export = match (&self.openapi.export_ts, &client) {
-            (Some(target), Some(rendered)) if exports => rendered
-                .as_deref()
-                .map_err(|disabled| ExportClientError::from(disabled.clone()))
-                .and_then(|source| {
-                    publish
-                        .export(source, target)
-                        .map_err(ExportClientError::from)
-                })
-                .map_err(FinishError::from),
-            _ => Ok(()),
-        };
-        let spec_export = match &self.openapi.export_spec {
-            Some(target) if exports => publish
-                .export(&spec, target)
-                .map_err(|error| FinishError::from(ExportClientError::from(error))),
-            Some(_) | None => Ok(()),
-        };
-        let outcome = conflict.map_or_else(|| client_export.and(spec_export), Err);
+        let outcome = unserializable.or(conflict).map_or(exported, Err);
         (router.with_state(state), outcome)
     }
+}
+
+fn assemble(openapi: &OpenApi, composition: Composition) -> Document {
+    DocumentService::new(openapi.document.clone()).assemble_with_models(
+        composition.endpoints,
+        composition.components,
+        &composition.pinned,
+    )
+}
+
+fn publish<S: Clone + Send + Sync + 'static>(
+    openapi: &OpenApi,
+    document: &Document,
+) -> Result<Published<S>, SerializeError> {
+    let mut serializer: Arc<dyn SpecSerializer> = Arc::new(JsonSpecSerializer);
+    if !openapi.transforms.is_empty() {
+        serializer = Arc::new(TransformedSpec {
+            inner: serializer,
+            transforms: openapi.transforms.clone(),
+        });
+    }
+    let publish = PublishService::new(
+        serializer,
+        openapi.provider.renderer(),
+        client_renderer(),
+        Arc::new(FsArtifactWriter),
+    );
+    let spec_path = openapi.resolved_spec_path();
+    let spec = publish.spec(document)?;
+
+    let exports = openapi.exports_enabled(cfg!(debug_assertions));
+    let exporting_client = exports && openapi.export_ts.is_some();
+    let client =
+        (openapi.client_path.is_some() || exporting_client).then(|| publish.client(document));
+
+    let mut routes = vec![(
+        spec_path.clone(),
+        static_text(spec.clone(), "application/json"),
+    )];
+    let embedded_spec = openapi.embed_spec.then_some(spec.as_str());
+    if let Some(page) = publish.docs_page(document, &openapi.path, &spec_path, embedded_spec) {
+        routes.push((
+            openapi.path.clone(),
+            static_text(page, "text/html; charset=utf-8"),
+        ));
+    }
+    if let (Some(path), Some(Ok(client))) = (&openapi.client_path, &client) {
+        routes.push((
+            path.clone(),
+            static_text(client.clone(), "text/plain; charset=utf-8"),
+        ));
+    }
+
+    let client_export = match (&openapi.export_ts, &client) {
+        (Some(target), Some(rendered)) if exports => rendered
+            .as_deref()
+            .map_err(|disabled| ExportClientError::from(disabled.clone()))
+            .and_then(|source| {
+                publish
+                    .export(source, target)
+                    .map_err(ExportClientError::from)
+            })
+            .map_err(FinishError::from),
+        _ => Ok(()),
+    };
+    let spec_export = match &openapi.export_spec {
+        Some(target) if exports => publish
+            .export(&spec, target)
+            .map_err(|error| FinishError::from(ExportClientError::from(error))),
+        Some(_) | None => Ok(()),
+    };
+    Ok(Published {
+        routes,
+        exported: client_export.and(spec_export),
+    })
 }
 
 fn repeated_webhook(endpoints: &[Endpoint]) -> Option<FinishError> {

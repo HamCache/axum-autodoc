@@ -86,7 +86,7 @@ The words the guide, the API documentation and the error messages use, each with
 
 **OpenApi configuration**: The `OpenApi` value passed to `ApiRouter::openapi(..)`: the document's info, servers, tags and extensions, the docs routes' paths, the provider, exclusions, exports and the run-time `enabled` switch. [Read more](/guide/documentation-page).
 
-**Docs routes**: The three routes `finish` adds: the docs page, the spec path and the client. [Read more](/guide/documentation-page#routes).
+**Docs routes**: The three routes `finish` adds for each document: the docs page, the spec path and the client. [Read more](/guide/documentation-page#routes).
 
 **Docs page**: The interactive HTML reference at `path` (default `/openapi`), drawn by the provider; it loads the document from the spec path or holds it inline with `embed_spec(true)`. [Read more](/guide/documentation-page#scalar-or-swagger-ui).
 

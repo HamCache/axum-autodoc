@@ -20,7 +20,7 @@ use tower_service::Service;
 #[non_exhaustive]
 pub enum FinishError {
     /// A route of yours uses a docs route's path; never returned in the disabled build.
-    #[error("route {path} is used by both the documentation and your routes")]
+    #[error("documentation route {path} is also used by another route")]
     RouteConflict {
         /// The docs route's path, the first one in conflict.
         path: String,
@@ -77,6 +77,16 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     /// Takes the `OpenApi` configuration and ignores it.
     #[must_use]
     pub fn openapi(self, _openapi: OpenApi) -> Self {
+        self
+    }
+
+    /// Takes another document's configuration and ignores it, as there are no docs routes.
+    #[must_use]
+    pub fn add_openapi(
+        self,
+        _openapi: OpenApi,
+        _protect: impl FnOnce(Router<S>) -> Router<S> + Send + 'static,
+    ) -> Self {
         self
     }
 

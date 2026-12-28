@@ -247,7 +247,7 @@ axum-autodoc uses schemars 1. A `JsonSchema` derive from another major version o
 This is not a compile error. `finish` prints it to stderr when the server starts, and serves your route without the colliding docs route:
 
 ```text
-axum-autodoc: route /openapi/json is used by both the documentation and your routes
+axum-autodoc: documentation route /openapi/json is also used by another route
 ```
 
 With `try_finish`, the same condition is `FinishError::RouteConflict { path }`, so the build or the test can fail on it:

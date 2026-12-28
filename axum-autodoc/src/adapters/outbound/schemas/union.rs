@@ -4,7 +4,7 @@ use crate::domain::{Endpoint, EndpointMeta, Json, component_name};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Composition {
     pub endpoints: Vec<Endpoint>,
     pub components: BTreeMap<String, Json>,
@@ -13,7 +13,7 @@ pub struct Composition {
     namespaces: Vec<Namespace>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Namespace {
     registry: SchemaRegistry,
     mapping: BTreeMap<String, String>,

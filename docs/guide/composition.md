@@ -38,7 +38,7 @@ Each route documents as it would in a single router written with [`group`](/guid
 - A nested route documents under the prefix: `/` of the router nested at `/v1/users` is `/v1/users`, with no trailing slash.
 - `merge` does not add a prefix, as in axum, even when it is called inside a `group`.
 - The outer router's current `tag` and `guard` apply to every nested and merged route, as they do inside a `group`.
-- The outer router's `OpenApi` configuration wins. Call `.openapi(..)` on the outermost router only: the `openapi(..)` and `map_docs(..)` of a nested or merged router are ignored, while its own routes keep its `schema_settings`.
+- The outer router's `OpenApi` configuration wins. Call `.openapi(..)` on the outermost router only: the `openapi(..)`, `add_openapi(..)` and `map_docs(..)` of a nested or merged router are ignored, while its own routes keep its `schema_settings`.
 - A `guard` or group scope that adds a body schema resolves on the routes `nest` and `merge` absorb and on the routes added after them. Its body and a `.detail(..)` right after `nest` or `merge` are generated under the outer router's `schema_settings` and share their component with the outer router's own routes: an outer `Problem` the outer router already uses before the nest or merge (a guard's body, or an earlier route) stays `Problem` beside an inner router's different `Problem`; otherwise the router that defines it first keeps the name, as for any two routers.
 - `.detail(..)` right after `nest(..)` or `merge(..)` applies to every route they absorbed, and after a `group` that contains a nest it covers the whole group.
 - `route_service` and `nest_service` inside a `group` take the group prefix; outside one a missing leading slash is added, as `route` does.

@@ -1,6 +1,6 @@
 ---
 title: "axum-autodoc examples: run commands, ports and what each one shows"
-description: "An index of the nineteen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
+description: "An index of the twenty runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
 ---
 
 # Examples
@@ -29,6 +29,7 @@ cargo run -p axum-autodoc --example hello
 | `mounted`      | `cargo run -p axum-autodoc --example mounted`                                    | 3009  | an API nested under `/api` in a plain axum router; its docs page is at `/api/openapi` |
 | `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
 | `webhooks`     | `cargo run -p axum-autodoc --example webhooks`                                   | 3000  | two webhooks with a signature and the answers they expect, next to a route; `PORT` and `OPENAPI_VERSION` set the port and the version |
+| `multiple_documents` | `STAFF_PASSWORD=dev cargo run -p axum-autodoc --example multiple_documents --features extra` | 3011  | a public document and an internal one behind a login, each with its own page and client |
 | `api_key`      | `cargo run -p axum-autodoc --example api_key --features test-client`                | none  | API keys in a header: one key from the configuration, one key per customer and an optional key, each called with a right, a wrong and no key |
 | `jwks`         | `JWT_KEYS=axum-autodoc/tests/keys cargo run -p axum-autodoc --example jwks --features jwt,test-client` | none  | a service that takes its keys from an identity provider's JWKS and follows a key rotation without a restart; it prints the keys before and after and exits |
 | `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |

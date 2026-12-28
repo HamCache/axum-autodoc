@@ -1,0 +1,453 @@
+{
+  "documented.a_nested_or_merged_routers_documents_are_ignored.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.a_nested_or_merged_routers_documents_are_ignored.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/v1/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.a_shared_path_is_a_route_conflict.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.a_shared_path_is_a_route_conflict.served.1": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.a_shared_path_is_a_route_conflict.served.2": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.document_is_the_main_one.document.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.exports_transforms_and_versions_are_each_documents_own.served.0": {
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "openapi": "3.2.0",
+    "paths": {
+      "/products": {
+        "get": {
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              },
+              "description": "OK"
+            }
+          },
+          "summary": "Products"
+        }
+      }
+    },
+    "x-audience": "public"
+  },
+  "documented.map_docs_wraps_every_document_and_the_closure_only_its_own.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.one_document_switched_off_leaves_the_other_on.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "documented.the_public_document_says_nothing_about_the_internal_routes.served.0": {
+    "openapi": "3.2.0",
+    "info": {
+      "title": "Public API",
+      "version": "1.0.0"
+    },
+    "paths": {
+      "/products": {
+        "get": {
+          "summary": "Products",
+          "operationId": "products",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "items": {
+                      "$ref": "#/components/schemas/Product"
+                    },
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Product": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  }
+}

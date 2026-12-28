@@ -349,6 +349,8 @@ jobs:
           cargo check -p axum-autodoc --example event_stream --no-default-features --features macros,sse
           cargo check -p axum-autodoc --example websocket --no-default-features --features macros,ws
           cargo check -p axum-autodoc --example upload --no-default-features --features macros,multipart
+          cargo check -p axum-autodoc --example webhooks --no-default-features --features macros
+          cargo check -p axum-autodoc --example multiple_documents --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example typed_paths --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example responses --no-default-features --features macros,extra
           cargo check -p axum-autodoc --example errors --no-default-features --features macros

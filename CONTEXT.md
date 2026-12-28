@@ -142,7 +142,7 @@ The `OpenApi` value passed to `ApiRouter::openapi(..)`: the document's info, ser
 _Avoid_: config, settings
 
 **Docs routes**:
-The three routes `finish` adds: the docs page, the spec path and the client.
+The three routes `finish` adds for each document: the docs page, the spec path and the client.
 _Avoid_: openapi routes, internal routes, documentation routes
 
 **Docs page**:

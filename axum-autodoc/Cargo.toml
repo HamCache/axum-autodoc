@@ -150,5 +150,10 @@ name = "webhooks"
 path = "examples/webhooks.rs"
 required-features = ["macros"]
 
+[[example]]
+name = "multiple_documents"
+path = "examples/multiple_documents.rs"
+required-features = ["macros", "extra"]
+
 [lints]
 workspace = true

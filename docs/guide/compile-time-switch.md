@@ -39,7 +39,7 @@ With `false`, these are not compiled:
 
 Your code compiles unchanged:
 
-- every builder is still there and does nothing: `OpenApi` (`transform`, `export_spec` and the rest), `Detail`, `nest`, `merge`, `model`, `webhook`, `schema_settings`, `map_docs`, the `routing` method routers, `Provider::custom`, `#[api]` options, `#[api_impl]` and `Documented`, with `DocError`, `#[derive(DocError)]` and `DocContext`,
+- every builder is still there and does nothing: `OpenApi` (`transform`, `export_spec` and the rest), `Detail`, `nest`, `merge`, `model`, `webhook`, `schema_settings`, `map_docs`, `add_openapi`, the `routing` method routers, `Provider::custom`, `#[api]` options, `#[api_impl]` and `Documented`, with `DocError`, `#[derive(DocError)]` and `DocContext`,
 - `nest`, `merge` and the method routers still route; services, fallbacks and layers pass straight to axum as always,
 - `ScalarRenderer` and `SwaggerRenderer` are the same types as with docs on (same builders and public fields, `DocsRenderer`), so `Provider::custom(..)` and a renderer wrapping one compile in both builds,
 - `Body`, `Query` and `Params` still validate,

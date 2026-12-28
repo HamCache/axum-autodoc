@@ -115,6 +115,99 @@ async fn health() -> &'static str {
 }
 ```
 
+## More than one document
+
+One app can serve several documents of the same routes, such as a public reference and an internal one. `openapi(..)` sets the main document, and each `add_openapi(..)` adds another with an `OpenApi` of its own and a closure that protects it. It needs axum-autodoc 0.4.
+
+**1. Mark the internal routes.** A tag is the simplest: put `.tag("Internal")` on a group, or `.nest(..)` them under a prefix you can name in `exclude_paths`.
+
+**2. Leave them out of the public document** with `exclude_tags`, and add a second document that keeps them. The second needs a `path` and a `client_path` of its own; its JSON is at `{path}/json`:
+
+```rust
+fn app(password: StaffPassword) -> Result<axum::Router, FinishError> {
+    ApiRouter::new()
+        .openapi(OpenApi::new().title("Shop API").exclude_tags(["Internal"]))
+        .add_openapi(
+            OpenApi::new()
+                .title("Shop API, internal")
+                .path("/internal/openapi")
+                .client_path(Some("/internal/client.ts")),
+            |docs| docs.layer(from_fn_with_state(password, staff_only)),
+        )
+        .get("/products", list_products)
+        .group("/margins", |margins| {
+            margins.tag("Internal").get("/", list_margins)
+        })
+        .try_finish(())
+}
+```
+
+**3. Write the check for the closure.** It receives a router that holds only the routes of this document. This one asks for a user name and a password, which a browser can send, so people can open the page:
+
+```rust
+#[derive(Clone)]
+struct StaffPassword(String);
+
+async fn staff_only(
+    State(password): State<StaffPassword>,
+    login: Option<TypedHeader<Authorization<Basic>>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let is_staff = login.is_some_and(|TypedHeader(Authorization(login))| {
+        login.username() == "staff" && api_key_matches(login.password(), &password.0)
+    });
+    if is_staff {
+        next.run(request).await
+    } else {
+        let ask = [(WWW_AUTHENTICATE, "Basic realm=\"internal docs\"")];
+        (StatusCode::UNAUTHORIZED, ask).into_response()
+    }
+}
+```
+
+The imports are:
+
+```rust
+use axum::Json;
+use axum::extract::{Request, State};
+use axum::http::StatusCode;
+use axum::http::header::WWW_AUTHENTICATE;
+use axum::middleware::{Next, from_fn_with_state};
+use axum::response::{IntoResponse, Response};
+use axum_autodoc::error::FinishError;
+use axum_autodoc::{ApiRouter, OpenApi, api, api_key_matches};
+use axum_extra::TypedHeader;
+use axum_extra::headers::Authorization;
+use axum_extra::headers::authorization::Basic;
+```
+
+`TypedHeader` is in the `axum-extra` crate, with its `typed-header` feature: `axum-extra = { version = "0.12", features = ["typed-header"] }`.
+
+The app now serves:
+
+| Path | Who | Lists |
+| ---- | --- | ----- |
+| `/openapi`, `/openapi/json`, `/client.ts` | everyone | `/products` |
+| `/internal/openapi`, `/internal/openapi/json`, `/internal/client.ts` | `staff` with the password | `/products` and `/margins` |
+
+This is [`examples/multiple_documents.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/multiple_documents.rs):
+
+```bash
+STAFF_PASSWORD=dev cargo run -p axum-autodoc --example multiple_documents --features extra
+```
+
+### What is shared and what is not
+
+- **Documents hide routes, they do not protect them.** `/margins` still answers everyone in the example. Put your login on the route too, with [`Auth`](/guide/auth) or a layer.
+- **Everything on `OpenApi` is per document**: title, servers, tags, security schemes, OpenAPI version, page, filters, transforms, exports and `enabled`. `enabled(false)` on one leaves the others on. Give each export a file of its own.
+- **A route left out takes its schemas with it**, and its tag, so the public document and client do not name `Margin`. The exception is a type published with [`model::<T>()`](/guide/composition#models): it is in every document, so do not publish an internal type that way.
+- **`#[api(hide)]` and `.hide()` hide from every document.** Use a tag for a route that one of them should show.
+- **`map_docs` wraps all documents**, after the closure of each. An app that protects its docs with `map_docs` therefore protects the ones it adds later. To have one public and one protected, protect the second in its closure, as above, and leave `map_docs` out.
+- **Each path is used once.** When two documents share a path, the first keeps it and `try_finish` returns `FinishError::RouteConflict { path }`. A second document with no `client_path` meets the first at `/client.ts`; set another path, or `.client_path(None)`.
+- **`document()` returns the main document**, and `typescript_client(&document)` the client of the document you give it. The [test client](/guide/testing) checks each route against the first document that has it, so internal routes are checked too.
+- **`add_openapi` on a router you pass to `nest` or `merge` is ignored**, as `openapi` is. Call it on the outermost router.
+
 ## Scalar or Swagger UI
 
 Scalar is the default, pinned to `@scalar/api-reference` 1.79.0. Swagger UI uses `swagger-ui-dist` 5.35.0. Both versions are pinned so a new CDN release cannot break your page.
@@ -197,7 +290,7 @@ With a transform, the served and exported keys come out in alphabetical order, b
 
 ## Protect the docs routes
 
-The docs routes are public unless you protect them. [Production](/guide/production) puts the choices together: `.enabled(false)`, `map_docs`, and the compile-time switch. `map_docs` layers only the docs page, the spec and the client, which are added after your own routes, so a layer on the app would have to wrap everything. It receives a router holding just those three routes, which is then merged into the app:
+The docs routes are public unless you protect them. [Production](/guide/production) puts the choices together: `.enabled(false)`, `map_docs`, and the compile-time switch. `map_docs` layers only the docs page, the spec and the client, which are added after your own routes, so a layer on the app would have to wrap everything. It receives a router holding just those three routes, and those of every document you [added](#more-than-one-document), which is then merged into the app:
 
 ```rust
 fn protect_docs<S: Clone + Send + Sync + 'static>(router: ApiRouter<S>) -> ApiRouter<S> {
