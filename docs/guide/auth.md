@@ -240,7 +240,7 @@ These keys are skipped, and the rest of the set is used:
 - a key whose `use` is something other than `sig`, or whose `key_ops` does not list `verify` (a key that leaves both out is kept),
 - an unknown type or `alg` (also `Ed25519` as an `alg`: only its older name `EdDSA` is supported), or a curve other than P-256, P-384 and Ed25519,
 - a key whose `alg` does not fit it, such as `HS256` or `RSA-OAEP` on an RSA key,
-- an RSA key shorter than 2048 or longer than 8192 bits,
+- an RSA key shorter than 2048 or longer than 8192 bits, with an even modulus, or with an exponent that is even, 1 or longer than 33 bits,
 - a key that lacks a member, does not decode or is not a point on its curve.
 
 To see what was kept, print the keys, with `println!("{:?}", jwt.current())` in the code above. The output has each `kid` and algorithm and no key material:
@@ -476,7 +476,12 @@ async fn report(ApiKey(_partner): ApiKey<Partner>) -> &'static str {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         partner: PartnerKey(std::env::var("PARTNER_KEY")?),
-        customers: CustomerKeys(Arc::new(RwLock::new(HashMap::new()))),
+        customers: CustomerKeys(Arc::new(RwLock::new(HashMap::from([(
+            Sha256::digest(std::env::var("ANN_KEY")?).into(),
+            Customer {
+                name: "Ann".to_string(),
+            },
+        )])))),
     };
     let app = ApiRouter::new()
         .get("/report", report)
@@ -489,10 +494,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`customers`, `/me` and `/prices` belong to the next two sections; leave them out if you have one key only. Start the service with `PARTNER_KEY=partner-secret cargo run` and call it:
+`customers`, `/me` and `/prices` belong to the next two sections. If you have one key only, leave them out, with the `sha2`, `HashMap`, `Arc` and `RwLock` imports. Start the service with a key for each caller, then call it. For a real key, use a long random text, such as the output of `openssl rand -hex 32`:
+
+```sh
+PARTNER_KEY=partner-secret ANN_KEY=ann-secret cargo run
+```
 
 ```sh
 curl -H 'x-api-key: partner-secret' http://localhost:3000/report
+curl -H 'x-customer-key: ann-secret' http://localhost:3000/me
 ```
 
 ### One key per customer
@@ -531,7 +541,21 @@ impl FromRef<AppState> for CustomerKeys {
 }
 ```
 
-`CustomerKeys` is a map in memory here, filled when you create a key: `keys.0.write()`, then `insert(Sha256::digest(&new_key).into(), customer)`. With a database, make `State` your connection pool and query by the hash in `verify`, which is `async`. When the store fails, return an error status through `?`, as above, so an outage does not look like a wrong key.
+`CustomerKeys` is a map in memory here, and `main` above puts one customer in it. A route that creates a customer adds the key to the same map, shows the key to the customer once and forgets it:
+
+<!-- unchecked -->
+```rust
+fn add_customer(keys: &CustomerKeys, key: &str, customer: Customer) -> Result<(), StatusCode> {
+    let mut keys = keys
+        .0
+        .write()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    keys.insert(Sha256::digest(key).into(), customer);
+    Ok(())
+}
+```
+
+With a database, make `State` your connection pool and query by the hash in `verify`, which is `async`. When the store fails, return an error status through `?`, as above, so an outage does not look like a wrong key.
 
 The crate cannot see which errors `verify` returns, so document that status on the route:
 
@@ -560,7 +584,7 @@ async fn prices(customer: Option<ApiKey<Customer>>) -> String {
 | ------- | :---------: | :-----------------: |
 | a key `verify` accepts | the caller | `Some(caller)` |
 | no key | `401` missing credentials | `None` |
-| a wrong or empty key, or a header that is not text | `401` invalid API key | `401` invalid API key |
+| a wrong or empty key, or one that is not text | `401` invalid API key | `401` invalid API key |
 | `verify` returns `Err` | that answer | that answer |
 
 When a request carries the key twice, the first one counts. `verify` is never called with an empty key.

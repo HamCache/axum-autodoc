@@ -100,7 +100,7 @@ pub struct RequestIssue {
 /// # }
 /// ```
 ///
-/// A failed garde rule is the same body with `"error": "validation"` and one issue per rule:
+/// A failed validation rule is the same body with `"error": "validation"` and one issue per rule:
 ///
 /// ```json
 /// { "error": "validation", "issues": [{ "path": "email", "message": "not a valid email" }] }

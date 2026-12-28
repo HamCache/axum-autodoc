@@ -62,7 +62,7 @@ cd docs && bun install && bun run check:snippets && bun run build
 - **Vocabulary.** [`CONTEXT.md`](CONTEXT.md) defines the terms used in the code and docs (documented route, hidden route, excluded route, ...). Please use them in names, comments and docs.
 - **Changelog.** Add a line under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) for anything a user would notice.
 - **MSRV.** Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. CI checks the minimum, so avoid newer language or library features.
-- **Public API.** Only the root items and the `openapi`, `routing` and `error` modules are public. If your change adds to them, say so in the pull request.
+- **Public API.** Only the root items and the `openapi`, `routing`, `error` and `with_validator` modules are public. If your change adds to them, say so in the pull request.
 
 ## License
 

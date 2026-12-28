@@ -276,6 +276,8 @@ fn the_document_has_the_rules_json_schema_can_say() {
         email: String,
         #[validate(url)]
         url: String,
+        #[validate(ip)]
+        ip: String,
         #[validate(contains(pattern = "a-b"))]
         contains: String,
         #[validate(does_not_contain(pattern = "a-b"))]
@@ -312,6 +314,7 @@ fn the_document_has_the_rules_json_schema_can_say() {
         fields["email"],
         json!({ "type": "string", "format": "email" })
     );
+    assert_eq!(fields["ip"], json!({ "type": "string", "format": "ip" }));
     assert_eq!(fields["url"], json!({ "type": "string", "format": "uri" }));
     assert_eq!(
         fields["contains"],

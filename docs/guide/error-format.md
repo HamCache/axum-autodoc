@@ -30,7 +30,7 @@ axum's own extractors (`Json`, `Form`, `Path`, `Query`, `String`, `Bytes`) answe
 | Field              | Type             | Meaning                                                              |
 | ------------------ | ---------------- | -------------------------------------------------------------------- |
 | `error`            | string           | the kind, one of the values below; decides the status                |
-| `issues`           | array            | every failure found, one entry each                                  |
+| `issues`           | array            | the failures found, one entry each                                   |
 | `issues[].path`    | string           | where the failure is, such as `address.city` or `addresses[0].city`; empty when the whole request failed |
 | `issues[].message` | string           | what failed, in words                                                |
 
@@ -40,7 +40,7 @@ A client can switch on `error` and show the `issues`; a `message` is text for a 
 
 | `error`                  | Status | When                                                              |
 | ------------------------ | :----: | ----------------------------------------------------------------- |
-| `validation`             | `400`  | the value parsed, and a garde or validator rule failed; one issue for each rule |
+| `validation`             | `400`  | the value parsed, and a garde or validator rule failed; one issue for each rule that did |
 | `malformed`              | `400`  | a part of the request could not be read: bad JSON, a missing field, a non-number in a number, a header that is not text |
 | `unsupported_media_type` | `415`  | the body's `Content-Type` is not the one the extractor reads        |
 | `payload_too_large`      | `413`  | the body is over the size limit                                     |

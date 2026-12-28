@@ -185,7 +185,6 @@ pub struct Cookies<T>(pub T);
 ///
 /// let app: axum::Router = ApiRouter::new().post("/avatars", upload).finish(());
 /// ```
-#[cfg(feature = "multipart")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Upload<T>(pub T);
 

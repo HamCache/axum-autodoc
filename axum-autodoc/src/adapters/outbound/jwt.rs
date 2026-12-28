@@ -421,7 +421,7 @@ impl JwtKeys {
     /// - A `kid` that names no key is refused. A token without a `kid` is checked only when the set has one usable key.
     /// - A key without an `alg` is given one: RS256 for RSA, ES256 or ES384 by the curve, `EdDSA` for Ed25519.
     ///
-    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, an RSA key shorter than 2048 bits, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
+    /// A key that cannot check a signature is skipped: a symmetric one, one whose `use` is not `sig` or whose `key_ops` lacks `verify`, an unknown type, curve or `alg`, an `alg` that does not fit the key, an RSA key outside 2048 to 8192 bits or with an unusable modulus or exponent, and one that is malformed. `{keys:?}` lists the `kid` and algorithm of the keys that were kept.
     ///
     /// ```
     /// use axum_autodoc::JwtKeys;

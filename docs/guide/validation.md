@@ -148,6 +148,7 @@ axum = "0.8"
 axum-autodoc = { version = "0.4", features = ["validator"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
 validator = { version = "0.21", features = ["derive"] }
 ```
 
@@ -207,16 +208,35 @@ async fn create_user(Query(options): Query<Options>, Body(user): Body<NewUser>) 
 }
 ```
 
+Add the route and serve it as any other:
+
+```rust
+fn app() -> ApiRouter {
+    ApiRouter::new().post("/users", create_user)
+}
+```
+
+<!-- unchecked -->
+```rust
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
+    axum::serve(listener, app().try_finish(())?).await?;
+    Ok(())
+}
+```
+
 `Body`, `Query`, `Params`, `Headers` and `Cookies` are there, and `Upload` when the `multipart` feature is on too. `multipart` turns on `garde`, so an app that takes uploads compiles both libraries. They read a request, answer a failure and write the document exactly as the ones above, so everything else on this page holds for them. An app can use both sets, even in one handler.
 
-To move handlers that check by hand, replace `Json<T>` and the `payload.validate()` call with `Body<T>`.
+To move a handler that checks by hand, replace `Json<T>` and the `payload.validate()` call with `Body<T>`, and derive `JsonSchema` on the type. Your callers will see one change: a body with a missing or mistyped field gets a `400` with this crate's JSON body, where axum's `Json<T>` answers a `422` in plain text.
 
 ### What a failed rule says
 
 This body breaks four rules:
 
-```json
-{ "name": "", "email": "ann", "login": "admin", "addresses": [{ "city": "Trang" }, { "city": "" }] }
+```sh
+curl -H 'content-type: application/json' http://localhost:3000/users \
+  -d '{ "name": "", "email": "ann", "login": "admin", "addresses": [{ "city": "Trang" }, { "city": "" }] }'
 ```
 
 The answer is `400` with one issue for each, sorted by field:
@@ -233,9 +253,14 @@ The answer is `400` with one issue for each, sorted by field:
 }
 ```
 
-- **`path`** is the Rust name of the field, also when serde renames it. A rule on the whole struct, `#[validate(schema(..))]`, has the path of that struct, which is empty for the body itself.
-- **`message`** is the `message` of the rule. validator has no text of its own, so without a `message` you get the name of the rule with its limits, and for a custom function the code you gave to `ValidationError::new`. Write a `message` for every rule a person will read.
+- **`path`** is the Rust name of the field, also when serde renames it. A rule on the whole struct, `#[validate(schema(..))]`, has the path of that struct, which is empty for the body itself. In a `nested` map the number is the position of the entry and not its key, as in `prices[0].amount`, because that is all validator reports.
+- **`message`** is the `message` of the rule. validator has no text of its own, so without a `message` you get the name of the rule, or its `code` when you set one, followed by its limits. For a custom function it is the code you gave to `ValidationError::new`. Write a `message` for every rule a person will read. `required` is the exception: schemars does not compile `required(message = "..")`, so its message is always `required`.
 - The value that was sent is never in the answer, so a password that is too short does not end up in a log. Your own `message` is sent as you wrote it.
+
+validator does not run every rule each time, so a caller can fix one issue and then meet another:
+
+- A `schema(..)` rule runs only when every field passed. To run it always, write `#[validate(schema(function = "..", skip_on_field_errors = false))]`.
+- When a list fails its own `length`, its `nested` elements are not checked.
 
 ### Which rules the document shows
 
@@ -243,14 +268,51 @@ The answer is `400` with one issue for each, sorted by field:
 | ---- | ------------- |
 | `length(min, max, equal)` | `minLength` and `maxLength`, or `minItems` and `maxItems` on a list |
 | `range(min, max)` | `minimum` and `maximum` |
-| `email`, `url` | `format: email`, `format: uri` |
+| `email`, `url`, `ip` | `format: email`, `format: uri`, `format: ip` |
 | `contains(pattern)`, `regex(path)` | `pattern` |
 | `required` | the field is required and not nullable |
-| `range(exclusive_min, exclusive_max)`, `does_not_contain`, `must_match`, `custom`, `schema`, `ip`, `credit_card`, `non_control_character` | nothing: the rule runs, but clients do not see it. Say it in the field's doc comment, which becomes its description |
+| `range(exclusive_min, exclusive_max)`, `does_not_contain`, `must_match`, `custom`, `schema`, `credit_card`, `non_control_character` | nothing: the rule runs, but clients do not see it. Say it in the field's doc comment, which becomes its description |
 
-A rule with arguments (`custom(function = "..", use_context)`) needs a value at the call, which an extractor cannot give. Such a type does not implement `Validate`, so it does not compile here: call its `validate_with_args` in the handler.
+`credit_card` needs validator's `card` feature. `regex` takes a static, and the [`regex`](https://docs.rs/regex) crate:
 
-Run the example, which sends that body and prints the answer:
+<!-- unchecked -->
+```rust
+static SLUG: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z-]+$").unwrap());
+
+#[derive(Deserialize, Validate, JsonSchema)]
+struct NewPost {
+    #[validate(regex(path = *SLUG))]
+    slug: String,
+}
+```
+
+### When it does not compile
+
+- **`the trait bound Address: Serialize is not satisfied`.** validator keeps a copy of the value that failed, so a rule on a field needs a field type that serializes. Add `Serialize` to the derives of `Address` before you write `length(max = 5)` on a `Vec<Address>`, or `custom` or `required` on an `Address`. `nested` alone does not need it.
+- **The same error for `File`.** A `File` does not serialize, so no rule can sit on a `File`, `Option<File>` or `Vec<File>` in `Upload<T>`. Check it in a function for the whole struct, where the message is yours:
+
+  <!-- unchecked -->
+  ```rust
+  #[derive(Deserialize, Validate, JsonSchema)]
+  #[validate(schema(function = "one_to_three_photos"))]
+  struct Gallery {
+      #[serde(default)]
+      photos: Vec<File>,
+  }
+
+  fn one_to_three_photos(gallery: &Gallery) -> Result<(), ValidationError> {
+      if (1..=3).contains(&gallery.photos.len()) {
+          return Ok(());
+      }
+      Err(ValidationError::new("photos").with_message("send one to three photos".into()))
+  }
+  ```
+
+- **`the trait bound T: Validate is not satisfied`, on a type with `#[validate(context = ..)]`.** Its rules need a value from your code, which an extractor cannot give. Take axum's `Json<T>` in the handler, call `validate_with_args(&context)` and answer a failure with [an error of your own](/guide/error-responses).
+
+### Run it
+
+The example sends that body, prints the answer and exits:
 
 ```bash
 cargo run -p axum-autodoc --example validator --features validator,test-client
