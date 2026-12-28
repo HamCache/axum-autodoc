@@ -32,6 +32,7 @@ If every target and feature of your code builds on 0.3.6 with no deprecation war
 ### Fixed
 
 - A layer given to `map_docs` no longer answers for paths your app does not have. An app that protected its docs with a login answered `401` to every unknown path, where it now answers its own `404`.
+- With garde, a failed rule on a field named after a Rust keyword, such as `r#type`, has the path `type`, as the client sends it. It was `r#type`.
 - `exclude_tags` also reads a tag that an extractor or a return type adds with `cx.operation().add_tag(..)`. Such a route stayed in the document.
 
 ### Removed

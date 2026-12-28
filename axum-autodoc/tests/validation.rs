@@ -88,6 +88,53 @@ async fn rejects_invalid_body_with_issues() {
 }
 
 #[tokio::test]
+async fn a_field_named_after_a_keyword_has_its_plain_name() {
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct Rule {
+        #[garde(length(min = 1))]
+        r#match: String,
+        #[garde(length(min = 1))]
+        order: String,
+    }
+    #[derive(Deserialize, Validate, JsonSchema)]
+    struct Event {
+        #[garde(length(min = 1))]
+        r#type: String,
+        #[garde(dive)]
+        r#where: Rule,
+        #[garde(dive)]
+        rules: Vec<Rule>,
+    }
+    async fn record(Body(event): Body<Event>) -> String {
+        let rules = event.rules.iter().chain([&event.r#where]);
+        rules.fold(event.r#type.clone(), |all, rule| {
+            all + &rule.r#match + &rule.order
+        })
+    }
+    let app = ApiRouter::<()>::new().post("/events", record).finish(());
+    let rule = r#"{"match":"","order":""}"#;
+    let body = format!(r#"{{"type":"","where":{rule},"rules":[{rule}]}}"#);
+    let reply = post_json(&app, "/events", &body).await;
+    let issues = reply.json()["issues"].clone();
+    let paths: Vec<_> = issues
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &i["path"])
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "type",
+            "where.order",
+            "where.match",
+            "rules[0].order",
+            "rules[0].match"
+        ]
+    );
+}
+
+#[tokio::test]
 async fn rejects_malformed_json() {
     let reply = post_json(&app(), "/signup", "{").await;
     assert_eq!(reply.status, StatusCode::BAD_REQUEST);

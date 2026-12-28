@@ -58,6 +58,8 @@ Failures respond with a `RequestRejection` body, also published in the document:
 { "error": "validation", "issues": [{ "path": "email", "message": "not a valid email: value is missing `@`" }] }
 ```
 
+The `path` is the Rust name of the field, without the `r#` of a name such as `r#type`, also when serde renames the field. A field inside another one gives `address.city`, and one in a list gives `addresses[0].city`.
+
 | `error`                  | Status |
 | ------------------------ | :----: |
 | `validation`             | `400`  |
@@ -253,7 +255,7 @@ The answer is `400` with one issue for each, sorted by field:
 }
 ```
 
-- **`path`** is the Rust name of the field, also when serde renames it. A rule on the whole struct, `#[validate(schema(..))]`, has the path of that struct, which is empty for the body itself. In a `nested` map the number is the position of the entry and not its key, as in `prices[0].amount`, because that is all validator reports.
+- **`path`** is the Rust name of the field, without the `r#` of a name such as `r#type`, also when serde renames it. A rule on the whole struct, `#[validate(schema(..))]`, has the path of that struct, which is empty for the body itself. In a `nested` map the number is the position of the entry and not its key, as in `prices[0].amount`, because that is all validator reports.
 - **`message`** is the `message` of the rule. validator has no text of its own, so without a `message` you get the name of the rule, or its `code` when you set one, followed by its limits. For a custom function it is the code you gave to `ValidationError::new`. Write a `message` for every rule a person will read. `required` is the exception: schemars does not compile `required(message = "..")`, so its message is always `required`.
 - The value that was sent is never in the answer, so a password that is too short does not end up in a log. Your own `message` is sent as you wrote it.
 

@@ -13,7 +13,7 @@ description: "Every item axum-autodoc 0.4 removes, with the code before and afte
 - **A call of `ApiRouter::route_method`**, which 0.4 deprecates and 0.3.6 does not warn about. It still works on 0.4. It stops your build only if you turn warnings into errors, with `#![deny(warnings)]`, `#![deny(deprecated)]` or `-D warnings`.
 - **`use axum_autodoc::*` beside another `*` import** that has one of the [new root names](#new-names-in-the-crate-root). The compiler reports the name as ambiguous on 0.4.
 
-At run time two things change: [a layer in `map_docs` no longer answers for a path your app does not have](#the-404-of-an-unknown-path), and [which tags `exclude_tags` reads](#exclude-tags-reads-every-tag). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
+At run time three things change: [a layer in `map_docs` no longer answers for a path your app does not have](#the-404-of-an-unknown-path), [which tags `exclude_tags` reads](#exclude-tags-reads-every-tag), and [the path of a field named after a Rust keyword](#the-path-of-a-field-named-after-a-keyword). Otherwise the same router answers the same requests and serves the same OpenAPI document and TypeScript client, byte for byte. CI builds [one program](https://github.com/HamCache/axum-autodoc/blob/main/downstream/upgrade/main.rs), which uses most of the builders, extractors and macros, against 0.3.6 from crates.io and against 0.4. It then compares the docs page, the document and the client that the two builds serve.
 
 Coming from 0.2? Follow [Upgrading from 0.2](/guide/upgrading) to 0.3.6 first, then this page.
 
@@ -415,6 +415,10 @@ On 0.3.6 a layer in `map_docs` also answered for every path your app does not ha
 A route can also get a tag from an extractor or a return type of yours that calls `cx.operation().add_tag("Internal")`. On 0.3.6 the document showed that tag, but `exclude_tags(["Internal"])` did not see it and left the route in. On 0.4 the route leaves the document and the TypeScript client, as every other route with the tag does. It is still served.
 
 If your callers use such a route through the client, give it another tag, or take the tag out of `exclude_tags`.
+
+### The path of a field named after a keyword
+
+This is about a field written with `r#`, such as `r#type`, in a type that garde validates. When its rule failed, the answer on 0.3.6 had `"path": "r#type"`. On 0.4 it has `"path": "type"`, the name the client sent, and a field inside another one gives `event.type`. Change a client or a test that looks for the `r#`.
 
 ### The text of a route conflict
 
