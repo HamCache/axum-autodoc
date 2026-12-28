@@ -37,6 +37,25 @@ For comparison, the same bench on 0.3.4, one run on the loaded machine described
 
 0.3.4 took about 45 seconds to finish 1,000 routes. A loop in the finish step was quadratic, and 0.3.5 removed it. Measured with a phase timer on 0.3.4, 42,154 ms of the 42,170 ms spent rendering the TypeScript client at 1,000 routes went to the loop that revives types in the generated client, so that one loop was the start-up time. From these numbers, inferred: a large API finishes in a fraction of a second and a small one in a few milliseconds.
 
+### 0.4 against 0.3.6
+
+0.4 adds features, and an app that uses none of them should not pay for them. Both versions were built in release mode from the same lock file and measured in turns on one Apple silicon Mac, so compare the two columns with each other and not with the other tables on this page.
+
+| What | 0.3.6 | 0.4 |
+| ---- | ----: | --: |
+| `finish` for 1,000 flat routes | 43 to 46 ms | 44 ms |
+| `finish` for 1,000 nested routes | 48 ms | 48 ms |
+| `GET` with `Path<u32>`, a whole request | 410 ns, 18 allocations | 405 ns, 18 allocations |
+| `Body<T>` with garde | 647 ns, 23 allocations, 2,503 B | 652 ns, 23 allocations, 2,711 B |
+| `Query<T>` | 584 ns, 21 allocations | 586 ns, 21 allocations |
+| `Headers<T>` | 500 ns, 19 allocations | 514 ns, 19 allocations |
+| `Cookies<T>` | 491 ns, 19 allocations | 511 ns, 19 allocations |
+| `Auth<Claims>`, HS256 | 876 ns, 20 allocations | 887 ns, 20 allocations |
+| Clean release build of the `hello` example, 3 jobs | 15.3 to 15.9 s | 15.8 to 16.5 s |
+| Its binary, stripped | 2.32 MB | 2.37 MB |
+
+Measured: `finish` is the range of 2 runs. Each request time is the lowest of 6 runs, and each run keeps the best of 25 rounds of 4,000 requests. The build was timed twice. The allocation counts are exact and the same in every run. `Cookies<T>` is about 20 ns slower in all 6 runs. The other request times differ by less than the runs differ among themselves.
+
 ## Per request
 
 Your handlers run as plain axum handlers. The extractors axum-autodoc adds to a request are `Headers<T>`, `Cookies<T>`, `Auth<C>`, `Body<T>`, `Query<T>` and `Params<T>`. Two things were measured on 0.3.5, both in a release build with rustc 1.100.1 on `x86_64-unknown-linux-gnu`, a 4-CPU machine shared with other builds: the extractor alone on prepared request parts (commit `a33e873`, whose code is the same as `a97d928` where the bench was built, apart from `CHANGELOG.md`), and a whole request through the router (commit `ad85b39`, re-run after the docs page changed). The one later change, commit `50d329a`, touches TypeScript client generation, which runs at `finish()` and not per request; inferred, it does not affect the per-request numbers.

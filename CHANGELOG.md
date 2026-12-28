@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on this version with no edit, and serves the same OpenAPI document and TypeScript client. The exceptions are code that hides the warning with `allow(deprecated)` or sits in a doc comment, and a build that denies warnings and calls `route_method`, which this version deprecates. [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3) has the code before and after for each item below.
 
 ### Added
@@ -336,7 +338,8 @@ Each item is a breaking change with its fix. The 0.2 `examples/` (readme, jwt_ke
 - Public `DocInput`, `DocOutput`, `DocError` and `DocContext` for custom extractors and responses, the document model in `openapi` and every error type in `error`.
 - `AXUM_AUTODOC_ENABLED=false` at build time removes the whole documentation engine from the binary while keeping the public API source-compatible, and `axum_autodoc::ENABLED` reports the compiled mode.
 
-[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/HamCache/axum-autodoc/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/HamCache/axum-autodoc/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/HamCache/axum-autodoc/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/HamCache/axum-autodoc/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/HamCache/axum-autodoc/compare/v0.3.3...v0.3.4
