@@ -37,12 +37,6 @@ impl<R, D> Documented<R, D> {
             documented_by: PhantomData,
         }
     }
-
-    /// Returns the wrapped response.
-    #[deprecated(since = "0.3.1", note = "has no replacement; removed in 0.4.0")]
-    pub fn into_inner(self) -> R {
-        self.response
-    }
 }
 
 impl<R: fmt::Debug, D> fmt::Debug for Documented<R, D> {

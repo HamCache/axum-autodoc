@@ -99,8 +99,6 @@ mod domain;
 
 #[cfg(feature = "extra")]
 pub use adapters::inbound::http::DocTypedHandler;
-#[allow(deprecated)]
-pub use adapters::inbound::http::NoContent;
 pub use adapters::inbound::http::{
     ApiRouter, Created, Detail, DocContext, DocError, DocHandler, DocInput, DocOutput, Documented,
     OpenApi, Provider, RejectionKind, RequestIssue, RequestRejection, ScalarRenderer, Status,

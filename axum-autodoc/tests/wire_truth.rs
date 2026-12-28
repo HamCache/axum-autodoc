@@ -235,11 +235,6 @@ async fn out_created() -> Created<User> {
     Created(user().0)
 }
 
-#[allow(deprecated)]
-async fn out_crate_no_content() -> axum_autodoc::NoContent {
-    axum_autodoc::NoContent
-}
-
 async fn out_form() -> axum::Form<User> {
     axum::Form(user().0)
 }
@@ -999,14 +994,6 @@ fn core_rows() -> Vec<Row> {
             case: "created",
             status: 201,
             api: || ApiRouter::new().get("/x", out_created),
-            request: || get("/x"),
-            truth: Truth::Documented,
-        },
-        Row {
-            name: "NoContent",
-            case: "crate-no-content",
-            status: 204,
-            api: || ApiRouter::new().get("/x", out_crate_no_content),
             request: || get("/x"),
             truth: Truth::Documented,
         },

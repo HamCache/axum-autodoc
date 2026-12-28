@@ -88,15 +88,6 @@ impl Method {
             .into_iter()
             .find(|m| m.as_str().eq_ignore_ascii_case(name))
     }
-
-    /// Whether the method conventionally carries a request body: `true` for `Post`, `Put`, `Patch` and `Delete`.
-    #[deprecated(since = "0.3.1", note = "has no replacement; removed in 0.4.0")]
-    pub fn accepts_body(self) -> bool {
-        match self {
-            Method::Post | Method::Put | Method::Patch | Method::Delete => true,
-            Method::Get | Method::Options | Method::Head | Method::Trace | Method::Connect => false,
-        }
-    }
 }
 
 /// The `OpenAPI` version a document is written as, set with [`OpenApi::spec_version`](crate::OpenApi::spec_version).

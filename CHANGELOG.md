@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on this version with no edit, and serves the same OpenAPI document and TypeScript client. The exceptions are code that hides the warning with `allow(deprecated)` or sits in a doc comment, and a build that denies warnings and calls `route_method`, which this version deprecates. [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3) has the code before and after for each item below.
+
+### Added
+
+- `From<Method> for MethodFilter`, for a route whose method is chosen at run time: `.route("/webhook", routing::on(method.into(), handler))`.
+- An `upgrading` example with the code to write in place of each removed item.
+
+### Deprecated
+
+- `ApiRouter::route_method(method, path, handler)`: use `.get(path, handler)` and its siblings, or `.route(path, routing::on(method.into(), handler))` when the method is a value at run time. It is removed in 0.5.0.
+
+### Removed
+
+- `OpenApi::openapi_version`, deprecated since 0.3.6: use `spec_version` with an `OpenApiVersion`. Set another number, such as `3.1.1`, in a `transform`.
+- `axum_autodoc::NoContent`, deprecated since 0.3.6: use `axum::response::NoContent`. axum's type does not implement `PartialEq`, `Eq` or `Default`.
+- `Operation::has_tag`, deprecated since 0.3.1: read the `tags` field.
+- `Parameter::describe`, deprecated since 0.3.1: set the `description` field.
+- `Method::accepts_body`, deprecated since 0.3.1: write the `matches!` yourself.
+- `Documented::into_inner`, deprecated since 0.3.1: use the response before you wrap it, or call `into_response`.
+
 ## [0.3.6] - 2026-12-28
 
 A patch release: the docs page finds its document when the app is mounted under a prefix, the OpenAPI version is an enum, and two items that 0.4.0 removes are deprecated. No public item is removed or renamed, and code written for 0.3.5 compiles with deprecation warnings at most. Every generated OpenAPI document and TypeScript client is byte-identical to 0.3.5's.

@@ -34,14 +34,6 @@ fn reads_a_version_from_text_and_refuses_one_it_does_not_write() {
     );
 }
 
-#[tokio::test]
-#[allow(deprecated)]
-async fn the_deprecated_version_text_keeps_the_routes_working() {
-    let app = app(OpenApi::new().openapi_version("3.1.0"));
-
-    assert_eq!(get(&app, "/ping").await.body, "pong");
-}
-
 #[cfg(autodoc_disabled)]
 #[tokio::test]
 async fn a_chosen_version_serves_no_document_when_disabled() {
@@ -73,27 +65,16 @@ mod document {
     }
 
     #[tokio::test]
-    #[allow(deprecated)]
-    async fn writes_the_same_document_as_the_deprecated_version_text() {
-        for (version, text) in [
+    async fn writes_the_full_number_of_every_version() {
+        for (version, number) in [
             (OpenApiVersion::V3_0, "3.0.3"),
             (OpenApiVersion::V3_1, "3.1.0"),
             (OpenApiVersion::V3_2, "3.2.0"),
         ] {
-            let chosen = get(&app(OpenApi::new().spec_version(version)), "/openapi/json").await;
-            let named = get(&app(OpenApi::new().openapi_version(text)), "/openapi/json").await;
+            let s = spec(&app(OpenApi::new().spec_version(version))).await;
 
-            assert_eq!(chosen.json()["openapi"], text);
-            assert_eq!(chosen.body, named.body);
+            assert_eq!(s["openapi"], number);
         }
-    }
-
-    #[tokio::test]
-    #[allow(deprecated)]
-    async fn the_deprecated_version_text_is_written_as_given() {
-        let s = spec(&app(OpenApi::new().openapi_version("3.1.1"))).await;
-
-        assert_eq!(s["openapi"], "3.1.1");
     }
 
     #[tokio::test]

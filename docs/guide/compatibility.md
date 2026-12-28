@@ -74,7 +74,7 @@ The document is OpenAPI 3.2.0. `.spec_version(OpenApiVersion::V3_1)` writes 3.1.
     }
 ```
 
-It reads `3.0`, `3.1` and `3.2`, with or without a third number, and any other text is an `error::UnknownOpenApiVersion`. The third number is not kept: `3.1.1` is read as `V3_1` and written as `3.1.0`. If a consumer needs another one, set it in a [`transform`](/guide/documentation-page#transform-the-document). `OpenApi::openapi_version`, which takes a string, is deprecated ([Upgrading](/guide/upgrading#what-0-4-0-removes)).
+It reads `3.0`, `3.1` and `3.2`, with or without a third number, and any other text is an `error::UnknownOpenApiVersion`. The third number is not kept: `3.1.1` is read as `V3_1` and written as `3.1.0`. If a consumer needs another one, set it in a [`transform`](/guide/documentation-page#transform-the-document). 0.4 removed `OpenApi::openapi_version`, which took a string ([Upgrading from 0.3](/guide/upgrading-from-0-3#openapi-openapi-version)).
 
 | Output                                         | 3.2              | 3.1                  | 3.0                        |
 | ---------------------------------------------- | ---------------- | -------------------- | -------------------------- |

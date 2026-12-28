@@ -177,7 +177,38 @@ fn on_documents_exactly_the_filters_methods() {
     );
 }
 
+#[tokio::test]
+async fn a_method_chosen_at_run_time_is_served_and_documented_alone() {
+    for method in Method::ALL {
+        let router = ApiRouter::new().route("/chosen", on(method.into(), proxy));
+
+        let document = router.document();
+        assert!(document.paths["/chosen"].keys().eq([&method]));
+
+        let app = router.finish(());
+        for asked in Method::ALL {
+            let request = Request::builder()
+                .method(asked.as_str().to_uppercase().as_str())
+                .uri("/chosen")
+                .body(Body::empty())
+                .unwrap();
+            let served = asked == method || (asked == Method::Head && method == Method::Get);
+            let expected = if served {
+                StatusCode::OK
+            } else {
+                StatusCode::METHOD_NOT_ALLOWED
+            };
+            assert_eq!(
+                send(&app, request).await.status,
+                expected,
+                "{asked:?} on a route for {method:?}"
+            );
+        }
+    }
+}
+
 #[test]
+#[allow(deprecated)]
 fn route_method_keeps_the_0_2_behaviour() {
     let router = ApiRouter::new().route_method(Method::Get, "/notes/{id}", find_note);
 

@@ -96,6 +96,10 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     }
 
     /// Adds a route that answers `method` requests at `path` with `handler`.
+    #[deprecated(
+        since = "0.4.0",
+        note = "use `.get(path, handler)` or its siblings, or `.route(path, routing::on(method.into(), handler))` for a method chosen at run time; removed in 0.5.0"
+    )]
     #[must_use]
     #[track_caller]
     pub fn route_method<H, T>(self, method: Method, path: &str, handler: H) -> Self

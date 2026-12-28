@@ -67,6 +67,7 @@ const sidebar = [
     text: "Switching",
     items: [
       { text: "Migrating from utoipa and aide", link: "/guide/migrating" },
+      { text: "Upgrading from 0.3", link: "/guide/upgrading-from-0-3" },
       { text: "Upgrading from 0.2", link: "/guide/upgrading" },
     ],
   },

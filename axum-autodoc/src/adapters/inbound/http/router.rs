@@ -447,10 +447,13 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
         self
     }
 
-    /// Adds a documented route that answers `method` requests at `path` with `handler`, for a
-    /// method chosen at run time.
+    /// Adds a documented route that answers `method` requests at `path` with `handler`.
+    ///
+    /// Use [`get`](Self::get) and its siblings for a method known when you write the route. For
+    /// one chosen at run time, turn it into a [`MethodFilter`]:
     ///
     /// ```
+    /// use axum_autodoc::routing::on;
     /// use axum_autodoc::{ApiRouter, Method};
     ///
     /// async fn list_users() -> &'static str {
@@ -459,11 +462,15 @@ impl<S: Clone + Send + Sync + 'static> ApiRouter<S> {
     ///
     /// let method = Method::Get;
     /// let document = ApiRouter::<()>::new()
-    ///     .route_method(method, "/users", list_users)
+    ///     .route("/users", on(method.into(), list_users))
     ///     .document();
     ///
     /// assert!(document.paths["/users"].contains_key(&Method::Get));
     /// ```
+    #[deprecated(
+        since = "0.4.0",
+        note = "use `.get(path, handler)` or its siblings, or `.route(path, routing::on(method.into(), handler))` for a method chosen at run time; removed in 0.5.0"
+    )]
     #[must_use]
     #[track_caller]
     pub fn route_method<H, T, D>(self, method: Method, path: &str, handler: H) -> Self

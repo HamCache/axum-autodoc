@@ -60,7 +60,32 @@ Each router keeps its own schemas until the document is built, so two modules ca
 | `on(MethodFilter::GET.or(MethodFilter::POST), h)` | exactly the methods in the filter               |
 | `any(h)`                  | GET, POST, PUT, PATCH and DELETE, each `operationId` ending in its method (`proxy_get`, `proxy_post`); HEAD, OPTIONS, TRACE and CONNECT are served but not documented |
 
-`MethodFilter` mirrors axum's constants. `.detail(..)` after `route` applies to every operation that call added. The 0.2 `route(Method, path, handler)` is now `route_method(Method::Get, path, handler)`; `.get(..)`, `.post(..)` and the other shortcuts, `.connect(..)` included, are unchanged.
+`MethodFilter` mirrors axum's constants. `.detail(..)` after `route` applies to every operation that call added.
+
+### A method chosen at run time
+
+When the method is a value, not something you write in the route, convert it to a `MethodFilter` with `.into()` and pass it to `on`:
+
+```rust
+fn webhook_route(method: Method) -> ApiRouter {
+    ApiRouter::new().route("/webhook", on(method.into(), health))
+}
+```
+
+`Method` is `axum_autodoc::Method`. `on` and `MethodFilter` are in `axum_autodoc::routing`. This needs 0.4, where the conversion is new. The route serves that one method, answers `405` to the others and documents one operation. A `GET` route also answers `HEAD`, as in axum.
+
+To read the method from text, such as a configuration file, use `Method::parse`. It ignores case and returns `None` for a name that is not one of the nine methods:
+
+```rust
+fn webhook_from_text(name: &str) -> Result<ApiRouter, String> {
+    let method = Method::parse(name).ok_or_else(|| format!("unknown method: {name}"))?;
+    Ok(webhook_route(method))
+}
+```
+
+For several methods chosen at run time, join the filters: `on(MethodFilter::from(first).or(second.into()), handler)`. `webhook_route` and `webhook_from_text` are in [`examples/upgrading.rs`](https://github.com/HamCache/axum-autodoc/blob/main/axum-autodoc/examples/upgrading.rs).
+
+`ApiRouter::route_method(method, path, handler)`, the older way to write the same route, is deprecated since 0.4 and removed in 0.5. [Upgrading from 0.3](/guide/upgrading-from-0-3#apirouter-route-method) has the edit.
 
 ## Served, not documented
 

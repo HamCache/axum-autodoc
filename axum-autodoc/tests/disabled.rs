@@ -3,13 +3,17 @@
 mod common;
 
 use axum::Json;
-use axum::extract::Path;
+use axum::body::Body;
+use axum::extract::{Path, Request};
 use axum::http::StatusCode;
+use axum::response::NoContent;
+use axum_autodoc::routing::on;
 use axum_autodoc::{
-    ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, OpenApi,
+    ApiRouter, Created, Detail, DocContext, DocError, DocsPage, DocsRenderer, Method, OpenApi,
     OpenApiVersion, Provider, ScalarRenderer, SwaggerRenderer,
 };
 use common::get;
+use tower::ServiceExt;
 
 struct Missing;
 
@@ -69,9 +73,8 @@ async fn routes_keep_working() {
     assert_eq!(get(&app, "/items/0").await.status, StatusCode::NOT_FOUND);
 }
 
-#[allow(deprecated)]
-async fn remove() -> axum_autodoc::NoContent {
-    documented(axum_autodoc::NoContent)
+async fn remove() -> NoContent {
+    documented(NoContent)
 }
 
 fn documented<T: axum_autodoc::DocOutput>(value: T) -> T {
@@ -79,10 +82,31 @@ fn documented<T: axum_autodoc::DocOutput>(value: T) -> T {
 }
 
 #[tokio::test]
-async fn the_deprecated_no_content_still_answers_204() {
+async fn no_content_answers_204() {
     let app = ApiRouter::new().get("/gone", remove).finish(());
 
     assert_eq!(get(&app, "/gone").await.status, StatusCode::NO_CONTENT);
+}
+
+async fn ping() -> &'static str {
+    "pong"
+}
+
+#[tokio::test]
+#[allow(deprecated)]
+async fn route_method_and_its_replacement_serve_the_one_method() {
+    let app = ApiRouter::new()
+        .route_method(Method::Put, "/old", ping)
+        .route("/new", on(Method::Put.into(), ping))
+        .finish(());
+
+    for path in ["/old", "/new"] {
+        let put = Request::put(path).body(Body::empty()).unwrap();
+        let status = app.clone().oneshot(put).await.unwrap().status();
+        assert_eq!(status, StatusCode::OK, "{path}");
+        let status = get(&app, path).await.status;
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED, "{path}");
+    }
 }
 
 #[tokio::test]

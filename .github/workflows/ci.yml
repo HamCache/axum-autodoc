@@ -194,7 +194,7 @@ jobs:
           feature-group: all-features
 
   downstream:
-    name: Compatibility / edition 2021 user crate
+    name: Compatibility / user crates
     runs-on: ubuntu-latest
     env:
       RUSTUP_TOOLCHAIN: "1.100"
@@ -204,8 +204,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: downstream/edition-2021
-      - run: cargo build --manifest-path downstream/edition-2021/Cargo.toml
+          workspaces: |
+            downstream/edition-2021
+            downstream/upgrade/from-0-3
+            downstream/upgrade/to-0-4
+      - name: A crate on edition 2021 builds
+        run: cargo build --manifest-path downstream/edition-2021/Cargo.toml
+      - name: Code without warnings on 0.3.6 builds on 0.4 and prints the same document and client
+        run: |
+          cargo run --manifest-path downstream/upgrade/from-0-3/Cargo.toml > "$RUNNER_TEMP/from-0-3.txt"
+          cargo run --manifest-path downstream/upgrade/to-0-4/Cargo.toml > "$RUNNER_TEMP/to-0-4.txt"
+          test -s "$RUNNER_TEMP/from-0-3.txt"
+          diff "$RUNNER_TEMP/from-0-3.txt" "$RUNNER_TEMP/to-0-4.txt"
 
   e2e:
     name: API output / end to end
@@ -285,6 +295,10 @@ jobs:
         run: cargo run -p axum-autodoc --example api_surface --all-features
         env:
           AXUM_AUTODOC_ENABLED: "false"
+      - name: upgrading checks the code of the 0.3 to 0.4 guide in both builds
+        run: |
+          cargo run -p axum-autodoc --example upgrading
+          AXUM_AUTODOC_ENABLED=false cargo run -p axum-autodoc --example upgrading
       - name: jwt_keys issues and verifies a token
         run: cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client
         env:

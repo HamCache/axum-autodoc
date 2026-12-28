@@ -1,6 +1,6 @@
 ---
 title: "axum-autodoc examples: run commands, ports and what each one shows"
-description: "An index of the thirteen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
+description: "An index of the fourteen runnable axum-autodoc examples: the command, the features and the port of each, and the part of the guide it shows working."
 ---
 
 # Examples
@@ -30,6 +30,7 @@ cargo run -p axum-autodoc --example hello
 | `users`        | `cargo run -p axum-autodoc --example users --all-features`                       | 3000  | a whole service in a hexagonal layout: domain, use cases, an in-memory repository, JWT, an upload, a stream, a socket, cookies and headers |
 | `jwt_keys`     | `JWT_PRIVATE_KEY=axum-autodoc/tests/keys/rsa-test-private.pem JWT_PUBLIC_KEY=axum-autodoc/tests/keys/rsa-test-public.pem cargo run -p axum-autodoc --example jwt_keys --features jwt,test-client` | none | an RSA issuer and a verifier-only service: it signs a token, verifies it through the test client and exits |
 | `api_surface`  | `cargo run -p axum-autodoc --example api_surface --all-features`                 | none  | every public builder, macro and extractor, checked in the enabled and the disabled build, then it exits |
+| `upgrading`    | `cargo run -p axum-autodoc --example upgrading`                                  | none  | the code to write in place of each item 0.4 removes, checked, then it exits |
 
 `readme`, `event_stream`, `websocket`, `upload`, `typed_paths`, `responses`, `errors`, `inputs` and `mounted` build their router in a function, `fn app() -> Result<Router, Box<dyn Error>>`, that calls `try_finish(..)?`, and `main` binds the port above to it. Every served example but one binds `127.0.0.1`, so only your own machine reaches it; `users` binds `0.0.0.0`, which is every network interface of the machine.
 
@@ -37,7 +38,7 @@ cargo run -p axum-autodoc --example hello
 
 - **Your first program.** `hello`, then the [quick start](/guide/getting-started) with `readme`.
 - **A real service.** `users`, with its [architecture](/guide/architecture): the handlers live in `adapters/http`, the use cases in `application` and the types in `domain`. It reads four environment variables: `PORT` (the port, default 3000), `JWT_SECRET` (the HMAC secret, default `change-me`: change it), `OPENAPI_VERSION` (the OpenAPI version of the document, default 3.2.0) and `EXPORT_TS` (where the TypeScript client is written, default `web/api.ts`).
-- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`), [serving under a prefix](/guide/documentation-page#under-a-prefix) (`mounted`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
+- **A single topic.** The example that covers each topic: [uploads](/guide/uploads) (`upload`), [event streams](/guide/event-streams) (`event_stream`), [WebSockets](/guide/websockets) (`websocket`), [authentication](/guide/auth) (`jwt_keys`), [route details](/guide/route-details) and [composing routers](/guide/composition) (`readme` and `typed_paths`), [error responses](/guide/error-responses) (`errors`), [serving under a prefix](/guide/documentation-page#under-a-prefix) (`mounted`), [upgrading from 0.3](/guide/upgrading-from-0-3) (`upgrading`) and [your own extractors](/guide/custom-extractors) (`responses` and `inputs`).
 - **A type you are unsure about.** `api_surface`, `responses`, `errors` and `inputs` list what the crate documents; the [coverage tables](/guide/inference#axum-and-axum-extra-coverage) say what each becomes.
 
 ## What a run looks like

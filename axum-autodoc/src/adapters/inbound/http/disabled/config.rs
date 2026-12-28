@@ -98,17 +98,6 @@ impl OpenApi {
         self
     }
 
-    /// Sets the document's `openapi` field: `3.2.0` by default, or a `3.1.x` or `3.0.x` version,
-    /// which changes what is written to fit that version.
-    #[deprecated(
-        since = "0.3.6",
-        note = "use `spec_version(OpenApiVersion::V3_1)`; removed in 0.4.0"
-    )]
-    #[must_use]
-    pub fn openapi_version(self, _version: &str) -> Self {
-        self
-    }
-
     /// Sets the document's `info.license` from an SPDX identifier, such as `MIT`.
     #[must_use]
     pub fn license(self, _spdx: &str) -> Self {

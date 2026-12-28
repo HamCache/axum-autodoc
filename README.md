@@ -17,7 +17,8 @@ are all inferred from their signatures.
 
 > Stability: from `0.3` on, a breaking change comes with a deprecation cycle first, and
 > releases are less frequent. The [changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
-> lists every change, and the breaking ones of 0.3 with their fix for anyone upgrading from 0.2.
+> lists every change. [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3)
+> and [Upgrading from 0.2](https://axum-autodoc.hamcache.work/guide/upgrading) have the fix for each breaking one.
 
 **[Documentation](https://axum-autodoc.hamcache.work/)** · [API reference](https://docs.rs/axum-autodoc) · [Changelog](https://github.com/HamCache/axum-autodoc/blob/main/CHANGELOG.md)
 

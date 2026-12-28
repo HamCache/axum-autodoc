@@ -49,8 +49,6 @@ pub use headers::{Cookies, Headers};
 pub use multipart::{File, Upload};
 pub use rejection::{RejectionKind, RequestIssue, RequestRejection};
 pub use responses::Created;
-#[allow(deprecated)]
-pub use responses::NoContent;
 #[cfg(feature = "sse")]
 pub use sse::EventStream;
 pub use status::Status;

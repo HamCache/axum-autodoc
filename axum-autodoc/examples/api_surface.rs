@@ -521,7 +521,7 @@ fn router() -> ApiRouter<JwtKeys> {
         .options("/options", plain)
         .trace("/trace", plain)
         .connect("/connect", plain)
-        .route_method(Method::Get, "/method", plain)
+        .route("/method", routing::on(Method::Get.into(), plain))
         .route("/methods", methods())
         .route("/service-methods", service_methods())
         .get("/search", search)

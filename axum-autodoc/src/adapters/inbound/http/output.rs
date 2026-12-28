@@ -4,8 +4,6 @@ use super::input::{
     SERVER_REJECTIONS, TEXT_REJECTIONS, binary_schema,
 };
 use super::responses::Created;
-#[allow(deprecated)]
-use super::responses::NoContent;
 use super::status::{describe_moved, describe_redirect};
 use crate::domain::{Json as Schema, Operation, ResponseHeader};
 use axum::Json;
@@ -193,13 +191,6 @@ impl<T: JsonSchema> DocOutput for Json<T> {
 impl<T: JsonSchema> DocOutput for Created<T> {
     fn describe(cx: &mut DocContext<'_>) {
         cx.content_response::<T>(201, "application/json");
-    }
-}
-
-#[allow(deprecated)]
-impl DocOutput for NoContent {
-    fn describe(cx: &mut DocContext<'_>) {
-        cx.response(204, "");
     }
 }
 

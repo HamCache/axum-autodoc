@@ -1,7 +1,5 @@
 use super::docs::{DocError, DocInput, DocOutput};
 use crate::adapters::inbound::http::Created;
-#[allow(deprecated)]
-use crate::adapters::inbound::http::NoContent;
 use crate::adapters::inbound::http::Status;
 use axum::Json;
 use axum::body::{Body, Bytes};
@@ -17,7 +15,7 @@ use axum::extract::{
 use axum::http::request::Parts;
 use axum::http::response::Parts as ResponseParts;
 use axum::http::{HeaderMap, Method, Response as HttpResponse, StatusCode, Uri, Version};
-use axum::response::{AppendHeaders, ErrorResponse, Html, Redirect, Response};
+use axum::response::{AppendHeaders, ErrorResponse, Html, NoContent, Redirect, Response};
 use std::borrow::Cow;
 use std::convert::Infallible;
 
@@ -49,8 +47,6 @@ impl<T: DocInput, E> DocInput for Result<T, E> {}
 
 impl<T> DocOutput for Json<T> {}
 impl<T> DocOutput for Created<T> {}
-#[allow(deprecated)]
-impl DocOutput for NoContent {}
 impl DocOutput for () {}
 impl DocOutput for String {}
 impl DocOutput for &'static str {}
@@ -61,7 +57,7 @@ impl DocOutput for StatusCode {}
 impl DocOutput for Redirect {}
 impl<B> DocOutput for HttpResponse<B> {}
 impl DocOutput for ResponseParts {}
-impl DocOutput for axum::response::NoContent {}
+impl DocOutput for NoContent {}
 impl<T> DocOutput for (T,) {}
 impl DocOutput for Infallible {}
 impl DocOutput for Cow<'static, str> {}

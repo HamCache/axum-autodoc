@@ -968,15 +968,6 @@ impl Operation {
             self.tags.push(tag.to_string());
         }
     }
-
-    /// Whether the operation carries `tag`.
-    #[deprecated(
-        since = "0.3.1",
-        note = "use the public `tags` field; removed in 0.4.0"
-    )]
-    pub fn has_tag(&self, tag: &str) -> bool {
-        self.tags.iter().any(|t| t == tag)
-    }
 }
 
 /// One parameter of an operation.
@@ -1034,17 +1025,6 @@ impl Parameter {
             description: None,
             schema,
         }
-    }
-
-    /// Sets the description.
-    #[deprecated(
-        since = "0.3.1",
-        note = "use the public `description` field; removed in 0.4.0"
-    )]
-    #[must_use]
-    pub fn describe(mut self, description: &str) -> Self {
-        self.description = Some(description.to_string());
-        self
     }
 
     /// A query parameter, required or not.
