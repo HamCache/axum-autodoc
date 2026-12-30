@@ -9,6 +9,7 @@ if (crateVersion === undefined) throw new Error("Cargo.toml has no version for t
 
 const repo = "https://github.com/HamCache/axum-autodoc";
 const siteUrl = "https://axum-autodoc.hamcache.work";
+const pirapUrl = "https://pirap.hamcache.work/";
 const siteName = "axum-autodoc";
 const base = "/";
 const description =
@@ -53,6 +54,7 @@ const sidebar = [
       { text: "Documentation page", link: "/guide/documentation-page" },
       { text: "TypeScript client", link: "/guide/typescript-client" },
       { text: "Testing", link: "/guide/testing" },
+      { text: "Call it from Pirap", link: "/guide/pirap" },
     ],
   },
   {
@@ -276,6 +278,7 @@ export default defineConfig({
       "- [crates.io](https://crates.io/crates/axum-autodoc): the published crate",
       "- [API reference](https://docs.rs/axum-autodoc): Rust API documentation on docs.rs",
       `- [Changelog](${repo}/blob/main/CHANGELOG.md): release notes`,
+      `- [Pirap](${pirapUrl}): the sister project, an API client for macOS that is in development`,
       "",
     ];
 
@@ -305,6 +308,7 @@ export default defineConfig({
       { text: "Examples", link: "/guide/examples" },
       { text: "Troubleshooting", link: "/guide/troubleshooting" },
       { text: "API reference", link: "https://docs.rs/axum-autodoc" },
+      { text: "Pirap", link: pirapUrl },
       {
         text: crateVersion,
         items: [
@@ -322,7 +326,7 @@ export default defineConfig({
     search: { provider: "local" },
     outline: { level: [2, 3] },
     footer: {
-      message: "Released under the MIT or Apache-2.0 license.",
+      message: `Released under the MIT or Apache-2.0 license. Sister project: <a href="${pirapUrl}">Pirap</a>.`,
       copyright: "Built for axum, inspired by Elysia.",
     },
   },
