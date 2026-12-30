@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [Call your axum API from Pirap](https://axum-autodoc.hamcache.work/guide/pirap) introduces the sister project, an API client in development that is designed to import the document your app serves.
+
 ## [0.4.0] - 2026-12-28
 
 If every target and feature of your code builds on 0.3.6 with no deprecation warning from `axum_autodoc`, it builds on this version with no edit, and serves the same OpenAPI document and TypeScript client. The exceptions are code that hides the warning with `allow(deprecated)` or sits in a doc comment, a build that denies warnings and calls `route_method`, which this version deprecates, and `use axum_autodoc::*` beside another `*` import that has one of the new root names. The document differs only where `exclude_tags` now finds a tag that an extractor or a return type adds (under Fixed). [Upgrading from 0.3](https://axum-autodoc.hamcache.work/guide/upgrading-from-0-3) has the code before and after for each item below.
