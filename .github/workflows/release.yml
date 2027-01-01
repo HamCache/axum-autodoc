@@ -31,11 +31,13 @@ jobs:
         run: |
           sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
-          if [ "$passed" -eq 0 ]; then
-            echo "::error::no successful CI run for $sha; wait for CI to pass on $REF before releasing"
-            exit 1
-          fi
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=100" --jq '.workflow_runs[] | select(.conclusion == "success") | .id')"
+          for run in $runs; do
+            skipped="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "skipped")] | length')"
+            if [ "$skipped" -eq 0 ]; then exit 0; fi
+          done
+          echo "::error::no successful CI run with every job for $sha; wait for CI to pass on $REF before releasing"
+          exit 1
 
   release:
     needs: ci-passed
