@@ -185,6 +185,10 @@ byte for byte. A startup benchmark (`perf.yml`) fails when `finish()` at 1,000 r
 
 Supported Rust: 1.89 or later (MSRV), tested on 1.100.0 and the latest 1.100.x. The MSRV rises only when a dependency needs it or a language feature removes real code, never in a patch release, and each rise is announced in the changelog.
 
+## Sponsor
+
+axum-autodoc is free and open source. You can support the work on it, and on its sister project Pirap, through [GitHub Sponsors](https://github.com/sponsors/jirapat-su).
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](https://github.com/HamCache/axum-autodoc/blob/main/LICENSE-APACHE)
