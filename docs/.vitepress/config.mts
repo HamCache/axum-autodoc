@@ -10,6 +10,7 @@ if (crateVersion === undefined) throw new Error("Cargo.toml has no version for t
 const repo = "https://github.com/HamCache/axum-autodoc";
 const siteUrl = "https://axum-autodoc.hamcache.work";
 const pirapUrl = "https://pirap.hamcache.work/";
+const sponsorUrl = "https://github.com/sponsors/jirapat-su";
 const siteName = "axum-autodoc";
 const base = "/";
 const description =
@@ -86,6 +87,7 @@ const sidebar = [
     items: [
       { text: "Examples", link: "/guide/examples" },
       { text: "Glossary", link: "/guide/glossary" },
+      { text: "Sponsor", link: "/guide/sponsor" },
     ],
   },
 ];
@@ -278,6 +280,7 @@ export default defineConfig({
       "- [crates.io](https://crates.io/crates/axum-autodoc): the published crate",
       "- [API reference](https://docs.rs/axum-autodoc): Rust API documentation on docs.rs",
       `- [Changelog](${repo}/blob/main/CHANGELOG.md): release notes`,
+      `- [Sponsor](${sponsorUrl}): support the work through GitHub Sponsors`,
       `- [Pirap](${pirapUrl}): the sister project, an API client for macOS that is in development`,
       "",
     ];
@@ -314,6 +317,7 @@ export default defineConfig({
         items: [
           { text: "Changelog", link: `${repo}/blob/main/CHANGELOG.md` },
           { text: "crates.io", link: "https://crates.io/crates/axum-autodoc" },
+          { text: "Sponsor", link: "/guide/sponsor" },
         ],
       },
     ],
@@ -326,7 +330,7 @@ export default defineConfig({
     search: { provider: "local" },
     outline: { level: [2, 3] },
     footer: {
-      message: `Released under the MIT or Apache-2.0 license. Sister project: <a href="${pirapUrl}">Pirap</a>.`,
+      message: `Released under the MIT or Apache-2.0 license. Sister project: <a href="${pirapUrl}">Pirap</a>. <a href="${sponsorUrl}">Sponsor the work</a>.`,
       copyright: "Built for axum, inspired by Elysia.",
     },
   },
