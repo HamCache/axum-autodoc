@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore:
+      - docs/**
+      - .hamcache/**
+      - "*.md"
+      - .github/FUNDING.yml
 
 permissions:
   contents: read
